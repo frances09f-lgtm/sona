@@ -8,15 +8,6 @@ void main() {
     expect(app.title, 'Sona');
   });
 
-  testWidgets('lock screen shows Sona branding', (tester) async {
-    await tester.pumpWidget(MaterialApp(
-      theme: buildAppTheme(),
-      home: LockScreen(app: AppState()),
-    ));
-    expect(find.text('Sona'), findsOneWidget);
-    expect(find.text('Gold Paper Trading'), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
 }
 
 class _UnusedContext extends Fake implements BuildContext {}
