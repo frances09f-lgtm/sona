@@ -351,7 +351,8 @@ class AppState extends ChangeNotifier {
     prefs = await SharedPreferences.getInstance();
     pendingOrders = PendingPaperOrders.load(prefs!);
     if (!fridayHeadless) await pendingOrders!.save();
-    pin = prefs?.getString('tj_pin') ?? '';
+    pin = '';
+    await prefs?.remove('tj_pin');
     final raw = prefs?.getString('tj_paper_limits');
     if (raw != null) {
       try {
@@ -420,7 +421,6 @@ class AppState extends ChangeNotifier {
         notifyListeners();
       });
     }
-    if (pin.isNotEmpty) await unlock(pin);
   }
 
   void _saveLimits() {
@@ -1339,16 +1339,6 @@ class _RootState extends State<Root> with WidgetsBindingObserver {
                 },
               ),
               const SizedBox(width: 8),
-              zo.ORoundBtn(
-                icon: app.unlocked
-                    ? Icons.account_circle
-                    : Icons.account_circle_outlined,
-                size: 40,
-                onTap: () => Navigator.of(
-                  context,
-                ).push(MaterialPageRoute(builder: (_) => LockScreen(app: app))),
-              ),
-              const SizedBox(width: 8),
               Badge(
                 isLabelVisible: app.notifUnread > 0,
                 label: Text('${app.notifUnread}'),
@@ -1378,60 +1368,6 @@ class _RootState extends State<Root> with WidgetsBindingObserver {
           ),
           body: Column(
             children: [
-              if (!app.unlocked)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFD9EAFB),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            app.unlocking
-                                ? 'Connecting saved paper account...'
-                                : 'Paper account not connected. Quotes are available.',
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: Color(0xFF12314F),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        GestureDetector(
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => LockScreen(app: app),
-                            ),
-                          ),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF12314F),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: const Text(
-                              'Connect',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
               Expanded(
                 child: IndexedStack(
                   index: tab,
@@ -1859,26 +1795,6 @@ class _SonaSettingsScreenState extends State<SonaSettingsScreen> {
               Navigator.of(context)
                   .push(MaterialPageRoute(builder: (_) => const LearnScreen())),
         ),
-        ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-          minLeadingWidth: 28,
-          horizontalTitleGap: 12,
-          titleTextStyle: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-            fontFamily: 'Roboto',
-          ).copyWith(color: zo.O.ink),
-          subtitleTextStyle: const TextStyle(
-            fontSize: 12,
-            fontFamily: 'Roboto',
-          ).copyWith(color: zo.O.soft),
-          trailing: Icon(Icons.chevron_right, size: 18, color: zo.O.soft),
-          leading: zo.OIcon(zo.OIconPaths.user, color: zo.O.soft),
-          title: const Text('Paper account'),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => LockScreen(app: widget.app)),
-          ),
-        ),
       ],
             ),
           ),
@@ -1886,88 +1802,6 @@ class _SonaSettingsScreenState extends State<SonaSettingsScreen> {
       ),
     ),
   );
-}
-
-class LockScreen extends StatefulWidget {
-  final AppState app;
-  const LockScreen({super.key, required this.app});
-  @override
-  State<LockScreen> createState() => _LockScreenState();
-}
-
-class _LockScreenState extends State<LockScreen> {
-  final ctrl = TextEditingController();
-  @override
-  Widget build(BuildContext context) {
-    final app = widget.app;
-    return Scaffold(
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'Sona',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Connect existing paper account',
-                style: TextStyle(color: zo.O.soft),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Account PIN is for server access only. You can use quotes and API settings without connecting.',
-                style: TextStyle(color: zo.O.soft, fontSize: 12),
-              ),
-              const SizedBox(height: 20),
-              TextField(
-                controller: ctrl,
-                obscureText: true,
-                keyboardType: TextInputType.number,
-                textAlign: TextAlign.center,
-                onSubmitted: (_) async {
-                  if (await app.unlock(ctrl.text.trim()) && context.mounted)
-                    Navigator.pop(context);
-                },
-                decoration: const InputDecoration(hintText: 'PIN'),
-              ),
-              const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: cGreen,
-                    foregroundColor: Colors.black,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                  onPressed: app.unlocking
-                      ? null
-                      : () async {
-                          if (await app.unlock(ctrl.text.trim()) &&
-                              context.mounted)
-                            Navigator.pop(context);
-                        },
-                  child: Text(
-                    app.unlocking ? 'Connecting...' : 'Connect account',
-                  ),
-                ),
-              ),
-              if (app.lockError.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Text(
-                    app.lockError,
-                    style: const TextStyle(color: cRed),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 Widget card(Widget child, {EdgeInsets? padding}) => Container(
