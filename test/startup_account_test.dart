@@ -11,12 +11,14 @@ import 'package:sona/main.dart';
 
 void main() {
   testWidgets(
-    'startup opens trade with no PIN or connect UI and account writes fail honestly',
+    'startup opens the paper account with no PIN and no connect UI',
     (t) async {
       SharedPreferences.setMockInitialValues({});
       FlutterSecureStorage.setMockInitialValues({});
       await loadFonts();
-      final app = AppState();
+      // Headless start: same init path, without the 1s/5s quote timers.
+      final app = AppState(fridayHeadless: true);
+      await app.init();
       final key = GlobalKey();
       await t.binding.setSurfaceSize(const Size(412, 915));
       await t.pumpWidget(
@@ -34,9 +36,13 @@ void main() {
       expect(find.text('SELL'), findsOneWidget);
       expect(find.textContaining('Paper account not connected'), findsNothing);
       expect(find.text('Connect'), findsNothing);
+      // The account is device-local now, so it is open at startup. An order
+      // still refuses without a fresh live quote - never a PIN message.
+      expect(app.unlocked, isTrue);
+      expect(app.balance, 10000.0);
       expect(
         await app.openPaper('buy', .01, null, null),
-        contains('not connected'),
+        isNot(contains('not connected')),
       );
       await t.runAsync(() async {
         final image =
