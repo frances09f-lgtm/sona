@@ -1,4 +1,4 @@
-name: Sona 1.2.44 Orion UI signed TEST
+name: Sona 1.2.45 signed TEST
 on:
   workflow_dispatch:
     inputs:
@@ -25,7 +25,7 @@ jobs:
           ref: ui-orion
       - name: Verify base carries the Orion UI source
         run: |
-          grep -F "version: 1.2.44+146" pubspec.yaml
+          grep -F "version: 1.2.45+147" pubspec.yaml
           grep -F "import 'orion.dart'" lib/main.dart
           test -f lib/orion.dart
       - id: java
@@ -160,12 +160,12 @@ jobs:
           "$AAPT" dump badging "$APK" > /tmp/badging.txt
           sed -n '1p' /tmp/badging.txt > /tmp/package.txt
           cat /tmp/package.txt
-          grep -F "name='com.ambi.gold_paper_trading' versionCode='146' versionName='1.2.44'" /tmp/package.txt
+          grep -F "name='com.ambi.gold_paper_trading' versionCode='147' versionName='1.2.45'" /tmp/package.txt
           grep -F "uses-permission: name='android.permission.INTERNET'" /tmp/badging.txt
           cp "$APK" /tmp/Sona.apk
           (cd /tmp && sha256sum Sona.apk) > /tmp/Sona.apk.sha256
           cat /tmp/Sona.apk.sha256
-          printf 'Sona 1.2.44+146 TEST (Orion UI layout fix). Signed with the existing release identity. No changes to data, signals, orders, or balances. Source: %s\n' "$SOURCE_SHA" > /tmp/Sona-test-source.txt
+          printf 'Sona 1.2.45+147 TEST (paper account opens with no PIN, stored on the device). Signed with the existing release identity. Source: %s\n' "$SOURCE_SHA" > /tmp/Sona-test-source.txt
           cat /tmp/Sona-test-source.txt
       - name: Upload APK artifact for capture job
         if: ${{ github.event.inputs.test_only != 'true' }}
