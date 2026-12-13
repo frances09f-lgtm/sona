@@ -9,6 +9,7 @@ import 'dart:async';
 
 import 'user_api_keys.dart';
 import 'pending_orders.dart';
+import 'local_paper.dart';
 import 'paper_margin.dart';
 import 'chart_explanation.dart';
 import 'technical_summary_card.dart';
@@ -55,8 +56,6 @@ import 'usage_reporter.dart';
 import 'orion.dart' as zo;
 import 'orion_icons.dart' as zo;
 
-const String sbUrl = 'https://ncaialkmxhbtarmhoiei.supabase.co';
-const String sbKey = 'sb_publishable_oNw5xcfdpesEihrdmFXfgQ_HKgsVYAi';
 
 // Orion palette (approved preview): warm dark surfaces, pastel accents.
 const cBg = Color(0xFF14110F);
@@ -141,6 +140,10 @@ class RpcException implements Exception {
 class AppState extends ChangeNotifier {
   AppState({this.fridayHeadless = false});
   final bool fridayHeadless;
+  /// Internal account tag. The old server keyed accounts by PIN; the local
+  /// account needs no secret, and this keeps the "is this account set up on
+  /// this device" checks working.
+  static const String deviceAccountTag = 'device';
   String pin = '';
   bool unlocked = false;
   String lockError = '';
@@ -349,8 +352,11 @@ class AppState extends ChangeNotifier {
   Future<void> init() async {
     if (!fridayHeadless) UsageReporter.report('app_start');
     prefs = await SharedPreferences.getInstance();
+    local.prefs = prefs;
     pendingOrders = PendingPaperOrders.load(prefs!);
     if (!fridayHeadless) await pendingOrders!.save();
+    // No PIN lock (his decision, 7 Dec): the paper account is device-local,
+    // so it opens straight away instead of waiting for a PIN nobody has.
     pin = '';
     await prefs?.remove('tj_pin');
     final raw = prefs?.getString('tj_paper_limits');
@@ -394,6 +400,9 @@ class AppState extends ChangeNotifier {
         );
       } catch (_) {}
     }
+    // Open the paper account with no PIN. A failure here is reported in the
+    // order sheet's own message; the app still shows quotes.
+    await unlock(deviceAccountTag);
     if (!fridayHeadless) {
       fetchPrice();
       // Live chart (user request): poll the free Swissquote BBO feed every
@@ -509,27 +518,17 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The paper account and journal are stored on this device (no PIN, no
+  /// server - the old Supabase project answers 526). The call names are the
+  /// ones the screens, the background worker and the AI desk already use.
+  final LocalPaperBackend local = LocalPaperBackend();
+
   Future<dynamic> rpc(String fn, Map<String, dynamic> args) async {
-    final r = await http
-        .post(
-          Uri.parse('$sbUrl/rest/v1/rpc/$fn'),
-          headers: {'apikey': sbKey, 'Content-Type': 'application/json'},
-          body: jsonEncode(args),
-        )
-        .timeout(const Duration(seconds: 20));
-    dynamic j;
     try {
-      j = jsonDecode(r.body);
-    } catch (_) {
-      j = null;
+      return await local.call(fn, args);
+    } on LocalPaperException catch (e) {
+      throw RpcException(e.message, false, e.status);
     }
-    if (r.statusCode >= 400) {
-      final m = (j is Map && j['message'] != null)
-          ? j['message'].toString()
-          : 'Request failed';
-      throw RpcException(m, m.toLowerCase().contains('bad pin'), r.statusCode);
-    }
-    return j;
   }
 
   Future<bool> unlock(String p) async {
