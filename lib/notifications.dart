@@ -20,9 +20,9 @@ import 'dart:convert';
 import 'usage_reporter.dart';
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:http/http.dart' as http;
 
 import 'bridge.dart';
+import 'local_paper.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
@@ -32,9 +32,6 @@ import 'notification_log.dart';
 
 const String bgTaskName = 'oroBackgroundCheck';
 const String _channelId = 'oro_alerts';
-const String _sbUrl = 'https://ncaialkmxhbtarmhoiei.supabase.co';
-// Public anon key (same as the app; RPCs are pin-guarded).
-const String _sbKey = 'sb_publishable_oNw5xcfdpesEihrdmFXfgQ_HKgsVYAi';
 
 final FlutterLocalNotificationsPlugin _fln = FlutterLocalNotificationsPlugin();
 
@@ -307,17 +304,14 @@ Future<Map<String, dynamic>?> _closePosition(
   if (!await ExecutionLedger.claim(tid.toString(), quoteAt, price, why))
     return null;
   try {
-    final r = await http
-        .post(
-          Uri.parse('$_sbUrl/rest/v1/rpc/paper_close'),
-          headers: {'apikey': _sbKey, 'Content-Type': 'application/json'},
-          body: jsonEncode({'p': pin, 'tid': tid, 'price': price, 'why': why}),
-        )
-        .timeout(const Duration(seconds: 20));
-    if (r.statusCode >= 400) {
-      if (r.statusCode < 500) await ExecutionLedger.rejected(tid.toString());
-      return null;
-    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.reload();
+    final j = await LocalPaperBackend(prefs).call('paper_close', {
+      'p': pin,
+      'tid': tid,
+      'price': price,
+      'why': why,
+    });
     final verified = await _fetchPositions(pin);
     if (!verified.any(
       (p) => p['id'].toString() == tid.toString() && p['status'] == 'closed',
@@ -325,29 +319,22 @@ Future<Map<String, dynamic>?> _closePosition(
       return null; // Keep claim pending until a later authoritative refresh.
     }
     UsageReporter.report('trade_closed', {'src': 'auto'});
-    final j = jsonDecode(r.body);
     return j is Map<String, dynamic> ? j : const {};
+  } on LocalPaperException catch (e) {
+    if (e.status < 500) await ExecutionLedger.rejected(tid.toString());
+    return null;
   } catch (_) {
     return null;
   }
 }
 
 Future<List<Map<String, dynamic>>> _fetchPositions(String pin) async {
-  final r = await http
-      .post(
-        Uri.parse('$_sbUrl/rest/v1/rpc/paper_state'),
-        headers: {'apikey': _sbKey, 'Content-Type': 'application/json'},
-        body: jsonEncode({'p': pin}),
-      )
-      .timeout(const Duration(seconds: 20));
-  if (r.statusCode >= 400) {
-    throw StateError('Account refresh failed: HTTP ${r.statusCode}');
-  }
-  final j = jsonDecode(r.body);
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.reload();
+  final j = await LocalPaperBackend(prefs).call('paper_state', {'p': pin});
   if (j is! Map || j['positions'] is! List) {
     throw StateError('Account response has no positions');
   }
-  final prefs = await SharedPreferences.getInstance();
   await prefs.setString(
     'tj_paper_cache',
     jsonEncode({

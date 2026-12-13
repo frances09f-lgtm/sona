@@ -21,6 +21,7 @@ import 'market_data/market_data_config.dart';
 import 'market_data/models.dart';
 import 'market_data/twelve_data_candles.dart';
 import 'notifications.dart';
+import 'local_paper.dart';
 import 'paper_margin.dart';
 
 import 'sessions.dart';
@@ -483,11 +484,6 @@ class AutoTrade {
 
   // --- network helpers (mirrors of notifications.dart workers) ---
 
-  static const _sbUrl = 'https://ncaialkmxhbtarmhoiei.supabase.co';
-  // Same publishable anon key the rest of the app uses - the legacy JWT
-  // anon key was rotated out at Supabase and 401s.
-  static const _sbKey = 'sb_publishable_oNw5xcfdpesEihrdmFXfgQ_HKgsVYAi';
-
   /// Live XAU/USD bid/ask for one-off reads (Advice button). Null when
   /// the feed is stale or unreachable - callers must say so honestly.
   static Future<(double, double)?> liveQuote() => _fetchQuote();
@@ -527,24 +523,15 @@ class AutoTrade {
     String pin,
   ) async {
     try {
-      final r = await http
-          .post(
-            Uri.parse('$_sbUrl/rest/v1/rpc/paper_state'),
-            headers: {'apikey': _sbKey, 'Content-Type': 'application/json'},
-            body: jsonEncode({'p': pin}),
-          )
-          .timeout(const Duration(seconds: 20));
-      if (r.statusCode == 400 && r.body.contains('bad pin')) {
-        return (null, 'PIN rejected - unlock the app again to refresh it');
-      }
-      if (r.statusCode >= 400) {
-        return (null, 'server error ${r.statusCode}');
-      }
-      final j = jsonDecode(r.body);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
+      final j = await LocalPaperBackend(prefs).call('paper_state', {'p': pin});
       if (j is Map<String, dynamic>) return (j, null);
-      return (null, 'unexpected reply from server');
+      return (null, 'unexpected reply from the paper account');
+    } on LocalPaperException catch (e) {
+      return (null, e.message);
     } catch (_) {
-      return (null, 'no connection to trading server');
+      return (null, 'could not read the paper account');
     }
   }
 
@@ -559,21 +546,16 @@ class AutoTrade {
     double? sl,
   ) async {
     try {
-      final r = await http
-          .post(
-            Uri.parse('$_sbUrl/rest/v1/rpc/paper_open'),
-            headers: {'apikey': _sbKey, 'Content-Type': 'application/json'},
-            body: jsonEncode({
-              'p': pin,
-              'd': dir,
-              'price': price,
-              'q': qty,
-              'target': tp,
-              'stop': sl,
-            }),
-          )
-          .timeout(const Duration(seconds: 20));
-      if (r.statusCode >= 400) return null;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
+      await LocalPaperBackend(prefs).call('paper_open', {
+        'p': pin,
+        'd': dir,
+        'price': price,
+        'q': qty,
+        'target': tp,
+        'stop': sl,
+      });
       final (state, _) = await _paperState(pin);
       final positions = List<Map<String, dynamic>>.from(
         state?['positions'] as List? ?? [],
