@@ -5,11 +5,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 // Mirror of the app palette (kept local so the background worker's isolate
 // can use this file without importing the whole app).
-const _cBg = Color(0xFF0F1115);
-const _cCard = Color(0xFF171A21);
-const _cDim = Color(0xFF8A93A5);
+const _cBg = Color(0xFF0D1526);
+const _cCard = Color(0xFF1A2438);
+const _cDim = Color(0xFF93A3BD);
 const _cGreen = Color(0xFF2ECC71);
-const _cRed = Color(0xFFFF5A5F);
+const _cRed = Color(0xFFE0114F);
 
 /// One past notification (TP/SL hit, price alert) with its time and details.
 class NotificationLogEntry {
