@@ -365,7 +365,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
 
   @override
   Widget build(BuildContext context) {
-    const dim = Color(0xFF8A93A6);
+    const dim = Color(0xFF93A3BD);
     final v = widget.info.version;
     final progress = total != null && total! > 0
         ? (received / total!).clamp(0.0, 1.0)
