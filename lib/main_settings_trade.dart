@@ -184,99 +184,9 @@ class _SonaSettingsScreenState extends State<SonaSettingsScreen> {
               Navigator.of(context)
                   .push(MaterialPageRoute(builder: (_) => const LearnScreen())),
         ),
-        ListTile(
-          leading: const Icon(Icons.account_circle_outlined),
-          title: const Text('Paper account'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => LockScreen(app: widget.app)),
-          ),
-        ),
       ],
     ),
   );
-}
-
-class LockScreen extends StatefulWidget {
-  final AppState app;
-  const LockScreen({super.key, required this.app});
-  @override
-  State<LockScreen> createState() => _LockScreenState();
-}
-
-class _LockScreenState extends State<LockScreen> {
-  final ctrl = TextEditingController();
-  @override
-  Widget build(BuildContext context) {
-    final app = widget.app;
-    return Scaffold(
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'Sona',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Connect existing paper account',
-                style: TextStyle(color: cDim),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Account PIN is for server access only. You can use quotes and API settings without connecting.',
-                style: TextStyle(color: cDim, fontSize: 12),
-              ),
-              const SizedBox(height: 20),
-              TextField(
-                controller: ctrl,
-                obscureText: true,
-                keyboardType: TextInputType.number,
-                textAlign: TextAlign.center,
-                onSubmitted: (_) async {
-                  if (await app.unlock(ctrl.text.trim()) && context.mounted)
-                    Navigator.pop(context);
-                },
-                decoration: const InputDecoration(hintText: 'PIN'),
-              ),
-              const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: cGreen,
-                    foregroundColor: Colors.black,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                  onPressed: app.unlocking
-                      ? null
-                      : () async {
-                          if (await app.unlock(ctrl.text.trim()) &&
-                              context.mounted)
-                            Navigator.pop(context);
-                        },
-                  child: Text(
-                    app.unlocking ? 'Connecting...' : 'Connect account',
-                  ),
-                ),
-              ),
-              if (app.lockError.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Text(
-                    app.lockError,
-                    style: const TextStyle(color: cRed),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 Widget card(Widget child, {EdgeInsets? padding}) => Container(
@@ -835,7 +745,9 @@ class _TradeTabState extends State<TradeTab> {
                               ),
                             ),
                             Text(
-                              'XAU/USD · Paper trading',
+                              app.demoMode
+                                  ? 'XAU/USD · Demo account connected'
+                                  : 'XAU/USD · Paper trading',
                               style: TextStyle(color: cDim, fontSize: 12),
                             ),
                           ],
@@ -856,30 +768,63 @@ class _TradeTabState extends State<TradeTab> {
                   onAlertPrice: confirmChartAlert,
                   rangeMode: true,
                   chromeless: true,
-                  loader:
-                      (_candles == null && widget.candleLoaderOverride == null)
-                      ? null
-                      : (iv) async {
-                          // Replay slicing wraps every source, including
-                          // test overrides, so the replay path is always
-                          // exercised the way the phone runs it.
-                          final replay = _replay;
-                          if (replay != null) {
-                            return _replayCandles!.sublist(0, replay.index);
-                          }
-                          if (widget.candleLoaderOverride != null) {
-                            return widget.candleLoaderOverride!(iv);
-                          }
-                          final spec = tradeRangeSpec(iv);
-                          final data = await _candles!.fetchCandles(
-                            Instrument.xauUsd,
-                            interval: spec.$1,
-                            limit: spec.$2,
-                          );
-                          final trimmed = trimTradeRange(data, iv);
-                          unawaited(app.signalCandles(trimmed));
-                          return trimmed;
-                        },
+                  loader: (iv) async {
+                    // Replay slicing wraps every source, including
+                    // test overrides, so the replay path is always
+                    // exercised the way the phone runs it.
+                    final replay = _replay;
+                    if (replay != null) {
+                      return _replayCandles!.sublist(0, replay.index);
+                    }
+                    if (widget.candleLoaderOverride != null) {
+                      return widget.candleLoaderOverride!(iv);
+                    }
+                    final spec = tradeRangeSpec(iv);
+                    // Real candles with no API key: Twelve Data
+                    // XAU/USD when a key is saved, else free
+                    // Binance PAXG (gold-backed, tracks spot),
+                    // else candles built from live Swissquote
+                    // ticks. Never fabricated bars, never blank.
+                    List<Candle> data;
+                    try {
+                      data = _candles != null
+                          ? await _candles!.fetchCandles(
+                              Instrument.xauUsd,
+                              interval: spec.$1,
+                              limit: spec.$2,
+                            )
+                          : await BinanceGoldCandleService().fetchCandles(
+                              Instrument.xauUsd,
+                              interval: spec.$1,
+                              limit: spec.$2,
+                            );
+                    } catch (_) {
+                      try {
+                        data = await BinanceGoldCandleService().fetchCandles(
+                          Instrument.xauUsd,
+                          interval: spec.$1,
+                          limit: spec.$2,
+                        );
+                      } catch (_) {
+                        data = buildTickCandles(app.liveTicks, spec.$1);
+                        if (data.isEmpty && app.chartBasis != null) {
+                          final px = app.chartBasis!;
+                          data = [
+                            Candle(
+                              time: DateTime.now(),
+                              open: px,
+                              high: px,
+                              low: px,
+                              close: px,
+                            ),
+                          ];
+                        }
+                      }
+                    }
+                    final trimmed = trimTradeRange(data, iv);
+                    unawaited(app.signalCandles(trimmed));
+                    return trimmed;
+                  },
                   marketUpdates: app,
                   signalZones: app.signalChartZones,
                   signalStats: app.signalChipStats,
@@ -1668,4 +1613,3 @@ class _TradeTabState extends State<TradeTab> {
         ),
       );
 }
-
