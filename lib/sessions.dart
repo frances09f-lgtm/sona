@@ -82,7 +82,7 @@ class SessionsStrip extends StatelessWidget {
         : openNames.isEmpty
             ? 'Between sessions'
             : 'Open now: ${openNames.join(', ')}';
-    const cGreen = Color(0xFF3DDBA4);
+    const cGreen = Color(0xFF2FE08A);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(

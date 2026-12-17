@@ -11,13 +11,13 @@ class O {
   // Theme-switchable palette (approved preview has a working light/dark
   // toggle; values from the approved style.css). Dark is the default.
   static bool light = false;
-  static var bg = const Color(0xFF14110F);
-  static var panel = const Color(0xFF211D19);
-  static var panel2 = const Color(0xFF2A2521);
-  static var dock = const Color(0xFF221E1A);
-  static var ink = const Color(0xFFF2EDE6);
-  static var soft = const Color(0xFFB4ABA0);
-  static var muted = const Color(0xFF9C9287);
+  static var bg = const Color(0xFF0D1526);
+  static var panel = const Color(0xFF1A2438);
+  static var panel2 = const Color(0xFF1E2A42);
+  static var dock = const Color(0xFF101B30);
+  static var ink = const Color(0xFFFFFFFF);
+  static var soft = const Color(0xFF93A3BD);
+  static var muted = const Color(0xFF7C8CA6);
   static var line = const Color(0x0FFFFFFF); // rgba(255,255,255,.06)
   static var line2 = const Color(0x12FFFFFF); // rgba(255,255,255,.09)
 
@@ -38,13 +38,13 @@ class O {
       line = const Color(0x14201A17);
       line2 = const Color(0x1F201A17);
     } else {
-      bg = const Color(0xFF14110F);
-      panel = const Color(0xFF211D19);
-      panel2 = const Color(0xFF2A2521);
-      dock = const Color(0xFF221E1A);
-      ink = const Color(0xFFF2EDE6);
-      soft = const Color(0xFFB4ABA0);
-      muted = const Color(0xFF9C9287);
+      bg = const Color(0xFF0D1526);
+      panel = const Color(0xFF1A2438);
+      panel2 = const Color(0xFF1E2A42);
+      dock = const Color(0xFF101B30);
+      ink = const Color(0xFFFFFFFF);
+      soft = const Color(0xFF93A3BD);
+      muted = const Color(0xFF7C8CA6);
       line = const Color(0x0FFFFFFF);
       line2 = const Color(0x12FFFFFF);
     }
@@ -62,10 +62,10 @@ class O {
   static const cardChip = Color(0x80201A17); // rgba(32,26,23,.5)
 
   // Trading
-  static const buy = Color(0xFF1E8F68);
-  static const sell = Color(0xFFD6336C);
-  static const chartUp = Color(0xFF3DDBA4);
-  static const chartDn = Color(0xFFFF6B81);
+  static const buy = Color(0xFF12B76A);
+  static const sell = Color(0xFFE0114F);
+  static const chartUp = Color(0xFF2FE08A);
+  static const chartDn = Color(0xFFFF2E63);
   static const gold = Color(0xFFF5C242);
   static const warn = Color(0xFFFFD88A);
   static const chartBox = Colors.black;

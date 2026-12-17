@@ -9,11 +9,11 @@ import 'market_data/models.dart';
 import 'market_data/twelve_data_candles.dart';
 import 'strategy.dart';
 
-const _bg = Color(0xFF0F1115);
-const _card = Color(0xFF171A21);
-const _dim = Color(0xFF8A93A6);
-const _green = Color(0xFF2EC27E);
-const _red = Color(0xFFE0654F);
+const _bg = Color(0xFF0D1526);
+const _card = Color(0xFF1A2438);
+const _dim = Color(0xFF93A3BD);
+const _green = Color(0xFF2ECC71);
+const _red = Color(0xFFE0114F);
 
 /// Strategies home: the user's custom price-action strategies, each with
 /// notes, a show-on-chart switch and a backtest run (user request Oct 21).
@@ -135,7 +135,7 @@ class _StrategiesScreenState extends State<StrategiesScreen> {
             : ListView.separated(
                 itemCount: _items.length,
                 separatorBuilder: (_, __) =>
-                    const Divider(height: 1, color: Color(0xFF232733)),
+                    const Divider(height: 1, color: Color(0xFF1E293F)),
                 itemBuilder: (_, i) {
                   final s = _items[i];
                   return ListTile(

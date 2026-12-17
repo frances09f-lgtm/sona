@@ -58,11 +58,11 @@ import 'orion_icons.dart' as zo;
 
 
 // Orion palette (approved preview): warm dark surfaces, pastel accents.
-const cBg = Color(0xFF14110F);
-const cCard = Color(0xFF211D19);
-const cBorder = Color(0xFF2C2723);
-const cGreen = Color(0xFF1E8F68);
-const cRed = Color(0xFFD6336C);
+const cBg = Color(0xFF0D1526);
+const cCard = Color(0xFF1A2438);
+const cBorder = Color(0xFF1E293F);
+const cGreen = Color(0xFF2ECC71);
+const cRed = Color(0xFFE0114F);
 
 /// fmt with thousands grouping (4,058.14) for order-sheet prices.
 String fmtG(num? n) {
@@ -1185,7 +1185,7 @@ ThemeData buildAppTheme() => ThemeData(
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(18),
-      borderSide: const BorderSide(color: Color(0xFF3A342E)),
+      borderSide: const BorderSide(color: Color(0xFF1E293F)),
     ),
   ),
 );
@@ -3653,14 +3653,14 @@ class _PositionsTabState extends State<PositionsTab> {
     child: Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(
-        color: on ? const Color(0xFFF2EDE6) : Colors.transparent,
+        color: on ? const Color(0xFFFFFFFF) : Colors.transparent,
         borderRadius: BorderRadius.circular(999),
       ),
       alignment: Alignment.center,
       child: Text(
         label,
         style: TextStyle(
-          color: on ? const Color(0xFF14110F) : zo.O.soft,
+          color: on ? const Color(0xFF0D1526) : zo.O.soft,
           fontWeight: FontWeight.w700,
           fontSize: 14,
         ),
@@ -6610,13 +6610,13 @@ class _AiTabState extends State<AiTab> {
                         vertical: 10,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF2A2521),
+                        color: const Color(0xFF1E2A42),
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: const Text(
                         'API settings',
                         style: TextStyle(
-                          color: Color(0xFFF2EDE6),
+                          color: Color(0xFFFFFFFF),
                           fontWeight: FontWeight.w700,
                         ),
                       ),
