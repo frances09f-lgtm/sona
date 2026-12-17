@@ -47,17 +47,21 @@ import 'friday_orders.dart';
 import 'notifications.dart';
 import 'usage_reporter.dart';
 
+part 'main_settings_trade.dart';
+part 'main_positions_add.dart';
+part 'main_stats_ai.dart';
+
 const String sbUrl = 'https://ncaialkmxhbtarmhoiei.supabase.co';
 const String sbKey = 'sb_publishable_oNw5xcfdpesEihrdmFXfgQ_HKgsVYAi';
 
 // XM360-style palette: deep navy background, teal buy, pink-red sell.
-const cBg = Color(0xFF0B1220);
-const cCard = Color(0xFF121C2E);
-const cBorder = Color(0xFF1E2A42);
-const cDim = Color(0xFF7E8CA8);
-const cGreen = Color(0xFF2BBB97);
-const cRed = Color(0xFFDE1557);
-const cAccent = Color(0xFF2BBB97);
+const cBg = Color(0xFF0D1526);
+const cCard = Color(0xFF1A2438);
+const cBorder = Color(0xFF1E293F);
+const cDim = Color(0xFF93A3BD);
+const cGreen = Color(0xFF2ECC71);
+const cRed = Color(0xFFE0114F);
+const cAccent = Color(0xFF2ECC71);
 
 String fmt(num? n, {bool sign = false}) {
   if (n == null) return '-';
@@ -544,9 +548,9 @@ class AppState extends ChangeNotifier {
 
   /// Signal boxes mapped for the chart painter.
   List<SignalZone> get signalChartZones => [
-        for (final b in signalBoxes.displayBoxes)
-          SignalZone(isBuy: b.isBuy, low: b.low, high: b.high),
-      ];
+    for (final b in signalBoxes.displayBoxes)
+      SignalZone(isBuy: b.isBuy, low: b.low, high: b.high),
+  ];
 
   /// Daily correct/wrong chip; null while there is nothing to report.
   (int, int)? get signalChipStats {
@@ -580,7 +584,10 @@ class AppState extends ChangeNotifier {
     await store.reload();
     await signalBoxes.load(store);
     if (signalBoxes.onCandles(
-        candles, basis, DateTime.now().millisecondsSinceEpoch)) {
+      candles,
+      basis,
+      DateTime.now().millisecondsSinceEpoch,
+    )) {
       await signalBoxes.save(store);
     }
     notifyListeners();
@@ -595,7 +602,10 @@ class AppState extends ChangeNotifier {
       return const [];
     }
     final c = signalBoxes.candidates(
-        candles, price, DateTime.now().millisecondsSinceEpoch);
+      candles,
+      price,
+      DateTime.now().millisecondsSinceEpoch,
+    );
     final buys = c.where((z) => z.isBuy);
     final sells = c.where((z) => !z.isBuy);
     _pendingZones = [
@@ -1059,7 +1069,7 @@ ThemeData buildAppTheme() => ThemeData(
     secondary: cAccent,
     error: cRed,
     onSurface: Colors.white,
-    onPrimary: Color(0xFF06231B),
+    onPrimary: Color(0xFF0D1526),
   ),
   appBarTheme: const AppBarTheme(
     backgroundColor: cBg,
@@ -1075,14 +1085,11 @@ ThemeData buildAppTheme() => ThemeData(
   cardTheme: CardThemeData(
     color: cCard,
     elevation: 0,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(12),
-      side: const BorderSide(color: cBorder),
-    ),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
   ),
   dividerColor: cBorder,
   navigationBarTheme: NavigationBarThemeData(
-    backgroundColor: const Color(0xFF0E1728),
+    backgroundColor: const Color(0xFF0D1526),
     indicatorColor: cAccent.withValues(alpha: 0.16),
     labelTextStyle: WidgetStateProperty.resolveWith(
       (states) => TextStyle(
@@ -1102,7 +1109,7 @@ ThemeData buildAppTheme() => ThemeData(
   elevatedButtonTheme: ElevatedButtonThemeData(
     style: ElevatedButton.styleFrom(
       backgroundColor: cAccent,
-      foregroundColor: const Color(0xFF06231B),
+      foregroundColor: const Color(0xFF0D1526),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       textStyle: const TextStyle(fontWeight: FontWeight.w600),
     ),
@@ -1228,5063 +1235,1227 @@ class _RootState extends State<Root> with WidgetsBindingObserver {
       animation: app,
       builder: (context, _) {
         return Scaffold(
-          appBar: AppBar(
-            title: const Text(
-              'Sona',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-            ),
-            actions: [
-              IconButton(
-                tooltip: 'Settings',
-                icon: const Icon(Icons.settings_outlined),
-                onPressed: () async {
-                  await Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => SonaSettingsScreen(app: app),
+          body: SafeArea(
+            child: Column(
+              children: [
+                if (!app.unlocked)
+                  MaterialBanner(
+                    content: Text(
+                      app.unlocking ? 'Connecting saved paper account...' : 'Paper account not connected. Quotes are available.',
                     ),
-                  );
-                  if (mounted) setState(() {});
-                },
-              ),
-              IconButton(
-                tooltip: 'Paper account',
-                icon: Icon(
-                  app.unlocked
-                      ? Icons.account_circle
-                      : Icons.account_circle_outlined,
-                ),
-                onPressed: () => Navigator.of(
-                  context,
-                ).push(MaterialPageRoute(builder: (_) => LockScreen(app: app))),
-              ),
-              IconButton(
-                tooltip: 'Notification history',
-                icon: Badge(
-                  isLabelVisible: app.notifUnread > 0,
-                  label: Text('${app.notifUnread}'),
-                  child: const Icon(Icons.notifications_none),
-                ),
-                onPressed: () async {
-                  await Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const NotificationHistoryScreen(),
-                    ),
-                  );
-                  app.refreshNotifUnread();
-                },
-              ),
-            ],
-          ),
-          body: Column(
-            children: [
-              if (!app.unlocked)
-                MaterialBanner(
-                  content: Text(
-                    app.unlocking
-                        ? 'Connecting saved paper account...'
-                        : 'Paper account not connected. Quotes are available.',
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => LockScreen(app: app)),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => LockScreen(app: app),
+                          ),
+                        ),
+                        child: const Text('Connect'),
                       ),
-                      child: const Text('Connect'),
-                    ),
-                  ],
-                ),
-              Expanded(
-                child: IndexedStack(
-                  index: tab,
-                  children: [
-                    TradeTab(
-                      key: tradeKey,
-                      app: app,
-                      candleLoaderOverride: widget.candleLoaderOverride,
-                    ),
-                    PositionsTab(app: app),
-                    AddTab(app: app),
-                    StatsTab(app: app),
-                    AiTab(
-                      app: app,
-                      onExplainChart: () =>
-                          tradeKey.currentState?.explainChart(),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          bottomNavigationBar: NavigationBar(
-            backgroundColor: cCard,
-            selectedIndex: tab,
-            onDestinationSelected: (i) {
-              setState(() => tab = i);
-              if (i == 0 || i == 1 || i == 3) app.paperRefresh();
-              if (i == 2) app.refreshTrades();
-            },
-            destinations: [
-              const NavigationDestination(
-                icon: Icon(Icons.show_chart),
-                label: 'Trade',
-              ),
-              NavigationDestination(
-                icon: Badge(
-                  isLabelVisible: app.positions
-                      .where((t) => t['status'] == 'open')
-                      .isNotEmpty,
-                  label: Text(
-                    '${app.positions.where((t) => t['status'] == 'open').length}',
+                    ],
                   ),
-                  child: const Icon(Icons.work_outline),
+                Expanded(
+                  child: IndexedStack(
+                    index: tab,
+                    children: [
+                      HomeTab(app: app, goTab: _goTab),
+                      MarketsTab(app: app, goTab: _goTab),
+                      Column(
+                        children: [
+                          XmTopBar(app: app, balancePill: true),
+                          Expanded(
+                            child: TradeTab(
+                              key: tradeKey,
+                              app: app,
+                              candleLoaderOverride: widget.candleLoaderOverride,
+                            ),
+                          ),
+                        ],
+                      ),
+                      TradesTab(app: app, goTab: _goTab),
+                      MoreTab(
+                        app: app,
+                        goTab: _goTab,
+                        onExplainChart: () {
+                          _goTab(2);
+                          tradeKey.currentState?.explainChart();
+                        },
+                      ),
+                    ],
+                  ),
                 ),
-                label: 'Portfolio',
-              ),
-              const NavigationDestination(icon: Icon(Icons.add), label: 'Add'),
-              const NavigationDestination(
-                icon: Icon(Icons.bar_chart),
-                label: 'Stats',
-              ),
-              const NavigationDestination(
-                icon: Icon(Icons.smart_toy_outlined),
-                label: 'AI',
-              ),
-            ],
+              ],
+            ),
           ),
+          bottomNavigationBar: _xmBottomNav(),
         );
       },
     );
   }
-}
 
-class SonaSettingsScreen extends StatefulWidget {
-  final AppState app;
-  const SonaSettingsScreen({super.key, required this.app});
-  @override
-  State<SonaSettingsScreen> createState() => _SonaSettingsScreenState();
-}
-
-class _SonaSettingsScreenState extends State<SonaSettingsScreen> {
-  String _mode = 'candles';
-  String _intervalCode = '15min';
-  String _rangeCode = 'range:1D';
-  bool _showAsk = false;
-  ProtectionSettings _protection = ProtectionSettings.defaults;
-
-  @override
-  void initState() {
-    super.initState();
-    SharedPreferences.getInstance().then((prefs) {
-      if (!mounted) return;
-      setState(() {
-        _protection = ProtectionSettings.read(prefs);
-        _mode = prefs.getString(kChartModePref) ?? _mode;
-        _intervalCode = prefs.getString(kChartIntervalPref) ?? _intervalCode;
-        _rangeCode = prefs.getString(kChartRangePref) ?? _rangeCode;
-        _showAsk = prefs.getBool(kChartShowAskPref) ?? false;
-      });
-    });
+  void _goTab(int i) {
+    setState(() => tab = i);
+    if (i == 0 || i == 2 || i == 3) app.paperRefresh();
+    if (i == 3) app.refreshTrades();
   }
 
-  String _labelFor(bool range, String code) {
-    final list = range ? tradeRanges : intervals;
-    return list.where((e) => e.code == code).firstOrNull?.label ?? code;
-  }
-
-  Future<void> _pick(bool range) async {
-    final list = range ? tradeRanges : intervals;
-    final current = range ? _rangeCode : _intervalCode;
-    final chosen = await showModalBottomSheet<String>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            for (final iv in list)
-              ListTile(
-                title: Text(iv.label),
-                trailing: iv.code == current
-                    ? const Icon(Icons.check, color: Color(0xFFF5C242))
-                    : null,
-                onTap: () => Navigator.pop(ctx, iv.code),
-              ),
-          ],
-        ),
+  /// XM360 bottom bar: Home / Markets / Trade / Portfolio / More,
+  /// green selected icon, white selected label.
+  Widget _xmBottomNav() {
+    const items = <(IconData, String)>[
+      (Icons.home_outlined, 'Home'),
+      (Icons.insert_chart_outlined, 'Markets'),
+      (Icons.candlestick_chart_outlined, 'Trade'),
+      (Icons.work_outline, 'Portfolio'),
+      (Icons.grid_view, 'More'),
+    ];
+    final openCount = app.positions.where((t) => t['status'] == 'open').length;
+    return Container(
+      decoration: const BoxDecoration(
+        color: cBg,
+        border: Border(top: BorderSide(color: cPill)),
       ),
-    );
-    if (chosen == null) return;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(kChartModePref, range ? 'range' : 'candles');
-    await prefs.setString(range ? kChartRangePref : kChartIntervalPref, chosen);
-    await prefs.setInt(
-      kChartSelectionRevPref,
-      (prefs.getInt(kChartSelectionRevPref) ?? 0) + 1,
-    );
-    if (!mounted) return;
-    setState(() {
-      _mode = range ? 'range' : 'candles';
-      if (range) {
-        _rangeCode = chosen;
-      } else {
-        _intervalCode = chosen;
-      }
-    });
-    widget.app.refresh();
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Settings')),
-    body: ListView(
-      children: [
-        const Padding(
-          padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
-          child: Text(
-            'Chart',
-            style: TextStyle(
-              color: Color(0xFF8A93A6),
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-        ListTile(
-          leading: const Icon(Icons.candlestick_chart_outlined),
-          title: const Text('Candle interval'),
-          subtitle: Text(
-            'Chart shows candle intervals - now: ${_labelFor(false, _intervalCode)}${_mode == 'candles' ? ' (active)' : ''}',
-          ),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => _pick(false),
-        ),
-        ListTile(
-          leading: const Icon(Icons.date_range_outlined),
-          title: const Text('History range'),
-          subtitle: Text(
-            'Chart shows history ranges - now: ${_labelFor(true, _rangeCode)}${_mode == 'range' ? ' (active)' : ''}',
-          ),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => _pick(true),
-        ),
-        ListTile(
-          leading: const Icon(Icons.psychology_outlined),
-          title: const Text('Strategies'),
-          subtitle: const Text(
-            'Custom price-action strategies: chart levels and backtests',
-          ),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => StrategiesScreen(app: widget.app)),
-          ),
-        ),
-        ListTile(
-          leading: const Icon(Icons.shield_outlined),
-          title: const Text('Stop loss & take profit'),
-          subtitle: Text(
-            'For AI and Advice trades - now: ${_protection.describe()}',
-          ),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () async {
-            await Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => ProtectionSettingsScreen(
-                  examplePrice: widget.app.ask,
-                ),
-              ),
-            );
-            final p = await ProtectionSettings.load();
-            if (mounted) setState(() => _protection = p);
-          },
-        ),
-        SwitchListTile(
-          secondary: const Icon(Icons.show_chart),
-          title: const Text('Show ask line'),
-          subtitle: const Text(
-            'Red dashed line at the buy (ask) price; the yellow bid line always shows',
-          ),
-          value: _showAsk,
-          onChanged: (v) async {
-            final prefs = await SharedPreferences.getInstance();
-            await prefs.setBool(kChartShowAskPref, v);
-            await prefs.setInt(
-              kChartSelectionRevPref,
-              (prefs.getInt(kChartSelectionRevPref) ?? 0) + 1,
-            );
-            if (!mounted) return;
-            setState(() => _showAsk = v);
-            widget.app.refresh();
-          },
-        ),
-        const Divider(),
-        ListTile(
-          leading: const Icon(Icons.system_update_alt),
-          title: const Text('Check for updates'),
-          subtitle: const Text('Download and install the latest Sona release'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => checkUpdateManually(context),
-        ),
-        ListTile(
-          leading: const Icon(Icons.key_outlined),
-          title: const Text('API settings'),
-          subtitle: const Text('Twelve Data candles and Groq AI keys'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.of(context)
-              .push(MaterialPageRoute(builder: (_) => const ApiKeysScreen())),
-        ),
-        ListTile(
-          leading: const Icon(Icons.school_outlined),
-          title: const Text('Learn paper trading'),
-          subtitle: const Text('Oz, spread, TP/SL and estimated margin'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () =>
-              Navigator.of(context)
-                  .push(MaterialPageRoute(builder: (_) => const LearnScreen())),
-        ),
-        ListTile(
-          leading: const Icon(Icons.account_circle_outlined),
-          title: const Text('Paper account'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.of(context)
-              .push(MaterialPageRoute(builder: (_) => LockScreen(app: widget.app))),
-        ),
-      ],
-    ),
-  );
-}
-
-class LockScreen extends StatefulWidget {
-  final AppState app;
-  const LockScreen({super.key, required this.app});
-  @override
-  State<LockScreen> createState() => _LockScreenState();
-}
-
-class _LockScreenState extends State<LockScreen> {
-  final ctrl = TextEditingController();
-  @override
-  Widget build(BuildContext context) {
-    final app = widget.app;
-    return Scaffold(
-      body: Center(
+      child: SafeArea(
+        top: false,
         child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'Sona',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Connect existing paper account',
-                style: TextStyle(color: cDim),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Account PIN is for server access only. You can use quotes and API settings without connecting.',
-                style: TextStyle(color: cDim, fontSize: 12),
-              ),
-              const SizedBox(height: 20),
-              TextField(
-                controller: ctrl,
-                obscureText: true,
-                keyboardType: TextInputType.number,
-                textAlign: TextAlign.center,
-                onSubmitted: (_) async {
-                  if (await app.unlock(ctrl.text.trim()) && context.mounted)
-                    Navigator.pop(context);
-                },
-                decoration: const InputDecoration(hintText: 'PIN'),
-              ),
-              const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: cGreen,
-                    foregroundColor: Colors.black,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                  onPressed: app.unlocking
-                      ? null
-                      : () async {
-                          if (await app.unlock(ctrl.text.trim()) &&
-                              context.mounted)
-                            Navigator.pop(context);
-                        },
-                  child: Text(
-                    app.unlocking ? 'Connecting...' : 'Connect account',
-                  ),
-                ),
-              ),
-              if (app.lockError.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Text(
-                    app.lockError,
-                    style: const TextStyle(color: cRed),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-Widget card(Widget child, {EdgeInsets? padding}) => Container(
-  width: double.infinity,
-  margin: const EdgeInsets.only(bottom: 12),
-  padding: padding ?? const EdgeInsets.all(14),
-  decoration: BoxDecoration(
-    color: cCard,
-    borderRadius: BorderRadius.circular(14),
-    border: Border.all(color: cBorder),
-  ),
-  child: child,
-);
-
-class TradeTab extends StatefulWidget {
-  final AppState app;
-
-  /// Optional test hook: override the candle source (stage b chart).
-  /// When null the panel is driven by the configured Twelve Data key.
-  final CandleLoader? candleLoaderOverride;
-  const TradeTab({super.key, required this.app, this.candleLoaderOverride});
-  @override
-  State<TradeTab> createState() => _TradeTabState();
-}
-
-class _TradeTabState extends State<TradeTab> {
-  Future<void> confirmChartAlert(double level) async {
-    bool above = app.price == null || level >= app.price!;
-    final field = TextEditingController(text: level.toStringAsFixed(2));
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, update) => AlertDialog(
-          title: const Text('Create price alert?'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: field,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: const InputDecoration(
-                  labelText: 'XAU/USD level · USD/oz',
-                ),
-              ),
-              SwitchListTile(
-                title: Text(
-                  above ? 'Notify above this level' : 'Notify below this level',
-                ),
-                value: above,
-                onChanged: (v) => update(() => above = v),
-              ),
-              const Text(
-                'Device-local alert, checked on fresh quotes. Background delivery is best-effort. No trade will be placed.',
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Save alert'),
-            ),
-          ],
-        ),
-      ),
-    );
-    final parsed = double.tryParse(field.text.trim());
-    if (yes != true || !mounted) return;
-    if (parsed == null || !parsed.isFinite || parsed <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Enter a positive alert level. Nothing saved.'),
-        ),
-      );
-      return;
-    }
-    try {
-      final prefs = app.prefs;
-      if (prefs == null) throw StateError('Alert storage not ready.');
-      final alert = PriceAlert(
-        id: DateTime.now().microsecondsSinceEpoch.toString(),
-        level: parsed,
-        above: above,
-        createdAt: DateTime.now(),
-      );
-      final saved = await prefs.setString(
-        'tj_price_alerts',
-        jsonEncode([...app.alerts, alert].map((a) => a.toJson()).toList()),
-      );
-      if (!saved) throw StateError('Could not save alert.');
-      app.alerts.add(alert);
-      app.notifyListeners();
-      if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Alert saved: ${above ? "above" : "below"} ${parsed.toStringAsFixed(2)} USD/oz.',
-            ),
-          ),
-        );
-    } catch (_) {
-      if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not save alert. Try again.')),
-        );
-    }
-  }
-
-  final chartKey = GlobalKey<CandleChartPanelState>();
-  bool explaining = false;
-
-  // ---- Bar replay (practice trading over historical bars) ----
-  ReplayController? _replay;
-  List<Candle>? _replayCandles;
-  bool _pickingReplayStart = false;
-  bool _replayPlaying = false;
-  Timer? _replayTimer;
-  double _replaySpeed = 1;
-
-  Widget _replayControls() {
-    final r = _replay!;
-    final pnl = r.equity - r.startBalance;
-    final pnlColor = pnl >= 0 ? cGreen : const Color(0xFFDE1557);
-    final lt = r.time.toLocal();
-    final stamp =
-        '${lt.month.toString().padLeft(2, '0')}-${lt.day.toString().padLeft(2, '0')} '
-        '${lt.hour.toString().padLeft(2, '0')}:${lt.minute.toString().padLeft(2, '0')}';
-    Widget orderButton(String label, bool buy) => Expanded(
-      child: Material(
-        color: buy ? cGreen : const Color(0xFFDE1557),
-        borderRadius: BorderRadius.circular(12),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: () => _replayOrder(buy),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Center(
-              child: Text(
-                label,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: const Color(0xFF9B7BFF),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: const Text(
-                'REPLAY',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                '$stamp · P&L ${pnl >= 0 ? '+' : ''}${pnl.toStringAsFixed(2)}'
-                '${r.open.isNotEmpty ? ' · ${r.open.length} open' : ''}',
-                style: TextStyle(fontSize: 12, color: pnlColor),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            TextButton(
-              onPressed: _replayCycleSpeed,
-              child: Text(
-                'x${_replaySpeed.toInt()}',
-                style: const TextStyle(fontSize: 12),
-              ),
-            ),
-            InkWell(
-              onTap: _exitReplay,
-              child: const Padding(
-                padding: EdgeInsets.all(4),
-                child: Icon(Icons.close, size: 18, color: cDim),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            orderButton('SELL', false),
-            const SizedBox(width: 8),
-            InkWell(
-              key: const ValueKey('replay-play'),
-              onTap: r.atEnd ? null : _replayPlayPause,
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: Icon(
-                  _replayPlaying ? Icons.pause : Icons.play_arrow,
-                  color: r.atEnd ? cDim : Colors.white,
-                ),
-              ),
-            ),
-            InkWell(
-              key: const ValueKey('replay-step'),
-              onTap: r.atEnd ? null : _replayStep,
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: Icon(
-                  Icons.skip_next,
-                  color: r.atEnd ? cDim : Colors.white,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            orderButton('BUY', true),
-          ],
-        ),
-        if (r.open.isNotEmpty)
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              onPressed: () => setState(() => r.closeAll()),
-              child: const Text('Close all', style: TextStyle(fontSize: 12)),
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _rangeChip(ChartInterval r) {
-    final st = chartKey.currentState;
-    // Before the chart's first frame, highlight the panel's default (1D).
-    final selected = st == null
-        ? r.code == 'range:1D'
-        : st.usingRange && st.interval.code == r.code;
-    return InkWell(
-      onTap: () => setState(() {
-        chartKey.currentState?.applyChartSelection(range: true, code: r.code);
-      }),
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-          color: selected ? Colors.white : Colors.transparent,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Text(
-          r.label,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: selected ? Colors.black : cDim,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _openChartFullscreen() async {
-    final st = chartKey.currentState;
-    if (st == null) return;
-    final layout = await Navigator.of(context).push<Map<String, dynamic>>(
-      MaterialPageRoute(
-        builder: (_) => FullscreenChartPage(
-          loader: st.widget.loader,
-          livePrice: _replay?.price ?? app.chartBasis,
-          rangeMode: st.usingRange,
-          onAlertPrice: confirmChartAlert,
-          onReplay: () {
-            Navigator.of(context).pop();
-            _toggleReplay();
-          },
-          replayOn: _replay != null || _pickingReplayStart,
-          onTradeSide: (side) => selectSide(side),
-          initialLayout: st.layoutSnapshot(),
-          marketUpdates: app,
-          marketSnapshot: st.widget.marketSnapshot,
-          signalZones: app.signalChartZones,
-          signalStats: app.signalChipStats,
-        ),
-      ),
-    );
-    if (layout != null) {
-      setState(() => st.applyPreset(layout));
-    }
-  }
-
-  void _toggleReplay() {
-    if (_replay != null) {
-      _exitReplay();
-      return;
-    }
-    final chart = chartKey.currentState;
-    if (chart == null || chart.candles.length < 30) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Chart still loading - try again.')),
-      );
-      return;
-    }
-    setState(() => _pickingReplayStart = true);
-  }
-
-  Future<void> _startReplay() async {
-    final chart = chartKey.currentState;
-    if (chart == null) return;
-    final full = List<Candle>.of(chart.candles);
-    final sel = chart.selected ?? (full.length - 60);
-    final start = sel.clamp(20, full.length - 1) + 1;
-    setState(() {
-      _replayCandles = full;
-      _replay = ReplayController(full, startIndex: start);
-      _pickingReplayStart = false;
-      _replayPlaying = false;
-    });
-    await chart.reload();
-    // The visible list just shrank to the replay window; drop any
-    // scrolled-back offset so the replay edge is on screen.
-    chart.jumpToLatest();
-  }
-
-  Future<void> _replayStep() async {
-    final r = _replay;
-    if (r == null) return;
-    setState(() {
-      r.step();
-      if (r.atEnd) {
-        r.settle();
-        _replayPlaying = false;
-        _replayTimer?.cancel();
-      }
-    });
-    await chartKey.currentState?.reload();
-  }
-
-  void _replayPlayPause() {
-    setState(() {
-      _replayPlaying = !_replayPlaying;
-      _replayTimer?.cancel();
-      if (_replayPlaying) {
-        _replayTimer = Timer.periodic(
-          Duration(milliseconds: (700 ~/ _replaySpeed).clamp(80, 2000)),
-          (_) => _replayStep(),
-        );
-      }
-    });
-  }
-
-  void _replayCycleSpeed() {
-    setState(() {
-      _replaySpeed = _replaySpeed == 1 ? 2 : (_replaySpeed == 2 ? 4 : 1);
-      if (_replayPlaying) {
-        _replayPlaying = false;
-        _replayTimer?.cancel();
-        _replayPlayPause();
-      }
-    });
-  }
-
-  void _replayOrder(bool buy) {
-    final r = _replay;
-    if (r == null) return;
-    setState(() {
-      final err = r.openMarket(buy);
-      if (err != null) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(err)));
-      }
-    });
-  }
-
-  void _exitReplay() {
-    _replayTimer?.cancel();
-    setState(() {
-      _replay = null;
-      _replayCandles = null;
-      _pickingReplayStart = false;
-      _replayPlaying = false;
-    });
-    chartKey.currentState?.reload();
-  }
-
-  Future<void> explainChart() async {
-    Map<String, dynamic> data;
-    try {
-      final chart = chartKey.currentState;
-      if (chart == null) throw StateError('Chart not ready.');
-      data = ChartExplanation.snapshot(
-        candles: List.of(chart.candles),
-        interval: chart.interval.code,
-        loadedAt: chart.loadedAt,
-        quoteAt: app.priceAt ?? 0,
-        bid: app.bid,
-        ask: app.ask,
-        positions: app.positions,
-        accountAt: app.accountAt,
-      );
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
-      return;
-    }
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Explain with Groq?'),
-        content: const Text(
-          'Sends this displayed candle snapshot, quote timestamps and open position size/entry/TP/SL to Groq using your saved key. No PIN or account balance is sent. Read-only: this cannot open or change a trade. Saved data may be stale.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Explain'),
-          ),
-        ],
-      ),
-    );
-    if (yes != true || !mounted) return;
-    setState(() => explaining = true);
-    String result;
-    try {
-      result = await ChartExplanation.explain(data);
-    } catch (e) {
-      result = '$e';
-    }
-    if (!mounted) return;
-    setState(() => explaining = false);
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Chart / position explanation'),
-        content: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Snapshot: ${data['snapshot_at']}\nLast candle: ${data['last_candle_time']}\nQuote age: ${data['quote_age_seconds'] ?? "unknown"} seconds${data['quote_stale'] == true ? " (stale)" : ""}',
-                style: const TextStyle(color: cDim, fontSize: 12),
-              ),
-              const SizedBox(height: 12),
-              SelectableText(result),
-              const SizedBox(height: 12),
-              const Text(
-                'Read-only. No trade changed.',
-                style: TextStyle(color: cDim, fontSize: 12),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  String dir = 'buy';
-  Future<void> selectSide(String side) async {
-    setState(() => dir = side);
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: const Color(0xFF28364F),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (_) => PaperOrderSheet(app: app, side: side),
-    );
-  }
-
-  final qtyCtrl = TextEditingController(text: '0.01'); // lots
-  final tpCtrl = TextEditingController();
-  final slCtrl = TextEditingController();
-  final alertCtrl = TextEditingController();
-  bool alertAbove = true;
-  bool opening = false;
-  String err = '';
-
-  // Stage (b): real candle service. Null when no API key is configured;
-  // the chart panel then says so instead of drawing demo bars.
-  TwelveDataCandleService? get _candles => MarketDataConfig.apiKey.isEmpty
-      ? null
-      : TwelveDataCandleService(apiKey: MarketDataConfig.apiKey);
-
-  AppState get app => widget.app;
-
-  @override
-  void initState() {
-    super.initState();
-    // Keep the stage (d) risk row live as the user types.
-    qtyCtrl.addListener(_refresh);
-    slCtrl.addListener(_refresh);
-  }
-
-  void _refresh() => setState(() {});
-
-  @override
-  void dispose() {
-    _replayTimer?.cancel();
-    qtyCtrl.dispose();
-    slCtrl.dispose();
-    tpCtrl.dispose();
-    super.dispose();
-  }
-
-  double? parseNum(String s) {
-    if (s.trim().isEmpty) return null;
-    return double.tryParse(s.trim());
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final fresh = app.priceFresh;
-    return ColoredBox(
-      color: const Color(0xFF10182A),
-      child: Column(
-        children: [
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(14),
-              children: [
-                Container(
-                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFF5C242),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.stacked_bar_chart,
-                          color: Color(0xFF10182A),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'GOLD',
-                              style: TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            Text(
-                              'XAU/USD · Paper trading',
-                              style: TextStyle(color: cDim, fontSize: 12),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Text(
-                        app.priceOk ? '\$${fmt(app.chartBasis)}' : '--',
-                        style: const TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                CandleChartPanel(
-                  key: chartKey,
-                  onAlertPrice: confirmChartAlert,
-                  rangeMode: true,
-                  chromeless: true,
-                  loader:
-                      (_candles == null && widget.candleLoaderOverride == null)
-                          ? null
-                          : (iv) async {
-                              // Replay slicing wraps every source, including
-                              // test overrides, so the replay path is always
-                              // exercised the way the phone runs it.
-                              final replay = _replay;
-                              if (replay != null) {
-                                return _replayCandles!.sublist(0, replay.index);
-                              }
-                              if (widget.candleLoaderOverride != null) {
-                                return widget.candleLoaderOverride!(iv);
-                              }
-                              final spec = tradeRangeSpec(iv);
-                              final data = await _candles!.fetchCandles(
-                                Instrument.xauUsd,
-                                interval: spec.$1,
-                                limit: spec.$2,
-                              );
-                              final trimmed = trimTradeRange(data, iv);
-                              unawaited(app.signalCandles(trimmed));
-                              return trimmed;
-                            },
-                  marketUpdates: app,
-                  signalZones: app.signalChartZones,
-                  signalStats: app.signalChipStats,
-                  onReplay: _toggleReplay,
-                  replayOn: _replay != null || _pickingReplayStart,
-                  marketSnapshot: () {
-                    final replay = _replay;
-                    if (replay != null) {
-                      return ChartMarketSnapshot(
-                        price: replay.price,
-                        fresh: false,
-                        positions: [
-                          for (final p in replay.open)
-                            ChartPosition(
-                              buy: p.buy,
-                              entry: p.entry,
-                              quantity: p.size,
-                              stop: p.stop,
-                              target: p.target,
-                              pnl: p.unrealized(replay.price),
-                            ),
-                        ],
-                      );
-                    }
-                    return ChartMarketSnapshot(
-                      price: app.chartBasis,
-                      fresh: app.priceFresh,
-                      bid: app.bid,
-                      ask: app.ask,
-                      liveTicks: app.liveTicks,
-                      positions: [
-                        for (final record in app.positions)
-                          if (ChartPosition.fromRecord(
-                                record,
-                                mark: app.exitSidePrice(
-                                  record['direction'] == 'buy' ? 'buy' : 'sell',
-                                ),
-                                fresh: app.priceFresh,
-                              )
-                            case final ChartPosition position)
-                            position,
-                      ],
-                    );
-                  },
-                  livePrice: _replay?.price ?? app.chartBasis,
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 4, bottom: 2),
-                  child: Row(
-                    children: [
-                      InkWell(
-                        onTap: () =>
-                            chartKey.currentState?.cycleChartStyle(),
-                        child: const Padding(
-                          padding: EdgeInsets.all(6),
-                          child: Icon(
-                            Icons.candlestick_chart,
-                            size: 20,
-                            color: cDim,
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                          children: [
-                            for (final r in tradeRanges)
-                              _rangeChip(r),
-                          ],
-                        ),
-                      ),
-                      InkWell(
-                        onTap: _openChartFullscreen,
-                        child: const Padding(
-                          padding: EdgeInsets.all(6),
-                          child: Icon(
-                            Icons.fullscreen,
-                            size: 20,
-                            color: cDim,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (_pickingReplayStart)
-                  Container(
-                    margin: const EdgeInsets.only(top: 8),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF1B2440),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFF9B7BFF)),
-                    ),
-                    child: Row(
-                      children: [
-                        const Expanded(
-                          child: Text(
-                            'Tap the candle where replay should start',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF9B7BFF),
-                            ),
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: _startReplay,
-                          child: const Text('Start'),
-                        ),
-                        TextButton(
-                          onPressed: () =>
-                              setState(() => _pickingReplayStart = false),
-                          child: const Text('Cancel'),
-                        ),
-                      ],
-                    ),
-                  ),
-                if (app.pendingOrders != null) ...[
-                  const SizedBox(height: 12),
-                  ...app.pendingOrders!.orders
-                      .where(
-                        (o) =>
-                            o.status == 'pending' ||
-                            o.status == 'needsReview' ||
-                            o.status == 'submitting',
-                      )
-                      .map(
-                        (o) => Card(
-                          child: ListTile(
-                            title: Text(
-                              '${o.side.toUpperCase()} ${lotsStr(o.qty)} ${o.above ? "at or above" : "at or below"} ${fmt(o.trigger)}',
-                            ),
-                            subtitle: Text(
-                              '${o.status} · ${o.gtc ? "GTC" : "expires at local midnight"} · fills only while Sona is open, needs internet${o.note == null ? "" : "\n${o.note}"}',
-                            ),
-                            trailing: o.status == 'pending'
-                                ? IconButton(
-                                    icon: const Icon(Icons.close),
-                                    tooltip: 'Cancel pending order',
-                                    onPressed: () async {
-                                      await app.pendingOrders!.cancel(o.id);
-                                      if (mounted) setState(() {});
-                                    },
-                                  )
-                                : null,
-                          ),
-                        ),
-                      ),
-                ],
-                const SessionsStrip(),
-                const SizedBox(height: 10),
-                card(
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Price alerts',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: alertCtrl,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                    decimal: true,
-                                  ),
-                              decoration: const InputDecoration(
-                                labelText: 'Alert price',
-                                isDense: true,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          GestureDetector(
-                            onTap: () =>
-                                setState(() => alertAbove = !alertAbove),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 8,
-                              ),
-                              decoration: BoxDecoration(
-                                border: Border.all(color: cBorder),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                alertAbove ? 'Above' : 'Below',
-                                style: const TextStyle(
-                                  color: cDim,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          FilledButton(
-                            onPressed: () {
-                              final v = double.tryParse(alertCtrl.text.trim());
-                              if (v != null && v > 0) {
-                                app.addAlert(v, alertAbove);
-                                alertCtrl.clear();
-                              }
-                            },
-                            child: const Text('Add'),
-                          ),
-                        ],
-                      ),
-                      if (app.alerts.isNotEmpty) const SizedBox(height: 8),
-                      ...app.alerts.map(
-                        (a) => Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 3),
-                          child: Row(
-                            children: [
-                              Icon(
-                                a.triggered
-                                    ? Icons.notifications_active
-                                    : Icons.notifications_none,
-                                size: 14,
-                                color: a.triggered
-                                    ? const Color(0xFFF5C242)
-                                    : cDim,
-                              ),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: Text(
-                                  '${a.above ? 'Above' : 'Below'} ${fmt(a.level)}${a.triggered ? '  -  triggered' : ''}',
-                                  style: TextStyle(
-                                    color: a.triggered
-                                        ? const Color(0xFFF5C242)
-                                        : cDim,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ),
-                              GestureDetector(
-                                onTap: () => app.removeAlert(a.id),
-                                child: const Icon(
-                                  Icons.delete_outline,
-                                  size: 16,
-                                  color: cDim,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 10),
-                if (app.alertBanner != null)
-                  card(
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.notifications_active,
-                          color: Color(0xFFF5C242),
-                          size: 18,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Price alert: XAU/USD ${app.alertBanner!.above ? 'reached' : 'dropped to'} ${fmt(app.alertBanner!.level)}',
-                            style: const TextStyle(
-                              color: Color(0xFFF5C242),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        GestureDetector(
-                          onTap: app.dismissAlertBanner,
-                          child: const Icon(Icons.close, color: cDim, size: 18),
-                        ),
-                      ],
-                    ),
-                  ),
-                if (!fresh)
-                  card(
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.warning_amber,
-                          color: Colors.amber,
-                          size: 18,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            app.priceOk
-                                ? 'Price looks stale - check internet before opening or closing.'
-                                : 'Cannot reach the price feed right now. You can still view, but open/close is paused.',
-                            style: const TextStyle(
-                              color: Colors.amber,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                card(
-                  Column(
-                    children: [
-                      Row(
-                        children: [
-                          const Expanded(
-                            child: Text(
-                              'Daily limits',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                          TextButton.icon(
-                            onPressed: () => _editSlippage(context),
-                            icon: const Icon(
-                              Icons.speed,
-                              size: 14,
-                              color: cDim,
-                            ),
-                            label: Text(
-                              'Slippage: ${app.slippage.label}',
-                              style: const TextStyle(color: cDim, fontSize: 12),
-                            ),
-                          ),
-                          TextButton.icon(
-                            onPressed: () => _editDailyLimits(context),
-                            icon: const Icon(
-                              Icons.tune,
-                              size: 14,
-                              color: Color(0xFFF5C242),
-                            ),
-                            label: const Text(
-                              'Set',
-                              style: TextStyle(
-                                color: Color(0xFFF5C242),
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _balRow(
-                              'Trades today',
-                              '${app.tradesToday()}${app.maxTradesDay > 0 ? ' / ${app.maxTradesDay}' : ''}',
-                              cDim,
-                            ),
-                          ),
-                          Expanded(
-                            child: _balRow(
-                              'P/L today',
-                              money(app.realizedToday(), sign: true) +
-                                  (app.maxDailyLoss > 0
-                                      ? ' / -${fmt(app.maxDailyLoss)}'
-                                      : ''),
-                              cls(app.realizedToday()),
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (app.limitWarning() != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.warning_amber,
-                                color: Colors.amber,
-                                size: 16,
-                              ),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: Text(
-                                  app.limitWarning()!,
-                                  style: const TextStyle(
-                                    color: Colors.amber,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      Row(
-                        children: [
-                          const Expanded(
-                            child: Text(
-                              'Block new trades at limit',
-                              style: TextStyle(fontSize: 12, color: cDim),
-                            ),
-                          ),
-                          Switch(
-                            value: app.blockOnLimit,
-                            activeTrackColor: cGreen,
-                            onChanged: (v) =>
-                                setState(() => app.setDailyLimits(block: v)),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            key: const ValueKey('trade-actions-frame'),
-            padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
-            decoration: const BoxDecoration(
-              color: Color(0xFF10182A),
-              border: Border(top: BorderSide(color: cBorder)),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (_replay != null)
-                  _replayControls()
-                else
-                  Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Material(
-                              color: const Color(0xFFDE1557),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(12),
-                              onTap: () => selectSide('sell'),
-                              child: SizedBox(
-                                height: 52,
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Text(
-                                      'SELL',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      app.bid == null ? '--' : fmt(app.bid),
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Material(
-                            color: const Color(0xFF2BBB97),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(12),
-                              onTap: () => selectSide('buy'),
-                              child: SizedBox(
-                                height: 52,
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Text(
-                                      'BUY',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      app.ask == null ? '--' : fmt(app.ask),
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    IgnorePointer(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFE0ECEA),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          app.spread == null ? '--' : fmt(app.spread),
-                          style: const TextStyle(
-                            color: Color(0xFF10182A),
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Spread USD/oz · ${fresh ? 'Live quote' : 'Quote stale or unavailable'} · Tap a side to open the order sheet',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: cDim, fontSize: 10),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _editSlippage(BuildContext context) async {
-    final customCtrl = TextEditingController(
-      text: app.slippage.custom > 0 ? app.slippage.custom.toString() : '',
-    );
-    String mode = app.slippage.mode;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (dCtx) => StatefulBuilder(
-        builder: (dCtx, setD) => AlertDialog(
-          backgroundColor: cCard,
-          title: const Text('Slippage', style: TextStyle(fontSize: 16)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'Optional paper-trading slippage. Makes your fills slightly worse, like a real broker. Applies to new fills only.',
-                style: TextStyle(color: cDim, fontSize: 12),
-              ),
-              RadioListTile<String>(
-                title: const Text(
-                  'Slippage: Off',
-                  style: TextStyle(fontSize: 14),
-                ),
-                dense: true,
-                value: 'off',
-                groupValue: mode,
-                onChanged: (v) => setD(() => mode = v!),
-              ),
-              RadioListTile<String>(
-                title: const Text(
-                  'Slippage: Low (\$0.05)',
-                  style: TextStyle(fontSize: 14),
-                ),
-                dense: true,
-                value: 'low',
-                groupValue: mode,
-                onChanged: (v) => setD(() => mode = v!),
-              ),
-              RadioListTile<String>(
-                title: const Text(
-                  'Slippage: Custom',
-                  style: TextStyle(fontSize: 14),
-                ),
-                dense: true,
-                value: 'custom',
-                groupValue: mode,
-                onChanged: (v) => setD(() => mode = v!),
-              ),
-              if (mode == 'custom')
-                TextField(
-                  controller: customCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: const InputDecoration(
-                    labelText: 'Slippage \$ per oz',
-                  ),
-                ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dCtx, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dCtx, true),
-              child: const Text('Save'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (ok == true) {
-      app.setSlippage(mode, double.tryParse(customCtrl.text.trim()) ?? 0);
-    }
-  }
-
-  Future<void> _editDailyLimits(BuildContext context) async {
-    final tradesCtrl = TextEditingController(
-      text: app.maxTradesDay > 0 ? app.maxTradesDay.toString() : '',
-    );
-    final lossCtrl = TextEditingController(
-      text: app.maxDailyLoss > 0 ? fmt(app.maxDailyLoss) : '',
-    );
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (dCtx) => AlertDialog(
-        backgroundColor: cCard,
-        title: const Text('Daily limits', style: TextStyle(fontSize: 16)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: tradesCtrl,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Max trades/day (empty = off)',
-              ),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: lossCtrl,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: const InputDecoration(
-                labelText: 'Max daily loss \$ (empty = off)',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dCtx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dCtx, true),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-    if (ok == true) {
-      final t = int.tryParse(tradesCtrl.text.trim()) ?? 0;
-      final l = double.tryParse(lossCtrl.text.trim()) ?? 0;
-      setState(
-        () => app.setDailyLimits(trades: t < 0 ? 0 : t, loss: l < 0 ? 0 : l),
-      );
-    }
-  }
-
-  /// Stage (d): live risk readout for the order being composed.
-  /// Shows $ at risk from the stop distance, and a one-tap size that
-  /// risks 1% of the paper balance. Entry is the real side price.
-  Widget _riskRow() {
-    final entry = app.entrySidePrice(dir);
-    final lotsIn = parseNum(qtyCtrl.text);
-    final qty = lotsIn == null ? null : lotsIn * 100; // input is lots
-    final sl = parseNum(slCtrl.text);
-    if (entry == null) return const SizedBox.shrink();
-    final risk = (qty != null && sl != null) ? (entry - sl).abs() * qty : null;
-    final suggested = riskQty(app.balance * 0.01, entry, sl);
-    final pct = risk != null && app.balance > 0
-        ? risk / app.balance * 100
-        : null;
-    return Padding(
-      padding: const EdgeInsets.only(top: 10),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              risk == null
-                  ? (sl == null
-                        ? 'Add a stop loss to size by risk'
-                        : 'Enter size and stop to see risk')
-                  : 'Risk ${money(risk, sign: false)} (${pct!.toStringAsFixed(1)}% of balance)',
-              style: TextStyle(
-                color: risk == null ? cDim : (pct! > 2 ? cRed : Colors.amber),
-                fontSize: 12,
-              ),
-            ),
-          ),
-          if (suggested != null)
-            GestureDetector(
-              onTap: () => setState(
-                () => qtyCtrl.text = (suggested / 100).toStringAsFixed(2),
-              ),
-              child: Text(
-                '1% size: ${lotsStr(suggested)}',
-                style: const TextStyle(
-                  color: Color(0xFFF5C242),
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _balRow(String label, String value, Color color) => Row(
-    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-    children: [
-      Text(label, style: const TextStyle(color: cDim, fontSize: 13)),
-      Text(
-        value,
-        style: TextStyle(
-          fontWeight: FontWeight.w700,
-          fontSize: 15,
-          color: color,
-        ),
-      ),
-    ],
-  );
-
-  Widget _segBtn(String label, Color color, bool on, VoidCallback tap) =>
-      GestureDetector(
-        onTap: tap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: BoxDecoration(
-            color: on ? color.withValues(alpha: 0.2) : cBg,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: on ? color : cBorder,
-              width: on ? 1.5 : 1,
-            ),
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            label,
-            style: TextStyle(
-              color: on ? color : cDim,
-              fontWeight: FontWeight.w700,
-              fontSize: 15,
-            ),
-          ),
-        ),
-      );
-}
-
-class PositionsTab extends StatefulWidget {
-  final AppState app;
-  const PositionsTab({super.key, required this.app});
-  @override
-  State<PositionsTab> createState() => _PositionsTabState();
-}
-
-class _PositionsTabState extends State<PositionsTab> {
-  bool showHistory = false;
-  final Set<String> _histExpanded = {};
-  // History filters (spec 26): time, result, direction.
-  String _timeFilter = 'today';
-  String _resultFilter = 'all';
-  String _dirFilter = 'all';
-
-  AppState get app => widget.app;
-
-  List<Map<String, dynamic>> _filteredHist(List<Map<String, dynamic>> hist) {
-    final now = DateTime.now();
-    final todayStart = DateTime(now.year, now.month, now.day);
-    final weekStart = todayStart.subtract(Duration(days: now.weekday - 1));
-    final monthStart = DateTime(now.year, now.month);
-    return hist.where((t) {
-      if (_timeFilter != 'all') {
-        final d = DateTime.tryParse(t['closed_at']?.toString() ?? '')
-            ?.toLocal();
-        if (d == null) return false;
-        switch (_timeFilter) {
-          case 'today':
-            if (d.isBefore(todayStart) ||
-                !d.isBefore(todayStart.add(const Duration(days: 1))))
-              return false;
-            break;
-          case 'yesterday':
-            final y = todayStart.subtract(const Duration(days: 1));
-            if (d.isBefore(y) || !d.isBefore(todayStart)) return false;
-            break;
-          case 'week':
-            if (d.isBefore(weekStart)) return false;
-            break;
-          case 'month':
-            if (d.isBefore(monthStart)) return false;
-            break;
-        }
-      }
-      if (_resultFilter != 'all') {
-        final pnl = (t['pnl'] as num?)?.toDouble();
-        if (pnl == null) return false;
-        if (_resultFilter == 'win' && pnl <= 0) return false;
-        if (_resultFilter == 'loss' && pnl >= 0) return false;
-      }
-      if (_dirFilter != 'all' && t['direction'] != _dirFilter) return false;
-      return true;
-    }).toList();
-  }
-
-  Widget _fdrop(
-    String label,
-    String value,
-    Map<String, String> options,
-    String group,
-  ) {
-    return Expanded(
-      child: DropdownButtonFormField<String>(
-        isExpanded: true,
-        initialValue: value,
-        isDense: true,
-        decoration: InputDecoration(
-          labelText: label,
-          labelStyle: const TextStyle(color: cDim, fontSize: 11),
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 8,
-            vertical: 6,
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(6),
-            borderSide: const BorderSide(color: Color(0xFF2A3140)),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(6),
-            borderSide: const BorderSide(color: Color(0xFFF5C242)),
-          ),
-        ),
-        dropdownColor: const Color(0xFF1A1F2B),
-        style: const TextStyle(
-          fontFamily: 'Roboto',
-          fontSize: 12,
-          color: Colors.white,
-        ),
-        items: [
-          for (final e in options.entries)
-            DropdownMenuItem(value: e.key, child: Text(e.value)),
-        ],
-        onChanged: (v) => setState(() {
-          if (v == null) return;
-          if (group == 'time') {
-            _timeFilter = v;
-          } else if (group == 'result') {
-            _resultFilter = v;
-          } else {
-            _dirFilter = v;
-          }
-        }),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final open = app.positions.where((t) => t['status'] == 'open').toList();
-    final hist = app.positions.where((t) => t['status'] == 'closed').toList()
-      ..sort(
-        (a, b) => (b['closed_at'] ?? '').toString().compareTo(
-          (a['closed_at'] ?? '').toString(),
-        ),
-      );
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+          padding: const EdgeInsets.fromLTRB(4, 9, 4, 7),
           child: Row(
             children: [
-              Expanded(
-                child: _tabBtn(
-                  'Open Positions (${open.length})',
-                  !showHistory,
-                  () => setState(() => showHistory = false),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _tabBtn(
-                  'History',
-                  showHistory,
-                  () => setState(() => showHistory = true),
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (showHistory)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    _fdrop('Time', _timeFilter, const {
-                      'all': 'All',
-                      'today': 'Today',
-                      'yesterday': 'Yesterday',
-                      'week': 'Week',
-                      'month': 'Month',
-                    }, 'time'),
-                    const SizedBox(width: 8),
-                    _fdrop('Result', _resultFilter, const {
-                      'all': 'All',
-                      'win': 'Winning',
-                      'loss': 'Losing',
-                    }, 'result'),
-                    const SizedBox(width: 8),
-                    _fdrop('Side', _dirFilter, const {
-                      'all': 'All',
-                      'buy': 'Buy',
-                      'sell': 'Sell',
-                    }, 'dir'),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        if (!showHistory)
-          // User request: current gold price visible with the positions.
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 2, 14, 2),
-            child: Row(
-              children: [
-                const Text(
-                  'XAU/USD',
-                  style: TextStyle(color: cDim, fontSize: 12),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  app.priceOk ? '\$${fmt(app.chartBasis)}' : '--',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: app.priceFresh ? Colors.white : cDim,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                if (app.bid != null && app.ask != null)
-                  Text(
-                    'Bid ${fmt(app.bid)} · Ask ${fmt(app.ask)}',
-                    style: const TextStyle(color: cDim, fontSize: 11),
-                  ),
-              ],
-            ),
-          ),
-        Expanded(
-          child: showHistory
-              ? _historyList(_filteredHist(hist))
-              : _openList(open),
-        ),
-      ],
-    );
-  }
-
-  Widget _tabBtn(String label, bool on, VoidCallback tap) => GestureDetector(
-    onTap: tap,
-    child: Container(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: BoxDecoration(
-        color: on ? cCard : Colors.transparent,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: on ? cBorder : Colors.transparent),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        label,
-        style: TextStyle(
-          color: on ? Colors.white : cDim,
-          fontWeight: FontWeight.w600,
-          fontSize: 13,
-        ),
-      ),
-    ),
-  );
-
-  Widget _openList(List<Map<String, dynamic>> open) {
-    if (open.isEmpty) {
-      return const Center(
-        child: Text('No open positions', style: TextStyle(color: cDim)),
-      );
-    }
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
-      itemCount: open.length + 1,
-      itemBuilder: (ctx, i) {
-        if (i == open.length) {
-          return const Padding(
-            padding: EdgeInsets.only(top: 4),
-            child: Text(
-              'TP/SL edits stay on this device. Android background checks may be delayed or stopped; always-on server protection is not deployed.',
-              style: TextStyle(color: cDim, fontSize: 11),
-              textAlign: TextAlign.center,
-            ),
-          );
-        }
-        return _positionCard(open[i]);
-      },
-    );
-  }
-
-  Widget _positionCard(Map<String, dynamic> t) {
-    final id = t['id'].toString();
-    final buy = t['direction'] == 'buy';
-    final qty = (t['qty'] as num).toDouble();
-    final live = app.livePnl(t);
-    final isExpanded = app.expanded.contains(id);
-    final tp = app.effectiveLimit(t, 'tp');
-    final sl = app.effectiveLimit(t, 'sl');
-    final isClosing = app.closing.contains(id);
-    return card(
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          InkWell(
-            key: ValueKey('open-position-$id'),
-            onTap: () => setState(() {
-              isExpanded ? app.expanded.remove(id) : app.expanded.add(id);
-            }),
-            child: Row(
-              children: [
+              for (var i = 0; i < items.length; i++)
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'GOLD',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
-                      ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            buy ? Icons.arrow_upward : Icons.arrow_downward,
-                            size: 13,
-                            color: buy ? cGreen : cRed,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _goTab(i),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Badge(
+                          isLabelVisible: i == 3 && openCount > 0,
+                          label: Text('$openCount'),
+                          child: Icon(
+                            items[i].$1,
+                            size: 26,
+                            color: tab == i ? cGreen : cDim,
                           ),
-                          const SizedBox(width: 3),
-                          Text(
-                            '${lotsStr(qty)}  ${buy ? 'BUY' : 'SELL'}',
-                            style: TextStyle(
-                              color: buy ? cGreen : cRed,
-                              fontSize: 12,
-                            ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          items[i].$2,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: tab == i ? Colors.white : cDim,
                           ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                Text(
-                  money(live, sign: true),
-                  style: TextStyle(
-                    color: cls(live),
-                    fontWeight: FontWeight.w700,
-                    fontSize: 16,
-                  ),
-                ),
-                Icon(
-                  isExpanded ? Icons.expand_less : Icons.expand_more,
-                  color: cDim,
-                ),
-              ],
-            ),
-          ),
-          if (isExpanded) ...[
-            const SizedBox(height: 10),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: cRed,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-              ),
-              onPressed: (!app.priceFresh || isClosing)
-                  ? null
-                  : () => _confirmClose(t),
-              child: Text(
-                isClosing
-                    ? 'Closing...'
-                    : 'Close Trade: ${money(live, sign: true)}',
-              ),
-            ),
-            const SizedBox(height: 10),
-            TradeExplanationCard(
-              data: TradeExplanation(
-                entry: (t['entry'] as num).toDouble(),
-                qty: qty,
-                buy: buy,
-                stop: sl,
-                target: tp,
-                spread: app.spread,
-              ),
-              fresh: app.priceFresh,
-            ),
-            const Divider(color: cBorder, height: 24),
-            _row('Order ID', id),
-            _row('Instrument', 'GOLD'),
-            _row('Amount', '${fmt(qty)} Troy Ounce${qty == 1 ? '' : 's'}'),
-            _row('Direction', buy ? 'BUY' : 'SELL'),
-            _row('Open Price', fmt((t['entry'] as num).toDouble())),
-            _row('Current Price', app.priceOk ? fmt(app.price) : 'Unavailable'),
-            _row('PnL', money(live, sign: true), color: cls(live)),
-            _row('Price Move (%)', () {
-              final m = app.movePct(t);
-              return m == null
-                  ? '-'
-                  : '${m > 0 ? '+' : ''}${m.toStringAsFixed(3)}%';
-            }()),
-            _row('Time Opened', _fmtTime(t['opened_at']?.toString())),
-            _row(
-              'Take Profit / Stop Loss',
-              '${tp == null ? '-' : fmt(tp)} / ${sl == null ? '-' : fmt(sl)}',
-            ),
-            const SizedBox(height: 8),
-            _limitSwitch(t, 'tp', 'Take Profit', tp),
-            _limitSwitch(t, 'sl', 'Stop Loss', sl),
-          ],
-        ],
-      ),
-      padding: const EdgeInsets.all(14),
-    );
-  }
-
-  Widget _limitSwitch(
-    Map<String, dynamic> t,
-    String key,
-    String label,
-    double? v,
-  ) {
-    final on = v != null;
-    return InkWell(
-      onTap: () async {
-        if (on) {
-          setState(() => app.setLimit(t['id'].toString(), key, null));
-        } else {
-          await _askLimit(t, key, label);
-        }
-      },
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label, style: const TextStyle(fontSize: 14)),
-                  Text(
-                    on
-                        ? '${fmt(v)}  ${money(pnlAtLevel(t, v), sign: true)}'
-                        : 'Off',
-                    style: TextStyle(
-                      color: on ? cls(pnlAtLevel(t, v)) : cDim,
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Switch(
-              value: on,
-              activeTrackColor: cGreen,
-              onChanged: (nv) async {
-                if (!nv) {
-                  setState(() => app.setLimit(t['id'].toString(), key, null));
-                } else {
-                  await _askLimit(t, key, label);
-                }
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _askLimit(
-    Map<String, dynamic> t,
-    String key,
-    String label,
-  ) async {
-    final buy = t['direction'] == 'buy';
-    final existing = t[key];
-    // User request: prefill with the live price so he nudges from there
-    // (existing value wins when one is already set), and show the open
-    // price for reference instead of a useless "e.g." placeholder.
-    final start = existing != null
-        ? fmt((existing as num).toDouble())
-        : (app.price != null ? fmt(app.price!) : '');
-    final ctrl = TextEditingController(text: start);
-    final open = (t['entry'] as num?)?.toDouble();
-    String? error;
-    final val = await showDialog<double>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setD) => AlertDialog(
-          backgroundColor: cCard,
-          title: Text(
-            '$label price (\$ per troy ounce)',
-            style: const TextStyle(fontSize: 16),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (open != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      'Entry: ${fmt(open)} · Size: ${lotsStr((t['qty'] as num?)?.toDouble() ?? 0)}',
-                      style: const TextStyle(color: cDim, fontSize: 12),
-                    ),
-                  ),
-                ),
-              TextField(
-                controller: ctrl,
-                autofocus: true,
-                onChanged: (_) => setD(() {}),
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: const InputDecoration(),
-              ),
-              if (open != null)
-                Wrap(
-                  spacing: 8,
-                  children: [1, 3, 5, 10]
-                      .map(
-                        (offset) => ActionChip(
-                          label: Text('${key == "tp" ? "+" : "-"}$offset'),
-                          onPressed: () {
-                            final level = quickProtectionLevel(
-                              t,
-                              key,
-                              offset.toDouble(),
-                            );
-                            if (level != null) {
-                              ctrl.text = fmt(level);
-                              setD(() => error = null);
-                            }
-                          },
                         ),
-                      )
-                      .toList(),
-                ),
-              Builder(
-                builder: (_) {
-                  final v = double.tryParse(ctrl.text.trim());
-                  final pnl = v == null ? null : pnlAtLevel(t, v);
-                  if (pnl == null) return const SizedBox.shrink();
-                  return Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        'Projected P/L at $label: ${money(pnl, sign: true)}',
-                        style: TextStyle(
-                          color: cls(pnl),
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                      ],
                     ),
-                  );
-                },
-              ),
-              if (error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    error!,
-                    style: const TextStyle(color: cRed, fontSize: 12),
                   ),
                 ),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final v = double.tryParse(ctrl.text.trim());
-                if (v == null || !v.isFinite || v <= 0) {
-                  setD(() => error = 'Enter a positive price');
-                  return;
-                }
-                final above = key == 'tp' ? buy : !buy;
-                if (app.priceFresh &&
-                    (above ? v <= app.price! : v >= app.price!)) {
-                  setD(
-                    () => error =
-                        'Choose a level ${above ? 'above' : 'below'} the current price',
-                  );
-                  return;
-                }
-                Navigator.pop(ctx, v);
-              },
-              child: const Text('Set'),
-            ),
-          ],
         ),
       ),
     );
-    if (val != null) setState(() => app.setLimit(t['id'].toString(), key, val));
   }
+}
 
-  Widget _row(String k, String v, {Color? color}) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 3),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(k, style: const TextStyle(color: cDim, fontSize: 13)),
-        Flexible(
-          child: Text(
-            v,
-            textAlign: TextAlign.right,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: color ?? Colors.white,
-            ),
-          ),
-        ),
-      ],
+// ---------------------------------------------------------------------------
+// XM360-style shell (approved redesign): Home / Markets / Trade / Portfolio /
+// More. Existing feature widgets (TradeTab, PositionsTab, AiTab, StatsTab,
+// AddTab, StrategiesScreen, settings, learn) are reused unchanged inside
+// this shell; only navigation and presentation changed.
+// ---------------------------------------------------------------------------
+
+const cPill = Color(0xFF1E293F);
+const cSellA = Color(0xFFFF2E63);
+const cSellB = Color(0xFFE0114F);
+const cBuyA = Color(0xFF2FE08A);
+const cBuyB = Color(0xFF12B76A);
+const cGold = Color(0xFFF5B921);
+
+void xmPush(BuildContext context, Widget page) {
+  Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+}
+
+Widget xmCoin([double size = 34]) => Container(
+  width: size,
+  height: size,
+  decoration: const BoxDecoration(
+    shape: BoxShape.circle,
+    gradient: RadialGradient(
+      center: Alignment(-0.4, -0.4),
+      colors: [Color(0xFFFFE29A), cGold],
     ),
-  );
+  ),
+  alignment: Alignment.center,
+  child: Text(
+    'Au',
+    style: TextStyle(
+      color: const Color(0xFF7A5200),
+      fontWeight: FontWeight.w900,
+      fontSize: size * 0.38,
+    ),
+  ),
+);
 
-  String _fmtTime(String? iso) {
-    final d = DateTime.tryParse(iso ?? '')?.toLocal();
-    if (d == null) return '-';
-    String p(int n) => n.toString().padLeft(2, '0');
-    return '${p(d.day)}/${p(d.month)}/${p(d.year % 100)} ${p(d.hour)}:${p(d.minute)}:${p(d.second)}';
-  }
+/// XM top bar: big title (Home/More) or balance pill (Markets/Trade/
+/// Portfolio) on the left, bell / wallet / profile icons on the right.
+class XmTopBar extends StatelessWidget {
+  final AppState app;
+  final String? title;
+  final bool balancePill;
+  const XmTopBar({
+    super.key,
+    required this.app,
+    this.title,
+    this.balancePill = false,
+  });
 
-  Future<void> _confirmClose(Map<String, dynamic> t) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: cCard,
-        title: Text(
-          'Close this ${t['direction'].toString().toUpperCase()} at the live price?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: cRed),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
-    );
-    if (ok == true) {
-      final r = await app.closePaper(t);
-      if (!mounted) return;
-      if (r != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              r.startsWith('closed')
-                  ? 'Closed at ${fmt(app.price)}${r.contains(':') ? ' · ${r.split(':')[1]}' : ''}'
-                  : r,
-            ),
-            duration: const Duration(seconds: 2),
-          ),
-        );
-      }
-    }
-  }
-
-  /// Stage (e): journal note editor for a closed paper trade.
-  Future<void> _editNote(
-    BuildContext context,
-    Map<String, dynamic> t,
-    String current,
-  ) async {
-    final ctrl = TextEditingController(text: current);
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (dCtx) => AlertDialog(
-        backgroundColor: cCard,
-        title: const Text('Journal note'),
-        content: TextField(
-          controller: ctrl,
-          maxLines: 3,
-          decoration: const InputDecoration(
-            hintText: 'Why did you take this trade? What happened?',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dCtx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dCtx, true),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-    if (saved == true) {
-      app.setTradeNote(t['id'].toString(), ctrl.text);
-    }
-  }
-
-  Widget _historyList(List<Map<String, dynamic>> hist) {
-    final summary = HistorySummary.from(hist);
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
-      itemCount: hist.length + 1,
-      itemBuilder: (ctx, i) {
-        if (i == 0)
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(4, 20, 4, 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        border: Border.all(color: cDim.withValues(alpha: .45)),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: const Icon(Icons.swap_calls, color: cDim),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Realized P/L · USD',
-                            style: TextStyle(color: cDim, fontSize: 13),
-                          ),
-                          Text(
-                            summary.known == 0 && summary.missing > 0
-                                ? '--'
-                                : money(summary.total, sign: true),
-                            style: TextStyle(
-                              color: summary.known == 0
-                                  ? cDim
-                                  : cls(summary.total),
-                              fontSize: 25,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '${hist.length} closed ${hist.length == 1 ? 'trade' : 'trades'} in selected filters${summary.missing > 0 ? ' · Partial: ${summary.missing} missing P/L' : ''}',
-                  style: const TextStyle(color: cDim, fontSize: 12),
-                ),
-                if (hist.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 28),
-                    child: Text(
-                      'No closed trades match',
-                      style: TextStyle(color: cDim),
-                    ),
-                  ),
-              ],
-            ),
-          );
-        final t = hist[i - 1];
-        final buy = t['direction'] == 'buy';
-        final rawPnl = t['pnl'];
-        final pnl = rawPnl is num && rawPnl.toDouble().isFinite
-            ? rawPnl.toDouble()
-            : null;
-        final d = DateTime.tryParse(t['closed_at']?.toString() ?? '')
-            ?.toLocal();
-        final tid = t['id'].toString();
-        final isExp = _histExpanded.contains(tid);
-        // User request: collapsed dropdown rows - one summary line each,
-        // tap the chevron to open the full details.
-        return card(
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              InkWell(
-                onTap: () => setState(
-                  () => isExp
-                      ? _histExpanded.remove(tid)
-                      : _histExpanded.add(tid),
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 14, 10, 6),
+      child: Row(
+        children: [
+          if (balancePill)
+            GestureDetector(
+              onTap: () => xmPush(context, LockScreen(app: app)),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(7, 6, 13, 6),
+                decoration: BoxDecoration(
+                  color: cPill,
+                  borderRadius: BorderRadius.circular(99),
                 ),
                 child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Container(
-                      width: 38,
-                      height: 38,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFE8C75B),
-                        shape: BoxShape.circle,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 3,
                       ),
-                      child: const Icon(
-                        Icons.view_in_ar,
-                        color: Colors.white,
-                        size: 24,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0C3B2E),
+                        borderRadius: BorderRadius.circular(7),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'GOLD',
-                            style: TextStyle(
-                              color: Colors.white70,
-                              fontSize: 17,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              Icon(
-                                buy ? Icons.north_east : Icons.south_east,
-                                color: buy ? cGreen : cRed,
-                                size: 18,
-                              ),
-                              const SizedBox(width: 5),
-                              Flexible(
-                                child: Text(
-                                  '${fmt((t['qty'] as num).toDouble())} Troy Ounce(s)',
-                                  style: const TextStyle(
-                                    color: cDim,
-                                    fontSize: 14,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
+                      child: const Text(
+                        'P',
+                        style: TextStyle(
+                          color: cGreen,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 9),
                     Text(
-                      money(pnl, sign: true),
-                      style: TextStyle(
-                        color: cls(pnl),
-                        fontSize: 18,
+                      money(app.balance),
+                      style: const TextStyle(
+                        fontSize: 15,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    Icon(
-                      isExp ? Icons.expand_less : Icons.expand_more,
+                    const SizedBox(width: 3),
+                    const Icon(
+                      Icons.keyboard_arrow_down,
+                      size: 18,
                       color: cDim,
                     ),
                   ],
                 ),
               ),
-              if (isExp) ...[
-                const SizedBox(height: 8),
-                TradeExplanationCard(
-                  data: TradeExplanation(
-                    entry: (t['entry'] as num).toDouble(),
-                    qty: (t['qty'] as num).toDouble(),
-                    buy: buy,
-                    stop: (t['sl'] as num?)?.toDouble(),
-                    target: (t['tp'] as num?)?.toDouble(),
-                  ),
-                  fresh: false,
-                  historical: true,
+            )
+          else
+            Text(
+              title ?? '',
+              style: const TextStyle(
+                fontSize: 25,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.4,
+              ),
+            ),
+          const Spacer(),
+          IconButton(
+            tooltip: 'Notification history',
+            icon: Badge(
+              isLabelVisible: app.notifUnread > 0,
+              label: Text('${app.notifUnread}'),
+              child: const Icon(
+                Icons.notifications_none,
+                color: Color(0xFFAEB9CC),
+              ),
+            ),
+            onPressed: () async {
+              await Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const NotificationHistoryScreen(),
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  'Entry ${fmt((t['entry'] as num).toDouble())} → Exit ${t['exit'] == null ? '-' : fmt((t['exit'] as num).toDouble())}'
-                  '${t['reason'] != null && t['reason'].toString().isNotEmpty ? ' · ${t['reason']}' : ''}\n'
-                  '${d == null ? '' : '${d.day} ${_month(d.month)} ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}'}',
-                  style: const TextStyle(
-                    color: cDim,
-                    fontSize: 12,
-                    height: 1.4,
-                  ),
-                ),
-              ],
-              if (isExp)
-                Builder(
-                  builder: (ctx2) {
-                    final note = app.tradeNotes[t['id'].toString()] ?? '';
-                    return GestureDetector(
-                      onTap: () => _editNote(ctx2, t, note),
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 6),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.edit_note, size: 14, color: cDim),
-                            const SizedBox(width: 4),
-                            Expanded(
-                              child: Text(
-                                note.isEmpty ? 'Add a journal note' : note,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: note.isEmpty ? cDim : Colors.white70,
-                                  fontSize: 11,
-                                  fontStyle: note.isEmpty
-                                      ? FontStyle.italic
-                                      : FontStyle.normal,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-            ],
+              );
+              app.refreshNotifUnread();
+            },
           ),
-        );
-      },
+          IconButton(
+            tooltip: 'Paper account',
+            icon: const Icon(
+              Icons.account_balance_wallet_outlined,
+              color: Color(0xFFAEB9CC),
+            ),
+            onPressed: () => xmPush(context, LockScreen(app: app)),
+          ),
+          IconButton(
+            tooltip: 'Settings',
+            icon: Icon(
+              app.unlocked
+                  ? Icons.account_circle
+                  : Icons.account_circle_outlined,
+              color: const Color(0xFFAEB9CC),
+            ),
+            onPressed: () => xmPush(context, SonaSettingsScreen(app: app)),
+          ),
+        ],
+      ),
     );
   }
-
-  String _month(int m) => const [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ][m - 1];
 }
 
-Widget _pill(String label, bool buy) => Container(
-  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-  decoration: BoxDecoration(
-    color: (buy ? cGreen : cRed).withValues(alpha: 0.15),
-    borderRadius: BorderRadius.circular(6),
-  ),
-  child: Text(
-    label,
-    style: TextStyle(
-      color: buy ? cGreen : cRed,
-      fontSize: 11,
-      fontWeight: FontWeight.bold,
+/// White-selected XM pill row.
+class XmPills extends StatelessWidget {
+  final List<String> labels;
+  final int selected;
+  final ValueChanged<int> onTap;
+  const XmPills({
+    super.key,
+    required this.labels,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 18),
+      child: Row(
+        children: [
+          for (var i = 0; i < labels.length; i++) ...[
+            if (i > 0) const SizedBox(width: 9),
+            GestureDetector(
+              onTap: () => onTap(i),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 19,
+                  vertical: 11,
+                ),
+                decoration: BoxDecoration(
+                  color: i == selected ? Colors.white : cPill,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Text(
+                  labels[i],
+                  style: TextStyle(
+                    color: i == selected ? cBg : cDim,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+Widget xmSectionTitle(String title, {VoidCallback? onTap}) => Padding(
+  padding: const EdgeInsets.fromLTRB(18, 22, 18, 13),
+  child: GestureDetector(
+    onTap: onTap,
+    child: Row(
+      children: [
+        Text(
+          title,
+          style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
+        ),
+        const Spacer(),
+        if (onTap != null)
+          const Icon(Icons.chevron_right, color: cDim, size: 22),
+      ],
     ),
   ),
 );
 
-class AddTab extends StatefulWidget {
-  final AppState app;
-  const AddTab({super.key, required this.app});
-  @override
-  State<AddTab> createState() => _AddTabState();
-}
+Widget xmPromo(String title, String body, IconData icon) => Container(
+  margin: const EdgeInsets.fromLTRB(18, 18, 18, 0),
+  padding: const EdgeInsets.all(20),
+  decoration: BoxDecoration(
+    gradient: const LinearGradient(
+      colors: [Color(0xFF2A0A5E), Color(0xFF4B0F9E)],
+      begin: Alignment.centerLeft,
+      end: Alignment.centerRight,
+    ),
+    borderRadius: BorderRadius.circular(22),
+  ),
+  child: Row(
+    children: [
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 9),
+            Text(
+              body,
+              style: const TextStyle(
+                color: Color(0xFFE6DEF7),
+                fontSize: 14,
+                height: 1.45,
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(width: 12),
+      Icon(icon, size: 56, color: cGold),
+    ],
+  ),
+);
 
-class _AddTabState extends State<AddTab> {
-  String dir = 'buy';
-  String editingId = '';
-  final instrumentCtrl = TextEditingController(text: 'XAU/USD');
-  final entryCtrl = TextEditingController();
-  final exitCtrl = TextEditingController();
-  final pnlCtrl = TextEditingController();
-  final tpCtrl = TextEditingController();
-  final slCtrl = TextEditingController();
-  final noteCtrl = TextEditingController();
-  final journalQty = TextEditingController();
-  final costsCtrl = TextEditingController(text: '0');
-  final setupCtrl = TextEditingController();
-  bool legacySizeUnknown = false;
-  @override
-  void dispose() {
-    for (final c in [
-      instrumentCtrl,
-      entryCtrl,
-      exitCtrl,
-      pnlCtrl,
-      tpCtrl,
-      slCtrl,
-      noteCtrl,
-      journalQty,
-      costsCtrl,
-      setupCtrl,
-    ]) {
-      c.dispose();
-    }
-    super.dispose();
-  }
-
-  DateTime when = DateTime.now();
-  bool pnlManual = false;
-  bool saving = false;
-  String err = '';
-
-  AppState get app => widget.app;
-
-  void autoPnl() {
-    if (pnlManual) return;
-    final en = double.tryParse(entryCtrl.text.trim());
-    final ex = double.tryParse(exitCtrl.text.trim());
-    final lotsIn = double.tryParse(journalQty.text.trim());
-    final qty = lotsIn == null ? null : lotsIn * 100; // input is lots
-    final costs = double.tryParse(costsCtrl.text.trim());
-    final value = en == null || ex == null || qty == null || costs == null
-        ? null
-        : journalNet(side: dir, entry: en, exit: ex, qty: qty, costs: costs);
-    pnlCtrl.text = value?.toString() ?? '';
-  }
-
-  void resetForm() {
-    setState(() {
-      editingId = '';
-      dir = 'buy';
-      instrumentCtrl.text = 'XAU/USD';
-      entryCtrl.clear();
-      exitCtrl.clear();
-      pnlCtrl.clear();
-      tpCtrl.clear();
-      slCtrl.clear();
-      noteCtrl.clear();
-      journalQty.clear();
-      costsCtrl.text = '0';
-      setupCtrl.clear();
-      legacySizeUnknown = false;
-      when = DateTime.now();
-      pnlManual = false;
-      err = '';
-    });
-  }
-
-  void editTrade(Map<String, dynamic> t) {
-    setState(() {
-      journalQty.text = t['qty'] == null
-          ? ''
-          : ((t['qty'] as num) / 100).toString(); // show lots
-      costsCtrl.text = t['costs']?.toString() ?? '0';
-      setupCtrl.text = t['setup']?.toString() ?? '';
-      legacySizeUnknown = t['qty'] == null;
-      editingId = t['id'].toString();
-      dir = t['direction']?.toString() ?? 'buy';
-      instrumentCtrl.text = t['instrument']?.toString() ?? 'XAU/USD';
-      entryCtrl.text = t['entry']?.toString() ?? '';
-      exitCtrl.text = t['exit']?.toString() ?? '';
-      pnlCtrl.text = t['pnl']?.toString() ?? '';
-      pnlManual = t['pnl_mode'] == 'manual' || t['schema'] != 2;
-      tpCtrl.text = t['tp']?.toString() ?? '';
-      slCtrl.text = t['sl']?.toString() ?? '';
-      noteCtrl.text = t['note']?.toString() ?? '';
-      when =
-          DateTime.tryParse(t['traded_at']?.toString() ?? '')?.toLocal() ??
-          DateTime.now();
-      err = '';
-    });
-  }
-
-  double? pn(String s) => s.trim().isEmpty ? null : double.tryParse(s.trim());
+/// More-tab tile: flat card, black rounded icon square, label below.
+class XmTile extends StatelessWidget {
+  final IconData icon;
+  final Color iconColor;
+  final String label;
+  final VoidCallback onTap;
+  final bool isNew;
+  const XmTile({
+    super.key,
+    required this.icon,
+    required this.iconColor,
+    required this.label,
+    required this.onTap,
+    this.isNew = false,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(14),
-      children: [
-        Text(
-          editingId.isEmpty ? 'Log a manual trade' : 'Edit trade',
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 10),
-        card(
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: _seg(
-                      'Buy',
-                      cGreen,
-                      dir == 'buy',
-                      () => setState(() {
-                        dir = 'buy';
-                        autoPnl();
-                      }),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _seg(
-                      'Sell',
-                      cRed,
-                      dir == 'sell',
-                      () => setState(() {
-                        dir = 'sell';
-                        autoPnl();
-                      }),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: instrumentCtrl,
-                decoration: const InputDecoration(labelText: 'Instrument'),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: entryCtrl,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      onChanged: (_) => autoPnl(),
-                      decoration: const InputDecoration(labelText: 'Entry'),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextField(
-                      controller: exitCtrl,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      onChanged: (_) => autoPnl(),
-                      decoration: const InputDecoration(
-                        labelText: 'Exit (optional)',
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: journalQty,
-                      onChanged: (_) {
-                        setState(() {
-                          pnlManual = false;
-                          autoPnl();
-                        });
-                      },
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      decoration: const InputDecoration(
-                        labelText: 'Quantity (lots · 1 lot = 100 oz)',
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextField(
-                      controller: costsCtrl,
-                      onChanged: (_) => setState(autoPnl),
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      decoration: const InputDecoration(
-                        labelText: 'Total costs (USD)',
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const Text(
-                'Use actual fill prices. Do not subtract spread twice. Costs cover commission and financing charges.',
-                style: TextStyle(color: cDim, fontSize: 11),
-              ),
-              if (legacySizeUnknown)
-                const Text(
-                  'Legacy size unknown. Recorded net PnL is preserved; enter size to recalculate.',
-                  style: TextStyle(color: Colors.amber, fontSize: 12),
-                ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: setupCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Setup tag (optional)',
-                ),
-              ),
-              const SizedBox(height: 10),
-              TextButton(
-                onPressed: () => setState(() {
-                  pnlManual = false;
-                  autoPnl();
-                }),
-                child: const Text('Use calculated net PnL'),
-              ),
-              TextField(
-                controller: pnlCtrl,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                  signed: true,
-                ),
-                onChanged: (v) => setState(() => pnlManual = v.isNotEmpty),
-                decoration: const InputDecoration(
-                  labelText: 'Net PnL USD (auto; editable override)',
-                ),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: tpCtrl,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      decoration: const InputDecoration(
-                        labelText: 'TP (optional)',
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextField(
-                      controller: slCtrl,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      decoration: const InputDecoration(
-                        labelText: 'SL (optional)',
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: noteCtrl,
-                decoration: const InputDecoration(labelText: 'Note (optional)'),
-              ),
-              const SizedBox(height: 10),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: cBorder),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                ),
-                icon: const Icon(Icons.schedule, color: cDim, size: 18),
-                label: Text(
-                  '${when.day}/${when.month}/${when.year} ${when.hour.toString().padLeft(2, '0')}:${when.minute.toString().padLeft(2, '0')}',
-                  style: const TextStyle(color: Colors.white),
-                ),
-                onPressed: () async {
-                  final d = await showDatePicker(
-                    context: context,
-                    initialDate: when,
-                    firstDate: DateTime(2020),
-                    lastDate: DateTime.now().add(const Duration(days: 1)),
-                  );
-                  if (d == null || !mounted) return;
-                  final tm = await showTimePicker(
-                    context: context,
-                    initialTime: TimeOfDay.fromDateTime(when),
-                  );
-                  if (tm == null) return;
-                  setState(
-                    () => when = DateTime(
-                      d.year,
-                      d.month,
-                      d.day,
-                      tm.hour,
-                      tm.minute,
-                    ),
-                  );
-                },
-              ),
-              if (err.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 10),
-                  child: Text(
-                    err,
-                    style: const TextStyle(color: cRed, fontSize: 12),
-                  ),
-                ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: cGreen,
-                        foregroundColor: Colors.black,
-                        padding: const EdgeInsets.symmetric(vertical: 13),
-                      ),
-                      onPressed: saving ? null : _save,
-                      child: Text(
-                        saving
-                            ? 'Saving...'
-                            : (editingId.isEmpty
-                                  ? 'Save trade'
-                                  : 'Update trade'),
-                      ),
-                    ),
-                  ),
-                  if (editingId.isNotEmpty) ...[
-                    const SizedBox(width: 8),
-                    OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: cBorder),
-                        padding: const EdgeInsets.symmetric(vertical: 13),
-                      ),
-                      onPressed: resetForm,
-                      child: const Text(
-                        'Cancel',
-                        style: TextStyle(color: cDim),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 6),
-        const Text(
-          'Logged trades',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 8),
-        if (app.trades.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(20),
-            child: Center(
-              child: Text(
-                'No trades logged yet',
-                style: TextStyle(color: cDim),
-              ),
-            ),
-          )
-        else
-          ...app.trades.map((t) => _tradeTile(t)),
-      ],
-    );
-  }
-
-  Widget _seg(
-    String label,
-    Color color,
-    bool on,
-    VoidCallback tap,
-  ) => GestureDetector(
-    onTap: tap,
-    child: Container(
-      padding: const EdgeInsets.symmetric(vertical: 11),
-      decoration: BoxDecoration(
-        color: on ? color.withValues(alpha: 0.2) : cBg,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: on ? color : cBorder, width: on ? 1.5 : 1),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        label,
-        style: TextStyle(color: on ? color : cDim, fontWeight: FontWeight.w700),
-      ),
-    ),
-  );
-
-  Widget _tradeTile(Map<String, dynamic> t) {
-    final buy = t['direction'] == 'buy';
-    final rawPnl = t['pnl'];
-    final pnl = rawPnl is num && rawPnl.toDouble().isFinite
-        ? rawPnl.toDouble()
-        : null;
-    final sizeDescription = t['qty'] == null
-        ? 'Legacy size unknown · recorded PnL'
-        : '${lotsStr((t['qty'] as num?) ?? 0)} · costs ${money((t['costs'] as num?) ?? 0)}';
-    final d = DateTime.tryParse(t['traded_at']?.toString() ?? '')?.toLocal();
-    return card(
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return GestureDetector(
+      onTap: onTap,
+      child: Stack(
+        clipBehavior: Clip.none,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  _pill(buy ? 'BUY' : 'SELL', buy),
-                  const SizedBox(width: 8),
-                  Text(
-                    t['instrument']?.toString() ?? 'XAU/USD',
-                    style: const TextStyle(fontWeight: FontWeight.w700),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(4, 20, 4, 15),
+            decoration: BoxDecoration(
+              color: cCard,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Column(
+              children: [
+                Container(
+                  width: 60,
+                  height: 60,
+                  decoration: BoxDecoration(
+                    color: Colors.black,
+                    borderRadius: BorderRadius.circular(16),
                   ),
-                ],
-              ),
-              Text(
-                pnl == null ? 'open' : money(pnl, sign: true),
-                style: TextStyle(color: cls(pnl), fontWeight: FontWeight.w700),
-              ),
-            ],
+                  child: Icon(icon, color: iconColor, size: 29),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 6),
-          Text(
-            sizeDescription,
-            style: const TextStyle(color: cDim, fontSize: 12),
-          ),
-          if ((t['setup']?.toString() ?? '').isNotEmpty)
-            Chip(label: Text(t['setup'].toString())),
-          Text(
-            'Entry ${t['entry'] ?? '-'}'
-            '${t['exit'] != null ? ' → Exit ${t['exit']}' : ''}'
-            '${t['tp'] != null ? ' · TP ${t['tp']}' : ''}'
-            '${t['sl'] != null ? ' · SL ${t['sl']}' : ''}'
-            '${d != null ? '\n${d.day}/${d.month} ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}' : ''}',
-            style: const TextStyle(color: cDim, fontSize: 12, height: 1.4),
-          ),
-          if (t['note'] != null && t['note'].toString().isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                t['note'].toString(),
-                style: const TextStyle(fontSize: 12, color: cDim),
+          if (isNew)
+            Positioned(
+              top: -9,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFF2E4D),
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                  child: const Text(
+                    'NEW',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
               ),
             ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              TextButton(
-                onPressed: () => editTrade(t),
-                child: const Text(
-                  'Edit',
-                  style: TextStyle(color: cDim, fontSize: 12),
-                ),
-              ),
-              TextButton(
-                onPressed: () => _del(t),
-                child: const Text(
-                  'Delete',
-                  style: TextStyle(color: cRed, fontSize: 12),
-                ),
-              ),
-            ],
-          ),
         ],
       ),
     );
-  }
-
-  Future<void> _save() async {
-    final en = pn(entryCtrl.text);
-    if (en == null || !en.isFinite || en <= 0) {
-      setState(() => err = 'Enter the entry price');
-      return;
-    }
-    autoPnl();
-    final pnl = pn(pnlCtrl.text);
-    final ex = pn(exitCtrl.text);
-    final lotsIn = pn(journalQty.text);
-    final qty = lotsIn == null ? null : lotsIn * 100; // input is lots
-    final costs = pn(costsCtrl.text);
-    if (costs == null ||
-        !costs.isFinite ||
-        costs < 0 ||
-        (journalQty.text.trim().isNotEmpty &&
-            (qty == null || !qty.isFinite || qty <= 0)) ||
-        (exitCtrl.text.trim().isNotEmpty &&
-            (ex == null || !ex.isFinite || ex <= 0)) ||
-        (pnlCtrl.text.trim().isNotEmpty && (pnl == null || !pnl.isFinite)) ||
-        (ex != null && !pnlManual && qty == null)) {
-      setState(
-        () => err = 'Use positive prices/size and non-negative costs. A closed calculated trade needs quantity.',
-      );
-      return;
-    }
-    for (final text in [tpCtrl.text, slCtrl.text]) {
-      final value = pn(text);
-      if (text.trim().isNotEmpty &&
-          (value == null || !value.isFinite || value <= 0)) {
-        setState(() => err = 'Use finite positive TP/SL prices.');
-        return;
-      }
-    }
-    final t = {
-      'id': editingId.isEmpty ? newJournalId() : editingId,
-      'instrument': instrumentCtrl.text.trim().isEmpty
-          ? 'XAU/USD'
-          : instrumentCtrl.text.trim(),
-      'direction': dir,
-      'qty': qty,
-      'costs': costs,
-      'setup': setupCtrl.text.trim(),
-      'schema': 2,
-      'pnl_mode': pnlManual ? 'manual' : 'calculated',
-      'entry': en,
-      'exit': ex,
-      'pnl': pnl,
-      'tp': pn(tpCtrl.text),
-      'sl': pn(slCtrl.text),
-      'note': noteCtrl.text.trim(),
-      'traded_at': when.toUtc().toIso8601String(),
-    };
-    setState(() {
-      saving = true;
-      err = '';
-    });
-    final r = await app.saveTrade(t);
-    if (!mounted) return;
-    if (r != null) {
-      setState(() {
-        err = r;
-        saving = false;
-      });
-    } else {
-      final wasEdit = editingId.isNotEmpty;
-      resetForm();
-      setState(() => saving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(wasEdit ? 'Trade updated' : 'Trade saved'),
-          duration: const Duration(seconds: 2),
-        ),
-      );
-    }
-  }
-
-  Future<void> _del(Map<String, dynamic> t) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: cCard,
-        title: const Text('Delete this trade?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: cRed),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-    if (ok == true) {
-      final r = await app.deleteTrade(t);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(r ?? 'Deleted'),
-          duration: const Duration(seconds: 2),
-        ),
-      );
-      if (editingId == t['id'].toString()) resetForm();
-    }
   }
 }
 
-class StatsTab extends StatefulWidget {
+Widget xmTileGrid(List<Widget> tiles) => Padding(
+  padding: const EdgeInsets.symmetric(horizontal: 18),
+  child: GridView.count(
+    crossAxisCount: 3,
+    shrinkWrap: true,
+    physics: const NeverScrollableScrollPhysics(),
+    mainAxisSpacing: 13,
+    crossAxisSpacing: 13,
+    childAspectRatio: 0.84,
+    children: tiles,
+  ),
+);
+
+Widget xmPage(String title, Widget body) => Scaffold(
+  appBar: AppBar(title: Text(title)),
+  body: SafeArea(child: body),
+);
+
+// ---------------------------------------------------------------- Home tab
+class HomeTab extends StatelessWidget {
   final AppState app;
-  const StatsTab({super.key, required this.app});
-  @override
-  State<StatsTab> createState() => _StatsTabState();
-}
+  final ValueChanged<int> goTab;
+  const HomeTab({super.key, required this.app, required this.goTab});
 
-class _StatsTabState extends State<StatsTab> {
-  AppState get app => widget.app;
-  String source = 'paper';
-  int days = 0;
-  DateTimeRange? customRange;
-
-  @override
-  Widget build(BuildContext context) {
-    final now = DateTime.now();
-    final from =
-        customRange?.start ??
-        (days == 0 ? null : now.subtract(Duration(days: days)));
-    final through = customRange == null
-        ? null
-        : DateTime(
-            customRange!.end.year,
-            customRange!.end.month,
-            customRange!.end.day + 1,
-          ).subtract(const Duration(microseconds: 1));
-    final records = performanceRecords(
-      app.trades,
-      app.positions,
-      source: source,
-      from: from,
-      through: through,
-    );
-    final done = records.map((t) => t.pnl).toList();
-    final total = done.fold<double>(0, (a, b) => a + b);
-    final wins = done.where((x) => x > 0).length;
-    final pf = profitFactor(done);
-    final avgWin = avgOf(done.where((x) => x > 0));
-    final avgLoss = avgOf(done.where((x) => x < 0));
-    final mdd = maxDrawdown(source == 'manual' ? 0 : app.starting, done);
-    final streak = currentStreak(done);
-    final open = app.positions.where((t) => t['status'] == 'open').toList();
-    final unprotected = open
-        .where((t) => app.effectiveLimit(t, 'sl') == null)
-        .length;
-    final risk = open.fold<double>(
-      0,
-      (sum, t) =>
-          sum +
-          (TradeExplanation(
-                entry: (t['entry'] as num).toDouble(),
-                qty: (t['qty'] as num).toDouble(),
-                buy: t['direction'] == 'buy',
-                stop: app.effectiveLimit(t, 'sl'),
-              ).risk ??
-              0),
-    );
-    final count = records.length;
-    return ListView(
-      padding: const EdgeInsets.all(14),
-      children: [
-        const Text(
-          'Performance',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-        ),
-        Wrap(
-          spacing: 8,
-          children: [
-            ChoiceChip(
-              label: const Text('Simulated'),
-              selected: source == 'paper',
-              onSelected: (_) => setState(() => source = 'paper'),
+  Widget _shortcut(
+    BuildContext context,
+    IconData icon,
+    String label,
+    VoidCallback onTap,
+  ) => Expanded(
+    child: GestureDetector(
+      onTap: onTap,
+      child: Column(
+        children: [
+          Container(
+            width: 66,
+            height: 66,
+            decoration: const BoxDecoration(
+              color: cCard,
+              shape: BoxShape.circle,
             ),
-            ChoiceChip(
-              label: const Text('Manual journal'),
-              selected: source == 'manual',
-              onSelected: (_) => setState(() => source = 'manual'),
-            ),
-          ],
-        ),
-        Wrap(
-          spacing: 8,
-          children: [
-            for (final n in [0, 7, 30])
-              ChoiceChip(
-                label: Text(n == 0 ? 'All dates' : '$n days'),
-                selected: days == n && customRange == null,
-                onSelected: (_) => setState(() {
-                  days = n;
-                  customRange = null;
-                }),
-              ),
-            ActionChip(
-              label: Text(
-                customRange == null
-                    ? 'Date range'
-                    : '${customRange!.start.day}/${customRange!.start.month}–${customRange!.end.day}/${customRange!.end.month}',
-              ),
-              onPressed: () async {
-                final range = await showDateRangePicker(
-                  context: context,
-                  firstDate: DateTime(2000),
-                  lastDate: now,
-                  initialDateRange: customRange,
-                );
-                if (range != null && mounted)
-                  setState(() => customRange = range);
-              },
-            ),
-          ],
-        ),
-        Text(
-          source == 'paper'
-              ? 'Simulated fills only. Manual journal excluded.'
-              : 'Manually logged results only. Simulated fills excluded.',
-          style: const TextStyle(color: cDim, fontSize: 12),
-        ),
-        if (records.any((r) => !r.sizeKnown))
+            child: Icon(icon, color: Colors.white, size: 28),
+          ),
+          const SizedBox(height: 9),
           Text(
-            '${records.where((r) => !r.sizeKnown).length} legacy record(s): size unknown; original reported PnL retained.',
-            style: const TextStyle(color: Colors.amber, fontSize: 12),
-          ),
-        if (source == 'manual')
-          card(
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Performance by setup',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-                if (records.isEmpty)
-                  const Text('No closed journal trades in this period.'),
-                for (final group in performanceBySetup(records).entries)
-                  _stat(
-                    group.key,
-                    money(group.value, sign: true),
-                    cls(group.value),
-                  ),
-              ],
-            ),
-          ),
-        if (source == 'paper')
-          card(
-            Column(
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: _stat(
-                        'Paper balance',
-                        money(app.balance),
-                        cls(app.balance - app.starting),
-                      ),
-                    ),
-                    TextButton.icon(
-                      onPressed: () => _editBalance(context),
-                      icon: const Icon(
-                        Icons.edit,
-                        size: 14,
-                        color: Color(0xFFF5C242),
-                      ),
-                      label: const Text(
-                        'Edit balance',
-                        style: TextStyle(
-                          color: Color(0xFFF5C242),
-                          fontSize: 12,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _stat('Starting', money(app.starting), cDim),
-                    ),
-                    TextButton(
-                      onPressed: () => _editStarting(context),
-                      child: const Text(
-                        'Edit',
-                        style: TextStyle(color: cDim, fontSize: 12),
-                      ),
-                    ),
-                  ],
-                ),
-                _stat(
-                  'Open PnL',
-                  app.priceOk ? money(app.floatPnl(), sign: true) : '-',
-                  cls(app.floatPnl()),
-                ),
-              ],
-            ),
-          ),
-        card(
-          Column(
-            children: [
-              _stat(
-                'Total PnL (closed)',
-                done.isEmpty ? '-' : '\$${fmt(total, sign: true)}',
-                done.isEmpty ? cDim : cls(total),
-              ),
-              _stat(
-                'Win rate',
-                done.isEmpty ? '-' : '${(wins / done.length * 100).round()}%',
-                cDim,
-              ),
-              _stat('Trades', '$count', cDim),
-              _stat(
-                'Best',
-                done.isEmpty
-                    ? '-'
-                    : '\$${fmt(done.reduce(math.max), sign: true)}',
-                done.isEmpty ? cDim : cls(done.reduce(math.max)),
-              ),
-              _stat(
-                'Worst',
-                done.isEmpty
-                    ? '-'
-                    : '\$${fmt(done.reduce(math.min), sign: true)}',
-                done.isEmpty ? cDim : cls(done.reduce(math.min)),
-              ),
-              _stat(
-                'Avg',
-                done.isEmpty
-                    ? '-'
-                    : '\$${fmt(total / done.length, sign: true)}',
-                done.isEmpty ? cDim : cls(total),
-              ),
-              _stat(
-                'Profit factor',
-                pf == null ? '-' : pf.toStringAsFixed(2),
-                cDim,
-              ),
-              _stat(
-                'Avg win',
-                avgWin == null ? '-' : '\$${fmt(avgWin, sign: true)}',
-                avgWin == null ? cDim : cls(avgWin),
-              ),
-              _stat(
-                'Avg loss',
-                avgLoss == null ? '-' : '\$${fmt(avgLoss, sign: true)}',
-                avgLoss == null ? cDim : cls(avgLoss),
-              ),
-              _stat(
-                'Max drawdown',
-                done.isEmpty ? '-' : '-\$${fmt(mdd)}',
-                done.isEmpty ? cDim : (mdd > 0 ? cRed : cDim),
-              ),
-              _stat(
-                'Streak',
-                streak == 0
-                    ? '-'
-                    : streak > 0
-                    ? '$streak wins'
-                    : '${-streak} losses',
-                streak == 0
-                    ? cDim
-                    : streak > 0
-                    ? cGreen
-                    : cRed,
-              ),
-              if (source == 'paper')
-                _stat(
-                  'Open risk at stops',
-                  unprotected > 0
-                      ? 'Uncapped · $unprotected no stop'
-                      : '-\$${fmt(risk)}',
-                  unprotected > 0 || risk > 0 ? Colors.amber : cDim,
-                ),
-            ],
-          ),
-        ),
-        Text(
-          source == 'paper'
-              ? 'Cumulative simulated PnL'
-              : 'Cumulative manual PnL',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 10),
-        card(
-          records.isEmpty
-              ? const Padding(
-                  padding: EdgeInsets.all(30),
-                  child: Center(
-                    child: Text(
-                      'Close a trade to see the chart',
-                      style: TextStyle(color: cDim),
-                    ),
-                  ),
-                )
-              : SizedBox(
-                  height: 200,
-                  child: CustomPaint(
-                    painter: EquityPainter(done),
-                    size: Size.infinite,
-                  ),
-                ),
-        ),
-        if (source == 'paper')
-          OutlinedButton(
-            style: OutlinedButton.styleFrom(
-              side: const BorderSide(color: cRed),
-              padding: const EdgeInsets.symmetric(vertical: 12),
-            ),
-            onPressed: () => _reset(context),
-            child: const Text(
-              'Reset paper account',
-              style: TextStyle(color: cRed),
-            ),
-          ),
-      ],
-    );
-  }
-
-  Future<void> _editBalance(BuildContext context) async {
-    final ctrl = TextEditingController(text: fmt(app.balance));
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (dCtx) => AlertDialog(
-        backgroundColor: cCard,
-        title: const Text('Set current balance (USD)'),
-        content: TextField(
-          controller: ctrl,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dCtx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dCtx, true),
-            child: const Text('Save'),
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12, color: Color(0xFFDBE4F2)),
           ),
         ],
       ),
-    );
-    if (ok == true) {
-      final a = double.tryParse(ctrl.text.trim());
-      if (a != null && a >= 0) {
-        final e = await app.setBalance(a);
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(e ?? 'Balance updated'),
-              duration: const Duration(seconds: 2),
-            ),
-          );
-        }
-      }
-    }
-  }
-
-  Future<void> _editStarting(BuildContext context) async {
-    final ctrl = TextEditingController(text: app.starting.toStringAsFixed(0));
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: cCard,
-        title: const Text('New starting balance (\$)'),
-        content: TextField(
-          controller: ctrl,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-    if (ok == true) {
-      final a = double.tryParse(ctrl.text.trim());
-      if (a != null && a >= 0) {
-        final e = await app.setStarting(a);
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(e ?? 'Starting balance updated'),
-              duration: const Duration(seconds: 2),
-            ),
-          );
-        }
-      }
-    }
-  }
-
-  Widget _stat(String label, String value, Color color) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 5),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(label, style: const TextStyle(color: cDim, fontSize: 13)),
-        Text(
-          value,
-          style: TextStyle(
-            fontWeight: FontWeight.w700,
-            fontSize: 15,
-            color: color,
-          ),
-        ),
-      ],
     ),
   );
 
-  Future<void> _reset(BuildContext context) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: cCard,
-        title: const Text('Reset the paper account?'),
-        content: const Text(
-          'This deletes all paper trades and sets the balance back.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: cRed),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Reset'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true || !context.mounted) return;
-    final ctrl = TextEditingController(text: '10000');
-    final ok2 = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: cCard,
-        title: const Text('Starting balance after reset (\$)'),
-        content: TextField(
-          controller: ctrl,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Reset'),
-          ),
-        ],
-      ),
-    );
-    if (ok2 == true) {
-      final a = double.tryParse(ctrl.text.trim());
-      if (a != null && a >= 0) {
-        final e = await app.resetPaper(a);
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(e ?? 'Paper account reset'),
-              duration: const Duration(seconds: 2),
-            ),
-          );
-        }
-      }
-    }
-  }
-}
-
-class EquityPainter extends CustomPainter {
-  final List<double> pnls;
-  EquityPainter(this.pnls);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final pts = <double>[0];
-    double cum = 0;
-    for (final p in pnls) {
-      cum += p;
-      pts.add(cum);
-    }
-    final mn = math.min(0.0, pts.reduce(math.min));
-    final mx = math.max(0.0, pts.reduce(math.max));
-    final rg = (mx - mn) == 0 ? 1.0 : (mx - mn);
-    const pl = 52.0, pr = 14.0, pt = 16.0, pb = 26.0;
-    double x(int i) =>
-        pl +
-        (pts.length < 2 ? 0 : i * (size.width - pl - pr) / (pts.length - 1));
-    double y(double v) => pt + (mx - v) * (size.height - pt - pb) / rg;
-
-    final grid = Paint()
-      ..color = cBorder
-      ..strokeWidth = 1;
-    final label = TextPainter(textDirection: TextDirection.ltr);
-    for (int k = 0; k <= 4; k++) {
-      final v = mn + rg * k / 4;
-      final yy = y(v);
-      canvas.drawLine(Offset(pl, yy), Offset(size.width - pr, yy), grid);
-      label.text = TextSpan(
-        text: fmt(v),
-        style: const TextStyle(color: cDim, fontSize: 11, fontFamily: 'Roboto'),
-      );
-      label.layout();
-      label.paint(canvas, Offset(4, yy - 6));
-    }
-    canvas.drawLine(
-      Offset(pl, y(0)),
-      Offset(size.width - pr, y(0)),
-      Paint()..color = const Color(0xFF3A4150),
-    );
-
-    final up = pts.last >= 0;
-    final line = Paint()
-      ..color = up ? cGreen : cRed
-      ..strokeWidth = 2.5
-      ..style = PaintingStyle.stroke;
-    final path = Path();
-    for (int i = 0; i < pts.length; i++) {
-      if (i == 0) {
-        path.moveTo(x(i), y(pts[i]));
-      } else {
-        path.lineTo(x(i), y(pts[i]));
-      }
-    }
-    canvas.drawPath(path, line);
-    final dot = Paint()..color = up ? cGreen : cRed;
-    for (int i = 1; i < pts.length; i++) {
-      canvas.drawCircle(Offset(x(i), y(pts[i])), 3.5, dot);
-    }
-    label.text = const TextSpan(
-      text: 'trade #',
-      style: TextStyle(color: cDim, fontSize: 11, fontFamily: 'Roboto'),
-    );
-    label.layout();
-    label.paint(canvas, Offset(size.width / 2 - 16, size.height - 14));
-  }
-
-  @override
-  bool shouldRepaint(EquityPainter old) => true;
-}
-
-/// AI tab: Groq-brain auto-trade controls + full AI log. Every decision is
-/// visible; nothing trades unless the user switches Auto mode on.
-class AiTab extends StatefulWidget {
-  final dynamic app;
-  final VoidCallback? onExplainChart;
-  const AiTab({super.key, required this.app, this.onExplainChart});
-
-  @override
-  State<AiTab> createState() => _AiTabState();
-}
-
-class _AiTabState extends State<AiTab> {
-  AutoTradeStatus? _status;
-  List<AiLogEntry> _log = [];
-  bool _thinking = false;
-  bool _advising = false;
-  AdviceResult? _advice;
-  String? _adviceErr;
-  String? _adviceTrade; // result line when a sure advice enters a trade
-
-  /// Advice button (user request): the Groq brain reads support/
-  /// resistance + recent structure and says buy/sell/wait with reasons.
-  /// Advice only - this path can never place a trade.
-  Widget _pctChip(String label, int pct, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        border: Border.all(color: color),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        '$label $pct%',
-        style: TextStyle(
-          color: color,
-          fontWeight: FontWeight.w700,
-          fontSize: 11,
-        ),
-      ),
-    );
-  }
-
-  Future<void> _getAdvice() async {
-    setState(() {
-      _advising = true;
-      _adviceErr = null;
-      _adviceTrade = null;
-    });
-    try {
-      final quote = await AutoTrade.liveQuote();
-      if (quote == null) {
-        setState(
-          () => _adviceErr = 'No live price right now - try again in a moment.',
-        );
-        return;
-      }
-      final candles = await TwelveDataCandleService(
-        apiKey: MarketDataConfig.apiKey,
-      ).fetchCandles(Instrument.xauUsd, interval: '15min', limit: 60);
-      // Levels the user drew on the chart, so the AI reads HIS S/R lines.
-      final prefs = await SharedPreferences.getInstance();
-      final levels = <double>[];
-      try {
-        final raw = prefs.getString('tj_draw_lines');
-        if (raw != null) {
-          for (final e in jsonDecode(raw) as List) {
-            final v = (e as Map)['price'];
-            if (v is num) levels.add(v.toDouble());
-          }
-        }
-      } catch (_) {}
-      // Signal boxes: propose zones for the brain to qualify inside
-      // this same reply - no extra request (user request Nov 13).
-      final zoneCands = widget.app
-          .zoneCandidatesFor(candles, (quote.$1 + quote.$2) / 2);
-      String? zoneFragment;
-      if (zoneCands.isNotEmpty) {
-        final buys = zoneCands.where((z) => z.isBuy);
-        final sells = zoneCands.where((z) => !z.isBuy);
-        zoneFragment = zonePromptFragment(
-          buyZoneDesc: buys.isEmpty ? null : describeZone(buys.first),
-          sellZoneDesc: sells.isEmpty ? null : describeZone(sells.first),
-        );
-      }
-      final r = await GroqBrain().advise(
-        bid: quote.$1,
-        ask: quote.$2,
-        candles: candles,
-        drawnLevels: levels,
-        protection: ProtectionSettings.read(prefs),
-        zoneFragment: zoneFragment,
-      );
-      await widget.app.applyZoneQualification(r.zoneQual);
-      // User request: when the AI is SURE of a direction, start the trade
-      // immediately at market with TP/SL - no waiting for a start price.
-      String? tradeMsg;
-      if (r.sureTrade) tradeMsg = await _enterFromAdvice(r);
-      if (mounted) {
-        setState(() {
-          _advice = r;
-          _adviceTrade = tradeMsg;
-        });
-      }
-      await AiLog.add(
-        'decision',
-        'Advice: ${r.verdict.toUpperCase()} - ${r.reasons}',
-      );
-    } on BrainException catch (e) {
-      if (mounted) setState(() => _adviceErr = 'AI unavailable (${e.message})');
-    } catch (_) {
-      if (mounted) {
-        setState(() => _adviceErr = 'Could not get advice right now.');
-      }
-    } finally {
-      if (mounted) setState(() => _advising = false);
-    }
-  }
-
-  /// Opens a paper trade at the live side price when the advice brain is
-  /// sure. Reuses the manual-ticket path, so the same rails apply (fresh
-  /// price required, daily limits can block). Returns a user-facing line.
-  Future<String?> _enterFromAdvice(AdviceResult r) async {
-    final app = widget.app;
-    final dir = r.verdict; // 'buy' | 'sell'
-    if (app.positions.any((p) => p['status'] == 'open')) {
-      await AiLog.add(
-        'decision',
-        'Advice sure (${dir.toUpperCase()}) but a position is already open - no trade',
-      );
-      return 'AI is sure, but a position is already open - no new trade.';
-    }
-    final px = app.entrySidePrice(dir); // buy at ask, sell at bid
-    if (px == null || px <= 0) {
-      return 'AI is sure, but there is no fresh live price - not entered.';
-    }
-    var qty = (app.balance * r.sizePct / 100) / px;
-    if (qty < 1) qty = 1; // XM minimum: 0.01 lot = 1 oz
-    final err = await app.openPaper(dir, qty, r.tp, r.sl);
-    if (err != null) {
-      await AiLog.add('error', 'Advice trade not entered: $err');
-      return 'AI is sure, but the trade was not entered: $err';
-    }
-    final msg =
-        'AI sure - ${dir == 'buy' ? 'bought' : 'sold'} ${lotsStr(qty)} @ ${fmt(px)} - TP ${fmt(r.tp)}, SL ${fmt(r.sl)}';
-    await AiLog.add('trade', msg);
-    await showForegroundNotification('Sona AI traded', msg);
-    UsageReporter.report('trade_opened', {'src': 'advice'});
-    return msg;
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _refresh();
-  }
-
-  Future<void> _refresh() async {
-    final prefs = await SharedPreferences.getInstance();
-    final st = await AutoTrade.status(prefs);
-    if (mounted) {
-      setState(() {
-        _status = st;
-        _log = AiLog.read(prefs);
-      });
-    }
-  }
-
-  String _fmt(DateTime t) =>
-      '${t.day}/${t.month} ${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
-
   @override
   Widget build(BuildContext context) {
-    final st = _status;
-    if (st == null) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    const gold = Color(0xFFF5C242);
-    return ListView(
-      padding: const EdgeInsets.all(16),
+    final openCount = app.positions.where((t) => t['status'] == 'open').length;
+    final pnlToday = app.realizedToday();
+    return Column(
       children: [
-        if (widget.onExplainChart != null) ...[
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.lightbulb_outline),
-              title: const Text('Explain chart / position'),
-              subtitle: const Text(
-                'Explain the current Trade chart snapshot. Read-only; asks before sending data to Groq.',
-              ),
-              onTap: widget.onExplainChart,
-            ),
-          ),
-          const SizedBox(height: 14),
-        ],
-
-        const Card(
-          color: cCard,
-          child: Padding(
-            padding: EdgeInsets.all(14),
-            child: TechnicalSummaryCard(),
-          ),
-        ),
-        const SizedBox(height: 14),
-
-        Card(
-          color: cCard,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
+        XmTopBar(app: app, title: 'Home'),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.only(bottom: 22),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    const Icon(Icons.lightbulb_outline, color: cDim, size: 20),
-                    const SizedBox(width: 8),
-                    const Expanded(
-                      child: Text(
-                        'AI chart advice',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 15,
-                        ),
+                GestureDetector(
+                  onTap: () =>
+                      xmPush(context, xmPage('Stats', StatsTab(app: app))),
+                  child: Container(
+                    margin: const EdgeInsets.fromLTRB(18, 10, 18, 0),
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    decoration: BoxDecoration(
+                      border: Border.all(
+                        color: const Color(0xFFC98A94),
+                        width: 1.5,
+                      ),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    alignment: Alignment.center,
+                    child: const Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(text: 'Your '),
+                          TextSpan(
+                            text: '2026',
+                            style: TextStyle(color: Color(0xFFFF8A7A)),
+                          ),
+                          TextSpan(text: ' Recap'),
+                        ],
+                      ),
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                  ],
+                  ),
                 ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Reads support/resistance and recent structure, then advises buy, sell or wait. Possibilities from the chart data - not financial advice.',
-                  style: TextStyle(color: cDim, fontSize: 12),
-                ),
-                const SizedBox(height: 10),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: _advising || !st.keyConfigured
-                        ? null
-                        : _getAdvice,
-                    icon: _advising
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.insights, size: 18),
-                    label: Text(
-                      _advising ? 'Reading the chart...' : 'Get advice',
+                Container(
+                  margin: const EdgeInsets.fromLTRB(18, 16, 18, 0),
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [
+                        Color(0xFF8E1458),
+                        Color(0xFF3B1470),
+                        Color(0xFF101A8F),
+                        Color(0xFF0017C8),
+                      ],
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
                     ),
+                    borderRadius: BorderRadius.circular(26),
                   ),
-                ),
-                if (_adviceErr != null) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    _adviceErr!,
-                    style: const TextStyle(color: cRed, fontSize: 12),
-                  ),
-                ],
-                if (_advice != null && _adviceErr == null) ...[
-                  const SizedBox(height: 10),
-                  Row(
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: _advice!.verdict == 'buy'
-                              ? cGreen
-                              : _advice!.verdict == 'sell'
-                              ? cRed
-                              : gold,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          _advice!.verdict.toUpperCase(),
-                          style: const TextStyle(
-                            color: Colors.black,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          _advice!.reasons,
-                          style: const TextStyle(fontSize: 12, height: 1.35),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (_advice!.buyPct != null || _advice!.sellPct != null) ...[
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        if (_advice!.buyPct != null)
-                          _pctChip('BUY', _advice!.buyPct!, cGreen),
-                        if (_advice!.buyPct != null && _advice!.sellPct != null)
-                          const SizedBox(width: 8),
-                        if (_advice!.sellPct != null)
-                          _pctChip('SELL', _advice!.sellPct!, cRed),
-                      ],
-                    ),
-                  ],
-                  if (_adviceTrade != null) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      _adviceTrade!,
-                      style: const TextStyle(
-                        color: cGreen,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ] else if (_advice!.verdict != 'wait' &&
-                      _advice!.confidence != 'high') ...[
-                    const SizedBox(height: 8),
-                    const Text(
-                      'AI is not sure enough - no trade, read only.',
-                      style: TextStyle(color: cDim, fontSize: 12),
-                    ),
-                  ],
-                  const SizedBox(height: 6),
-                  const Text(
-                    'Possibilities, not financial advice.',
-                    style: TextStyle(color: cDim, fontSize: 11),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-        Card(
-          color: cCard,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(Icons.smart_toy_outlined, color: cDim, size: 20),
-                    const SizedBox(width: 8),
-                    const Expanded(
-                      child: Text(
-                        'AI auto-trade',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 15,
-                        ),
-                      ),
-                    ),
-                    Switch(
-                      value: st.enabled,
-                      onChanged: (v) async {
-                        final prefs = await SharedPreferences.getInstance();
-                        await AutoTrade.setEnabled(prefs, v);
-                        _refresh();
-                        if (v) {
-                          // User request: check right away on switch-on - a sure
-                          // signal enters immediately, not 15 minutes later.
-                          setState(() => _thinking = true);
-                          final result = await AutoTrade.think(
-                            prefs,
-                            manual: true,
-                          );
-                          if (mounted) {
-                            ScaffoldMessenger.of(context)
-                                .showSnackBar(SnackBar(content: Text(result)));
-                            setState(() => _thinking = false);
-                          }
-                          _refresh();
-                        }
-                      },
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  !st.keyConfigured
-                      ? 'Add your Groq key in API settings'
-                      : st.pausedReason != null
-                      ? 'Paused: ${st.pausedReason}'
-                      : st.enabled
-                      ? 'On - thinks every 15 min, enters at market with TP/SL when the AI is sure'
-                      : 'Off - nothing trades',
-                  style: TextStyle(
-                    color: !st.keyConfigured || st.pausedReason != null
-                        ? cRed
-                        : cDim,
-                    fontSize: 12,
-                  ),
-                ),
-                OutlinedButton(
-                  onPressed: () async {
-                    await Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const ApiKeysScreen()),
-                    );
-                    _refresh();
-                  },
-                  child: const Text('API settings'),
-                ),
-                if (st.keyConfigured)
-                  const Text(
-                    'Using your saved Groq key',
-                    style: TextStyle(color: cDim, fontSize: 11),
-                  ),
-                if (st.pausedReason != null && st.enabled) ...[
-                  const SizedBox(height: 8),
-                  OutlinedButton(
-                    onPressed: () async {
-                      final prefs = await SharedPreferences.getInstance();
-                      await AutoTrade.resume(prefs);
-                      _refresh();
-                    },
-                    child: const Text('Resume'),
-                  ),
-                ],
-                const SizedBox(height: 10),
-                Text(
-                  'Today: ${st.tradesToday}/${AutoTrade.maxTradesPerDay} trades - loss streak ${st.consecutiveLosses} - last run ${st.lastRunAt == null ? 'never' : _fmt(st.lastRunAt!)}',
-                  style: const TextStyle(color: cDim, fontSize: 12),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    const Text(
-                      'Size per trade',
-                      style: TextStyle(fontSize: 12, color: cDim),
-                    ),
-                    const SizedBox(width: 12),
-                    DropdownButton<double>(
-                      value: st.sizePct,
-                      dropdownColor: cCard,
-                      items: const [
-                        DropdownMenuItem(
-                          value: 5.0,
-                          child: Text('5% of balance'),
-                        ),
-                        DropdownMenuItem(
-                          value: 10.0,
-                          child: Text('10% of balance'),
-                        ),
-                        DropdownMenuItem(
-                          value: 15.0,
-                          child: Text('15% of balance'),
-                        ),
-                        DropdownMenuItem(
-                          value: 20.0,
-                          child: Text('20% of balance'),
-                        ),
-                        DropdownMenuItem(
-                          value: 25.0,
-                          child: Text('25% of balance'),
-                        ),
-                        DropdownMenuItem(
-                          value: 50.0,
-                          child: Text('50% of balance'),
-                        ),
-                        DropdownMenuItem(
-                          value: 75.0,
-                          child: Text('75% of balance'),
-                        ),
-                        DropdownMenuItem(
-                          value: 100.0,
-                          child: Text('100% of balance'),
-                        ),
-                      ],
-                      onChanged: (v) async {
-                        if (v == null) return;
-                        final prefs = await SharedPreferences.getInstance();
-                        await AutoTrade.setSizePct(prefs, v);
-                        _refresh();
-                      },
-                    ),
-                  ],
-                ),
-                FutureBuilder<ProtectionSettings>(
-                  future: ProtectionSettings.load(),
-                  builder: (context, snap) => InkWell(
-                    onTap: () async {
-                      await Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const ProtectionSettingsScreen(),
-                        ),
-                      );
-                      _refresh();
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: Text(
-                        'SL/TP: ${(snap.data ?? ProtectionSettings.defaults).describe()} - tap to change',
-                        style: const TextStyle(fontSize: 12, color: cDim),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: _thinking || !st.enabled
-                        ? null
-                        : () async {
-                            setState(() => _thinking = true);
-                            final prefs = await SharedPreferences.getInstance();
-                            final result = await AutoTrade.think(
-                              prefs,
-                              manual: true,
-                            );
-                            if (mounted) {
-                              ScaffoldMessenger.of(
-                                context,
-                              ).showSnackBar(SnackBar(content: Text(result)));
-                            }
-                            setState(() => _thinking = false);
-                            _refresh();
-                          },
-                    icon: _thinking
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.psychology, size: 18),
-                    label: Text(_thinking ? 'Thinking...' : 'Think now'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-        const Text(
-          'AI log',
-          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-        ),
-        const SizedBox(height: 6),
-        if (_log.isEmpty)
-          const Text(
-            'No AI activity yet. Switch auto-trade on.',
-            style: TextStyle(color: cDim, fontSize: 12),
-          )
-        else
-          ..._log.map(
-            (e) => Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    e.kind == 'trade'
-                        ? Icons.swap_vert
-                        : e.kind == 'pause'
-                        ? Icons.pause_circle_outline
-                        : e.kind == 'error'
-                        ? Icons.error_outline
-                        : Icons.psychology,
-                    size: 14,
-                    color: e.kind == 'error' || e.kind == 'pause' ? cRed : cDim,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(e.text, style: const TextStyle(fontSize: 12)),
-                  ),
-                  Text(
-                    _fmt(e.at),
-                    style: const TextStyle(color: cDim, fontSize: 10),
-                  ),
-                ],
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class ApiKeysScreen extends StatefulWidget {
-  const ApiKeysScreen({super.key});
-  @override
-  State<ApiKeysScreen> createState() => _ApiKeysScreenState();
-}
-
-class _ApiKeysScreenState extends State<ApiKeysScreen> {
-  final groq = TextEditingController(text: UserApiKeys.groq);
-  final candles = TextEditingController(text: UserApiKeys.candles);
-  @override
-  void dispose() {
-    groq.dispose();
-    candles.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('API settings')),
-    body: ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        const Text(
-          'Paste your own keys here. They are stored securely on this phone, never built into the APK. Do not send keys in chat.',
-        ),
-        const SizedBox(height: 20),
-        TextField(
-          controller: groq,
-          obscureText: true,
-          enableSuggestions: false,
-          autocorrect: false,
-          decoration: const InputDecoration(labelText: 'Groq API key'),
-        ),
-        const Text(
-          'Create a key in your Groq console. Used for AI analysis, not required for manual paper trades.',
-        ),
-        const SizedBox(height: 20),
-        TextField(
-          controller: candles,
-          obscureText: true,
-          enableSuggestions: false,
-          autocorrect: false,
-          decoration: const InputDecoration(labelText: 'Twelve Data API key'),
-        ),
-        const Text(
-          'Get your own key from the Twelve Data account dashboard. Used for historical candles. Current Swissquote quotes do not need this key.',
-        ),
-        const SizedBox(height: 20),
-        FilledButton(
-          onPressed: () async {
-            await UserApiKeys.save(groq.text, candles.text);
-            if (context.mounted) {
-              ScaffoldMessenger.of(
-                context,
-              ).showSnackBar(const SnackBar(content: Text('API keys saved')));
-              Navigator.pop(context);
-            }
-          },
-          child: const Text('Save'),
-        ),
-      ],
-    ),
-  );
-}
-
-class PaperOrderSheet extends StatefulWidget {
-  final AppState app;
-  final String side;
-  const PaperOrderSheet({super.key, required this.app, required this.side});
-  @override
-  State<PaperOrderSheet> createState() => _PaperOrderSheetState();
-}
-
-class _PaperOrderSheetState extends State<PaperOrderSheet> {
-  double? parseNum(String s) => double.tryParse(s.trim());
-  final quantity = TextEditingController(text: '0.01'); // lots
-  final tp = TextEditingController();
-  final sl = TextEditingController();
-  bool tpsl = false, sending = false;
-  bool pending = false, gtc = true;
-  final trigger = TextEditingController();
-  final riskBudget = TextEditingController(text: '1');
-  bool riskPercent = true;
-  double? selectedRiskBudget;
-  void sizeFromRisk() {
-    final input = parseNum(riskBudget.text);
-    final reference = pending
-        ? parseNum(trigger.text)
-        : widget.app.entrySidePrice(widget.side);
-    final budget = input == null
-        ? null
-        : riskPercent
-        ? widget.app.balance * input / 100
-        : input;
-    final result = budget == null || reference == null
-        ? null
-        : quantityForRisk(budget, widget.side, reference, parseNum(sl.text));
-    final lots = result == null ? null : lotsForRiskQuantity(result);
-    setState(() {
-      if (input == null ||
-          !input.isFinite ||
-          input <= 0 ||
-          (riskPercent && input > 100) ||
-          budget == null ||
-          budget > widget.app.balance ||
-          result == null ||
-          lots == null) {
-        selectedRiskBudget = null;
-        error = result != null && lots == null
-            ? 'Risk budget is too small for the 1 oz minimum trade size.'
-            : 'Use a positive risk within your paper balance and a stop on the correct side of entry.';
-      } else {
-        quantity.text = lots.toStringAsFixed(2); // floor to 0.01-lot steps
-        selectedRiskBudget = budget;
-        error = null;
-      }
-    });
-  }
-
-  String? error;
-  @override
-  void initState() {
-    super.initState();
-    widget.app.addListener(refresh);
-  }
-
-  void refresh() {
-    if (mounted) setState(() {});
-  }
-
-  @override
-  void dispose() {
-    widget.app.removeListener(refresh);
-    quantity.dispose();
-    trigger.dispose();
-    riskBudget.dispose();
-    tp.dispose();
-    sl.dispose();
-    super.dispose();
-  }
-
-  Future<void> submit() async {
-    if (sending) return;
-    final lotsIn = parseNum(quantity.text);
-    final q = lotsIn == null ? null : lotsIn * 100; // input is lots
-    if (q == null || !q.isFinite || q <= 0) {
-      setState(
-        () => error = 'Enter a positive quantity in lots (min 0.01 = 1 oz).',
-      );
-      return;
-    }
-    final take = tpsl ? parseNum(tp.text) : null,
-        stop = tpsl ? parseNum(sl.text) : null;
-    if (tpsl &&
-        ((tp.text.trim().isNotEmpty && (take == null || !take.isFinite)) ||
-            (sl.text.trim().isNotEmpty && (stop == null || !stop.isFinite)))) {
-      setState(
-        () => error = 'Enter valid TP and SL prices, or leave them empty.',
-      );
-      return;
-    }
-    final reference = pending
-        ? parseNum(trigger.text)
-        : widget.app.entrySidePrice(widget.side);
-    if (reference == null) {
-      setState(() => error = 'Wait for an executable quote.');
-      return;
-    }
-    final levelError = validateProtection(widget.side, reference, take, stop);
-    if (levelError != null) {
-      setState(() => error = levelError);
-      return;
-    }
-    if (selectedRiskBudget != null &&
-        (stop == null ||
-            (reference - stop).abs() * q > selectedRiskBudget! + .000001)) {
-      setState(
-        () => error = 'Price or stop changed. Calculate size from stop again to keep your risk cap.',
-      );
-      return;
-    }
-    if (pending) {
-      final price = parseNum(trigger.text);
-      final reference = widget.side == 'buy' ? widget.app.ask : widget.app.bid;
-      if (price == null ||
-          !price.isFinite ||
-          price <= 0 ||
-          reference == null ||
-          !widget.app.priceFresh) {
-        setState(
-          () => error =
-              'Enter a positive trigger price and wait for a fresh quote.',
-        );
-        return;
-      }
-      final store = widget.app.pendingOrders;
-      if (store == null) {
-        setState(
-          () => error = 'Pending storage is not ready. Try reopening Sona.',
-        );
-        return;
-      }
-      final now = DateTime.now();
-      setState(() => sending = true);
-      store.orders.add(
-        PendingPaperOrder(
-          id: now.microsecondsSinceEpoch.toString(),
-          side: widget.side,
-          qty: q,
-          trigger: price,
-          above: price >= reference,
-          gtc: gtc,
-          createdAt: now.millisecondsSinceEpoch,
-          expiresAt: DateTime(
-            now.year,
-            now.month,
-            now.day + 1,
-          ).millisecondsSinceEpoch,
-          tp: take,
-          sl: stop,
-        ),
-      );
-      try {
-        await store.save();
-      } catch (_) {
-        store.orders.removeLast();
-        if (mounted)
-          setState(() {
-            sending = false;
-            error = 'Could not save the pending order.';
-          });
-        return;
-      }
-      widget.app.notifyListeners();
-      if (!mounted) return;
-      Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Paper pending order saved. Fills only while Sona is open, needs internet.',
-          ),
-        ),
-      );
-      return;
-    }
-    setState(() {
-      sending = true;
-      error = null;
-    });
-    final r = await widget.app.openPaper(widget.side, q, take, stop);
-    if (!mounted) return;
-    if (r != null) {
-      setState(() {
-        sending = false;
-        error = r;
-      });
-      return;
-    }
-    Navigator.pop(context);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          '${widget.side.toUpperCase()} paper order opened · ${lotsStr(q)}',
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final app = widget.app;
-    final px = widget.side == 'buy' ? app.ask : app.bid;
-    final lotsNow = parseNum(quantity.text);
-    final q = lotsNow == null ? null : lotsNow * 100; // input is lots
-    final fresh = app.priceFresh && px != null;
-    final previewEntry = pending
-        ? parseNum(trigger.text)
-        : app.entrySidePrice(widget.side);
-    final stop = tpsl ? parseNum(sl.text) : null;
-    final target = tpsl ? parseNum(tp.text) : null;
-    final preview =
-        previewEntry != null &&
-            q != null &&
-            q.isFinite &&
-            q > 0 &&
-            validateProtection(widget.side, previewEntry, target, stop) == null
-        ? OrderPreview(widget.side, previewEntry, q, stop, target)
-        : null;
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          24,
-          12,
-          24,
-          24 + MediaQuery.of(context).viewInsets.bottom,
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 52,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: cDim,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                '${widget.side.toUpperCase()} GOLD · Paper order',
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 18),
-              const Chip(label: Text('Quantity (lots · 0.01 = 1 oz)')),
-              Row(
-                children: [
-                  IconButton(
-                    onPressed: sending
-                        ? null
-                        : () {
-                            selectedRiskBudget = null;
-                            quantity.text =
-                                ((parseNum(quantity.text) ?? .01) - .01)
-                                    .clamp(.01, 100000)
-                                    .toStringAsFixed(2);
-                            setState(() {});
-                          },
-                    icon: const Icon(Icons.remove_circle_outline, size: 36),
-                  ),
-                  Expanded(
-                    child: TextField(
-                      controller: quantity,
-                      onChanged: (_) =>
-                          setState(() => selectedRiskBudget = null),
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 34,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      decoration: const InputDecoration(
-                        border: InputBorder.none,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: sending
-                        ? null
-                        : () {
-                            selectedRiskBudget = null;
-                            quantity.text =
-                                ((parseNum(quantity.text) ?? 0) + .01)
-                                    .toStringAsFixed(2);
-                            setState(() {});
-                          },
-                    icon: const Icon(Icons.add_circle_outline, size: 36),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Trade value ${px != null && q != null ? money(px * q) : "unavailable"}',
-                style: const TextStyle(fontSize: 16),
-              ),
-              const Text(
-                'Quantity is lots, XM-style: 1 lot = 100 oz, min/step 0.01 lot = 1 oz. Estimated paper margin uses assumed 1:500, not broker/server margin. No liquidation model.',
-                style: TextStyle(color: cDim, fontSize: 11),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Estimated margin ${px != null && q != null ? money(px * q / PaperMargin.leverage) : "unavailable"} · available ${money(app.estimatedFreeMargin)}',
-                style: const TextStyle(fontSize: 12),
-              ),
-              const Text(
-                'Account refresh required at submit. Pending orders recheck at fill; no margin reserved. Multiple devices can race. Server may reject.',
-                style: TextStyle(color: cDim, fontSize: 11),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                app.protectionStatus,
-                style: const TextStyle(color: Colors.amber, fontSize: 12),
-              ),
-              if (app.uncertainCloses > 0)
-                Text(
-                  '${app.uncertainCloses} close outcome(s) need confirmation. No duplicate will be submitted.',
-                  style: const TextStyle(color: cRed, fontSize: 12),
-                ),
-              const SizedBox(height: 20),
-              SwitchListTile(
-                title: Text(
-                  '${widget.side == 'buy' ? "Buy" : "Sell"} When Price is',
-                ),
-                value: pending,
-                onChanged: sending
-                    ? null
-                    : (v) => setState(() {
-                        pending = v;
-                        if (trigger.text.isEmpty) trigger.text = fmt(px);
-                      }),
-                tileColor: const Color(0xFF34425A),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
-              if (pending) ...[
-                TextField(
-                  controller: trigger,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  onChanged: (_) => setState(() {}),
-                  decoration: const InputDecoration(labelText: 'Price'),
-                ),
-                Text('Current ${widget.side} price: ${fmt(px)}'),
-                SwitchListTile(
-                  title: const Text('Good Until Cancelled'),
-                  subtitle: Text(
-                    gtc
-                        ? 'Until cancelled or filled'
-                        : 'Expires at local midnight',
-                  ),
-                  value: gtc,
-                  onChanged: (v) => setState(() => gtc = v),
-                ),
-                const Text(
-                  'Fills only while Sona is open, needs internet. Execution is at the next available side quote, not guaranteed at the trigger price.',
-                  style: TextStyle(color: cDim, fontSize: 11),
-                ),
-                const SizedBox(height: 16),
-              ],
-              SwitchListTile(
-                title: const Text('TP / SL'),
-                value: tpsl,
-                onChanged: sending ? null : (v) => setState(() => tpsl = v),
-                tileColor: const Color(0xFF34425A),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
-              if (tpsl) const Chip(label: Text('Price levels')),
-              if (tpsl)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Column(
-                    children: [
-                      TextField(
-                        controller: tp,
-                        onChanged: (_) => setState(() {}),
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: const InputDecoration(
-                          labelText: 'Take Profit Level (optional)',
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: sl,
-                        onChanged: (_) => setState(() {}),
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: const InputDecoration(
-                          labelText: 'Stop Loss Level (optional)',
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              const SizedBox(height: 14),
-              if (tpsl)
-                card(
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Text(
-                        'Size by risk',
-                        style: TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 8),
                       Row(
                         children: [
                           Expanded(
-                            child: TextField(
-                              controller: riskBudget,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                    decimal: true,
-                                  ),
-                              decoration: InputDecoration(
-                                labelText: riskPercent
-                                    ? 'Risk % of balance'
-                                    : 'Risk amount (USD)',
+                            child: GestureDetector(
+                              onTap: () =>
+                                  xmPush(context, LockScreen(app: app)),
+                              child: Container(
+                                padding: const EdgeInsets.fromLTRB(8, 7, 14, 7),
+                                decoration: BoxDecoration(
+                                  color: cPill.withValues(alpha: 0.75),
+                                  borderRadius: BorderRadius.circular(99),
+                                ),
+                                child: Row(
+                                  children: [
+                                    xmCoin(30),
+                                    const SizedBox(width: 10),
+                                    const Expanded(
+                                      child: Text(
+                                        'Sona Paper  #1001',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                    const Icon(
+                                      Icons.keyboard_arrow_down,
+                                      size: 18,
+                                      color: cDim,
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          DropdownButton<bool>(
-                            value: riskPercent,
-                            items: const [
-                              DropdownMenuItem(value: true, child: Text('%')),
-                              DropdownMenuItem(
-                                value: false,
-                                child: Text('USD'),
+                          const SizedBox(width: 10),
+                          GestureDetector(
+                            onTap: () => xmPush(
+                              context,
+                              xmPage('Add trade', AddTab(app: app)),
+                            ),
+                            child: Container(
+                              width: 46,
+                              height: 46,
+                              decoration: BoxDecoration(
+                                color: cPill.withValues(alpha: 0.75),
+                                shape: BoxShape.circle,
                               ),
-                            ],
-                            onChanged: sending
-                                ? null
-                                : (v) => setState(() => riskPercent = v!),
+                              child: const Icon(Icons.add, size: 26),
+                            ),
                           ),
                         ],
                       ),
-                      TextButton(
-                        onPressed: sending ? null : sizeFromRisk,
-                        child: const Text('Calculate size from stop'),
+                      const SizedBox(height: 28),
+                      Row(
+                        children: [
+                          _tag('Paper'),
+                          const SizedBox(width: 9),
+                          _tag('Gold · XAU/USD'),
+                        ],
+                      ),
+                      const SizedBox(height: 13),
+                      Text(
+                        money(app.balance),
+                        style: const TextStyle(
+                          fontSize: 50,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -1.5,
+                        ),
+                      ),
+                      const SizedBox(height: 9),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.22),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Text(
+                          '${money(pnlToday, sign: true)} today',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _whiteBtn(
+                              Icons.tune,
+                              'Manage',
+                              () =>
+                                  xmPush(context, SonaSettingsScreen(app: app)),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _whiteBtn(
+                              Icons.arrow_upward,
+                              'Add Funds',
+                              () => xmPush(context, LockScreen(app: app)),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
-              if (preview != null)
-                card(
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 26, 14, 0),
+                  child: Row(
                     children: [
-                      const Text(
-                        'Order preview · USD',
-                        style: TextStyle(fontWeight: FontWeight.w700),
+                      _shortcut(
+                        context,
+                        Icons.candlestick_chart_outlined,
+                        'FVG Signal',
+                        () => goTab(2),
                       ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Size ${lotsStr(q!)} · Exposure ${money(preview.exposure)}',
+                      _shortcut(
+                        context,
+                        Icons.smart_toy_outlined,
+                        'AI',
+                        () => goTab(4),
                       ),
-                      Text(
-                        'Loss at stop: ${preview.loss == null ? "No stop set" : money(preview.loss)}',
-                        style: const TextStyle(color: Colors.amber),
+                      _shortcut(
+                        context,
+                        Icons.emoji_events_outlined,
+                        'Strategies',
+                        () => xmPush(context, StrategiesScreen(app: app)),
                       ),
-                      Text(
-                        'Gain at target: ${money(preview.gain)} · Reward/risk ${preview.rewardRisk?.toStringAsFixed(2) ?? "—"}',
-                      ),
-                      const Text(
-                        'Estimates from fill prices. Gaps/slippage may exceed the stop risk. Fees/swap not included.',
-                        style: TextStyle(color: cDim, fontSize: 11),
+                      _shortcut(
+                        context,
+                        Icons.notifications_none,
+                        'Alerts',
+                        () =>
+                            xmPush(context, const NotificationHistoryScreen()),
                       ),
                     ],
                   ),
                 ),
-              const SizedBox(height: 20),
-              if (error != null)
-                Text(error!, style: const TextStyle(color: cRed)),
-              if (!fresh)
-                const Text(
-                  'Quote stale or unavailable. Wait for a fresh quote.',
-                  style: TextStyle(color: cRed),
+                xmPromo(
+                  'FVG Strategy',
+                  'Bigger FVGs at key levels. 5m close confirmation only.',
+                  Icons.emoji_events,
                 ),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: !fresh || sending ? null : submit,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: widget.side == 'buy'
-                        ? const Color(0xFF2BBB97)
-                        : const Color(0xFFDE1557),
-                    padding: const EdgeInsets.symmetric(vertical: 20),
-                  ),
-                  child: Text(
-                    sending
-                        ? 'Placing...'
-                        : 'Place Order at ${pending ? trigger.text : fmt(px)}',
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
+                xmSectionTitle('Portfolio', onTap: () => goTab(3)),
+                GestureDetector(
+                  onTap: () => goTab(3),
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 18),
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: cCard,
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    alignment: Alignment.center,
+                    child: Column(
+                      children: [
+                        Text(
+                          openCount == 0
+                              ? 'No open trades'
+                              : '$openCount open position${openCount == 1 ? '' : 's'}',
+                          style: const TextStyle(color: cDim, fontSize: 15),
+                        ),
+                        const SizedBox(height: 7),
+                        Text(
+                          'P/L today ${money(pnlToday, sign: true)}',
+                          style: TextStyle(
+                            color: cls(pnlToday),
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 8),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _tag(String label) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    decoration: BoxDecoration(
+      border: Border.all(
+        color: Colors.white.withValues(alpha: 0.75),
+        width: 1.4,
+      ),
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Text(
+      label,
+      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+    ),
+  );
+
+  Widget _whiteBtn(IconData icon, String label, VoidCallback onTap) =>
+      GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(99),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: cBg, size: 19),
+              const SizedBox(width: 8),
               Text(
-                pending
-                    ? 'Pending paper order. Fills only while Sona is open, needs internet.'
-                    : 'Market paper order. Spread/slippage apply. TP/SL checks can be delayed when the app is closed.',
-                style: TextStyle(color: cDim, fontSize: 11),
+                label,
+                style: const TextStyle(
+                  color: cBg,
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ],
           ),
         ),
+      );
+}
+
+// ------------------------------------------------------------- Markets tab
+class MarketsTab extends StatefulWidget {
+  final AppState app;
+  final ValueChanged<int> goTab;
+  const MarketsTab({super.key, required this.app, required this.goTab});
+  @override
+  State<MarketsTab> createState() => _MarketsTabState();
+}
+
+class _MarketsTabState extends State<MarketsTab> {
+  int _pill = 0;
+  bool _searching = false;
+  String _query = '';
+
+  AppState get app => widget.app;
+
+  Widget _row(
+    String name,
+    String sub,
+    String price,
+    String pct,
+    Color pctColor,
+    Color badge,
+    String badgeText,
+  ) {
+    if (_query.isNotEmpty &&
+        !name.toLowerCase().contains(_query.toLowerCase())) {
+      return const SizedBox.shrink();
+    }
+    return GestureDetector(
+      onTap: () => widget.goTab(2),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 15),
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: cPill)),
+        ),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 52,
+              height: 34,
+              child: Stack(
+                children: [
+                  xmCoin(34),
+                  Positioned(
+                    left: 20,
+                    top: 3,
+                    child: Container(
+                      width: 27,
+                      height: 27,
+                      decoration: BoxDecoration(
+                        color: badge,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: cBg, width: 2),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        badgeText,
+                        style: const TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    sub,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: cDim, fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  price,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(pct, style: TextStyle(color: pctColor, fontSize: 13)),
+              ],
+            ),
+          ],
+        ),
       ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final live = app.priceOk;
+    return Column(
+      children: [
+        XmTopBar(app: app, balancePill: true),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 18, 10, 4),
+          child: Row(
+            children: [
+              const Text(
+                'Markets',
+                style: TextStyle(
+                  fontSize: 25,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.4,
+                ),
+              ),
+              const Spacer(),
+              IconButton(
+                tooltip: 'Search',
+                icon: const Icon(
+                  Icons.search,
+                  color: Color(0xFFAEB9CC),
+                  size: 27,
+                ),
+                onPressed: () => setState(() {
+                  _searching = !_searching;
+                  if (!_searching) _query = '';
+                }),
+              ),
+            ],
+          ),
+        ),
+        if (_searching)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 6, 18, 10),
+            child: TextField(
+              autofocus: true,
+              onChanged: (v) => setState(() => _query = v),
+              decoration: const InputDecoration(
+                hintText: 'Search instruments',
+                prefixIcon: Icon(Icons.search, color: cDim),
+              ),
+            ),
+          ),
+        XmPills(
+          labels: const ['Gold', 'My Watchlist', 'Sessions'],
+          selected: _pill,
+          onTap: (i) => setState(() => _pill = i),
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(18, 8, 18, 22),
+            child: _pill == 2
+                ? const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [SizedBox(height: 10), SessionsStrip()],
+                  )
+                : Column(
+                    children: [
+                      _row(
+                        'GOLD',
+                        'Gold vs US Dollar',
+                        live ? fmt(app.chartBasis) : '--',
+                        live ? 'Live' : 'Offline',
+                        live ? cGreen : cDim,
+                        const Color(0xFF2563EB),
+                        r'$',
+                      ),
+                      _row(
+                        'GOLD · Bid',
+                        'Sell price',
+                        app.bid == null ? '--' : fmt(app.bid),
+                        'SELL',
+                        cRed,
+                        cSellB,
+                        'S',
+                      ),
+                      _row(
+                        'GOLD · Ask',
+                        'Buy price',
+                        app.ask == null ? '--' : fmt(app.ask),
+                        'BUY',
+                        cGreen,
+                        cBuyB,
+                        'B',
+                      ),
+                      _row(
+                        'Spread',
+                        'Ask minus bid, USD/oz',
+                        app.spread == null ? '--' : fmt(app.spread),
+                        app.priceFresh ? 'Fresh quote' : 'Stale',
+                        app.priceFresh ? cGreen : cDim,
+                        const Color(0xFF0D9488),
+                        'F',
+                      ),
+                      const SizedBox(height: 18),
+                      const SessionsStrip(),
+                    ],
+                  ),
+          ),
+        ),
+      ],
     );
   }
 }
 
-/// AppState as seen by the Friday order runner: the same unlock state,
-/// quote freshness and manual open/close code the Sona screens use.
-class _AppPaperDesk implements PaperDesk {
-  _AppPaperDesk(this.app);
+// ------------------------------------------------- Portfolio (Trades) tab
+class TradesTab extends StatelessWidget {
   final AppState app;
+  final ValueChanged<int> goTab;
+  const TradesTab({super.key, required this.app, required this.goTab});
+
   @override
-  bool get unlocked => app.unlocked;
-  @override
-  bool get hasSavedPin =>
-      app.pin.isNotEmpty ||
-      app.unlocking ||
-      (app.prefs?.getString('tj_pin') ?? '').isNotEmpty;
-  @override
-  bool get priceFresh => app.priceFresh;
-  @override
-  List<Map<String, dynamic>> get positions => app.positions;
-  @override
-  Future<void> refreshPrice() => app.fetchPrice();
-  @override
-  Future<void> refreshAccount() => app.paperRefresh();
-  @override
-  Future<String?> openPaper(String dir, double qty, double? tp, double? sl) =>
-      app.openPaper(dir, qty, tp, sl);
-  @override
-  Future<String?> closePaper(Map<String, dynamic> t, {String? reason}) =>
-      app.closePaper(t, reason: reason);
-  @override
-  String? marketClosed() => marketClosedMessage();
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        XmTopBar(app: app, balancePill: true),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 18, 10, 2),
+          child: Row(
+            children: [
+              const Text(
+                'Trades',
+                style: TextStyle(
+                  fontSize: 25,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.4,
+                ),
+              ),
+              const Spacer(),
+              IconButton(
+                tooltip: 'Settings',
+                icon: const Icon(Icons.tune, color: Color(0xFFAEB9CC)),
+                onPressed: () => xmPush(context, SonaSettingsScreen(app: app)),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: PositionsTab(app: app, onOpenPosition: () => goTab(2)),
+        ),
+      ],
+    );
+  }
 }
+
+// ---------------------------------------------------------------- More tab
+class MoreTab extends StatefulWidget {
+  final AppState app;
+  final ValueChanged<int> goTab;
+  final VoidCallback onExplainChart;
+  const MoreTab({
+    super.key,
+    required this.app,
+    required this.goTab,
+    required this.onExplainChart,
+  });
+  @override
+  State<MoreTab> createState() => _MoreTabState();
+}
+
+class _MoreTabState extends State<MoreTab> {
+  int _pill = 0;
+  AppState get app => widget.app;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        XmTopBar(app: app, title: 'More'),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.only(bottom: 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                xmPromo(
+                  'FVG Strategy',
+                  'Bigger FVGs at key levels. 5m close confirmation only.',
+                  Icons.emoji_events,
+                ),
+                const SizedBox(height: 18),
+                XmPills(
+                  labels: const ['Popular', 'Rewards', 'Tools', 'Education'],
+                  selected: _pill,
+                  onTap: (i) => setState(() => _pill = i),
+                ),
+                xmSectionTitle('Popular'),
+                xmTileGrid([
+                  XmTile(
+                    icon: Icons.bar_chart,
+                    iconColor: const Color(0xFFFF9A7A),
+                    label: 'Your Recap',
+                    isNew: true,
+                    onTap: () =>
+                        xmPush(context, xmPage('Stats', StatsTab(app: app))),
+                  ),
+                  XmTile(
+                    icon: Icons.copy_all_outlined,
+                    iconColor: const Color(0xFF5EB1FF),
+                    label: 'Strategies',
+                    onTap: () => xmPush(context, StrategiesScreen(app: app)),
+                  ),
+                  XmTile(
+                    icon: Icons.emoji_events_outlined,
+                    iconColor: const Color(0xFF5EB1FF),
+                    label: 'Competitions',
+                    onTap: () => xmPush(context, const LearnScreen()),
+                  ),
+                ]),
+                xmSectionTitle('AI'),
+                // Existing AI tab, embedded in More exactly as approved:
+                // chart advice, auto-trade, Think now, API settings, log.
+                AiTab(app: app, onExplainChart: widget.onExplainChart),
+                xmSectionTitle('Tools'),
+                xmTileGrid([
+                  XmTile(
+                    icon: Icons.article_outlined,
+                    iconColor: const Color(0xFFF06BD8),
+                    label: 'News',
+                    onTap: () => xmPush(context, const LearnScreen()),
+                  ),
+                  XmTile(
+                    icon: Icons.insights,
+                    iconColor: const Color(0xFFF06BD8),
+                    label: 'Analysis',
+                    onTap: () =>
+                        xmPush(context, xmPage('Stats', StatsTab(app: app))),
+                  ),
+                  XmTile(
+                    icon: Icons.date_range_outlined,
+                    iconColor: const Color(0xFFF06BD8),
+                    label: 'Economic Cal.',
+                    onTap: () => widget.goTab(1),
+                  ),
+                  XmTile(
+                    icon: Icons.add_circle_outline,
+                    iconColor: cGreen,
+                    label: 'Add Trade',
+                    onTap: () =>
+                        xmPush(context, xmPage('Add trade', AddTab(app: app))),
+                  ),
+                  XmTile(
+                    icon: Icons.smart_toy_outlined,
+                    iconColor: const Color(0xFF2DD4BF),
+                    label: 'AI Brain',
+                    onTap: () => widget.goTab(4),
+                  ),
+                  XmTile(
+                    icon: Icons.settings_outlined,
+                    iconColor: cDim,
+                    label: 'Settings',
+                    onTap: () => xmPush(context, SonaSettingsScreen(app: app)),
+                  ),
+                ]),
+                xmSectionTitle('Education'),
+                xmTileGrid([
+                  XmTile(
+                    icon: Icons.school_outlined,
+                    iconColor: const Color(0xFFC084FC),
+                    label: 'Learn',
+                    onTap: () => xmPush(context, const LearnScreen()),
+                  ),
+                  XmTile(
+                    icon: Icons.candlestick_chart_outlined,
+                    iconColor: const Color(0xFF5EB1FF),
+                    label: 'Trade',
+                    onTap: () => widget.goTab(2),
+                  ),
+                  XmTile(
+                    icon: Icons.work_outline,
+                    iconColor: cGold,
+                    label: 'Portfolio',
+                    onTap: () => widget.goTab(3),
+                  ),
+                ]),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
