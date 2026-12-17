@@ -42,28 +42,34 @@ class FvgZone {
 /// A bullish FVG: candle[i-1].high < candle[i+1].low.
 /// A bearish FVG: candle[i-1].low > candle[i+1].high.
 /// A zone is filled once a later candle trades through its far edge.
-List<FvgZone> findFvgZones(List<Candle> candles,
-    {double minWidth = kFvgMinWidth}) {
+List<FvgZone> findFvgZones(
+  List<Candle> candles, {
+  double minWidth = kFvgMinWidth,
+}) {
   final zones = <FvgZone>[];
   for (var i = 1; i + 1 < candles.length; i++) {
     final prev = candles[i - 1];
     final next = candles[i + 1];
     if (next.low - prev.high >= minWidth) {
-      zones.add(FvgZone(
-        direction: FvgDirection.bullish,
-        bottom: prev.high,
-        top: next.low,
-        formedAtIndex: i,
-        formedAt: candles[i].time,
-      ));
+      zones.add(
+        FvgZone(
+          direction: FvgDirection.bullish,
+          bottom: prev.high,
+          top: next.low,
+          formedAtIndex: i,
+          formedAt: candles[i].time,
+        ),
+      );
     } else if (prev.low - next.high >= minWidth) {
-      zones.add(FvgZone(
-        direction: FvgDirection.bearish,
-        bottom: next.high,
-        top: prev.low,
-        formedAtIndex: i,
-        formedAt: candles[i].time,
-      ));
+      zones.add(
+        FvgZone(
+          direction: FvgDirection.bearish,
+          bottom: next.high,
+          top: prev.low,
+          formedAtIndex: i,
+          formedAt: candles[i].time,
+        ),
+      );
     }
   }
   return zones.where((z) => !isFilled(z, candles)).toList();
@@ -160,8 +166,14 @@ List<FvgSignal> confirmedSignals(
   List<double> supports = const [],
 }) {
   return findFvgZones(candles, minWidth: minWidth)
-      .map((z) => checkConfirmation(z, candles,
-          resistances: resistances, supports: supports))
+      .map(
+        (z) => checkConfirmation(
+          z,
+          candles,
+          resistances: resistances,
+          supports: supports,
+        ),
+      )
       .whereType<FvgSignal>()
       .toList();
 }
