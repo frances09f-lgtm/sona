@@ -3,12 +3,12 @@ import 'package:sona/fvg_strategy.dart';
 import 'package:sona/market_data/models.dart';
 
 Candle c(int min, double o, double h, double l, double close) => Candle(
-      time: DateTime(2026, 12, 17, 10, min),
-      open: o,
-      high: h,
-      low: l,
-      close: close,
-    );
+  time: DateTime(2026, 12, 17, 10, min),
+  open: o,
+  high: h,
+  low: l,
+  close: close,
+);
 
 void main() {
   group('findFvgZones', () {
