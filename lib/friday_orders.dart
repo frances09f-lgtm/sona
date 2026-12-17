@@ -195,7 +195,7 @@ class FridayOrders {
   Future<String?> _ready() async {
     if (!desk.unlocked) {
       if (!desk.hasSavedPin) {
-        return 'Sona is locked. Open Sona, unlock your paper account with your PIN, then ask Friday again.';
+        return 'Sona paper account is not connected. Open Sona, then ask Friday again.';
       }
       final until = DateTime.now().add(unlockWait);
       while (!desk.unlocked && DateTime.now().isBefore(until)) {
