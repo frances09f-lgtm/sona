@@ -83,7 +83,7 @@ class _ProtectionSettingsScreenState extends State<ProtectionSettingsScreen> {
           if (help != null)
             Text(
               help,
-              style: const TextStyle(color: Color(0xFF8A93A6), fontSize: 12),
+              style: const TextStyle(color: Color(0xFF93A3BD), fontSize: 12),
             ),
         ],
       ),
@@ -116,7 +116,7 @@ class _ProtectionSettingsScreenState extends State<ProtectionSettingsScreen> {
             padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
             child: Text(
               'Used for the SL/TP of trades Sona places itself (AI auto-trade and a sure Advice trade). Manual orders keep the prices you type. Paper trading only.',
-              style: TextStyle(color: Color(0xFF8A93A6), fontSize: 12),
+              style: TextStyle(color: Color(0xFF93A3BD), fontSize: 12),
             ),
           ),
           Padding(
