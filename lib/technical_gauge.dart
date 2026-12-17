@@ -21,7 +21,7 @@ class TechnicalGauge extends StatelessWidget {
   });
 
   static const segmentColors = <Color>[
-    Color(0xFFE53935), // strong sell
+    Color(0xFFE0114F), // strong sell
     Color(0xFFF0857D), // sell
     Color(0xFF9E9E9E), // neutral
     Color(0xFF7EA8F8), // buy
@@ -29,7 +29,7 @@ class TechnicalGauge extends StatelessWidget {
   ];
 
   static const ratingColors = <TechRating, Color>{
-    TechRating.strongSell: Color(0xFFE53935),
+    TechRating.strongSell: Color(0xFFE0114F),
     TechRating.sell: Color(0xFFF0857D),
     TechRating.neutral: Color(0xFF9E9E9E),
     TechRating.buy: Color(0xFF7EA8F8),
