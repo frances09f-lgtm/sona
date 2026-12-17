@@ -31,6 +31,7 @@ import 'market_data/twelve_data_candles.dart';
 import 'market_data/binance_gold_candles.dart';
 import 'market_data/swissquote_provider.dart';
 import 'chart/candle_chart.dart';
+import 'chart/oanda_chart.dart';
 import 'chart/chart_tools.dart' show TickBuffer;
 import 'chart/chart_tools.dart';
 import 'analytics.dart';
