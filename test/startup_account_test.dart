@@ -1,7 +1,10 @@
 import 'dart:io';
+
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
 import 'screens_test.dart' show loadFonts;
+
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -11,7 +14,7 @@ import 'package:sona/main.dart';
 
 void main() {
   testWidgets(
-    'disconnected startup opens Home not PIN and account writes fail honestly',
+    'startup opens Home with no PIN or connect UI, account writes fail honestly',
     (t) async {
       SharedPreferences.setMockInitialValues({});
       FlutterSecureStorage.setMockInitialValues({});
@@ -31,15 +34,22 @@ void main() {
       );
       await t.pump(const Duration(milliseconds: 500));
       expect(find.text('Enter your PIN'), findsNothing);
+      expect(find.text('PIN'), findsNothing);
+      expect(find.text('Connect'), findsNothing);
+      expect(find.text('Connect existing paper account'), findsNothing);
+      expect(find.textContaining('Paper account not connected'), findsNothing);
+      expect(
+        find.textContaining('Connecting saved paper account'),
+        findsNothing,
+      );
+      expect(find.byType(TextField), findsNothing);
       // XM360 shell opens on Home; Trade is one tap away.
       expect(find.text('Home'), findsWidgets);
       await t.tap(find.text('Trade'));
       await t.pump(const Duration(milliseconds: 300));
       expect(find.text('SELL'), findsOneWidget);
-      expect(
-        find.textContaining('Paper account not connected'),
-        findsOneWidget,
-      );
+      expect(find.text('Connect'), findsNothing);
+      expect(find.textContaining('Paper account not connected'), findsNothing);
       expect(
         await app.openPaper('buy', .01, null, null),
         contains('not connected'),
@@ -53,10 +63,6 @@ void main() {
         await File('/tmp/oro-no-startup-pin.png')
             .writeAsBytes(d!.buffer.asUint8List());
       });
-      await t.tap(find.text('Connect'));
-      await t.pump();
-      await t.pump(const Duration(milliseconds: 500));
-      expect(find.text('Connect existing paper account'), findsOneWidget);
     },
   );
 }
