@@ -179,7 +179,7 @@ void main() {
     },
   );
 
-  testWidgets('CandleChartPanel without loader says feed not configured', (
+  testWidgets('CandleChartPanel without loader shows loading, no config prompt', (
     tester,
   ) async {
     await loadFonts();
@@ -187,8 +187,8 @@ void main() {
       const MaterialApp(home: Scaffold(body: CandleChartPanel(loader: null))),
     );
     await tester.pump();
-    expect(find.textContaining('not configured'), findsOneWidget);
-    expect(find.textContaining('no demo bars'), findsOneWidget);
+    expect(find.textContaining('not configured'), findsNothing);
+    expect(find.textContaining('Loading real candles'), findsWidgets);
   });
 
   testWidgets('CandleChartPanel surfaces loader errors honestly', (
