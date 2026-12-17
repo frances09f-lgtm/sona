@@ -1,3 +1,29 @@
+# Sona 1.2.15
+
+XM360-style redesign (approved by Frances, 17 Dec 2026).
+
+## New look
+- Bottom tabs are now Home / Markets / Trade / Portfolio / More.
+- Home: gradient paper-account card with Manage / Add Funds, circular
+  shortcuts (FVG Signal, AI, Strategies, Alerts), FVG promo, Portfolio card.
+- Markets: balance pill, Gold / My Watchlist / Sessions pills, live
+  GOLD / bid / ask / spread rows and the sessions strip.
+- Trade: balance pill, gold coin header, pink-red SELL / green BUY
+  gradient buttons with the spread pill between them.
+- Portfolio is now "Trades": Open Positions / Pending Orders / History
+  pills (pending orders can be cancelled there), XM empty state.
+- More: purple FVG promo, Popular / Rewards / Tools / Education pills,
+  tile grid with black icon squares, and the full AI tab inside More
+  (chart advice, auto-trade, Think now, API settings, AI log).
+- Stats, Add trade, Strategies, Learn and Settings remain reachable
+  from Home shortcuts and More tiles.
+- FVG strategy engine (bigger gaps, retest + close confirmation, SL
+  beyond the zone, TP at next level) added as library + tests.
+
+## Unchanged
+- Paper trading only. No trading logic, data providers, order flow,
+  auto-trade, API keys or journal behaviour changed.
+
 # Sona 1.2.13
 
 This build carries both lines of work: the Instinct branch
