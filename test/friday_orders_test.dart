@@ -92,13 +92,13 @@ void main() {
     expect(_result(prefs)['message'], 'Stop loss must be above entry.');
   });
 
-  test('locked without a PIN: refuses, places nothing', () async {
+  test('not connected: refuses, places nothing', () async {
     final (r, prefs, desk) = await _setup({'id': 'f3', 'op': 'open', 'side': 'buy', 'qty': 1});
     desk.unlocked = false;
     desk.hasSavedPin = false;
     await r.processPending();
     expect(desk.opens, isEmpty);
-    expect(_result(prefs)['message'], contains('Sona is locked'));
+    expect(_result(prefs)['message'], contains('not connected'));
   });
 
   test('market closed / stale price: refuses, places nothing', () async {
