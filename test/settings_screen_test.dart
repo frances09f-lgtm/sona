@@ -33,6 +33,10 @@ void main() {
     );
     await t.pump();
     await t.pump(const Duration(milliseconds: 250));
+    // XM360 shell opens on Home; go to the Trade tab first.
+    await t.tap(find.text('Trade'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 250));
     expect(find.text('API settings'), findsNothing);
     final sell = t.getRect(find.text('SELL'));
     final buy = t.getRect(find.text('BUY'));
