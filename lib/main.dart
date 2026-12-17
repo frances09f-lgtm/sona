@@ -28,6 +28,7 @@ import 'market_data/market_data_config.dart';
 import 'update/app_update.dart';
 import 'market_data/models.dart';
 import 'market_data/twelve_data_candles.dart';
+import 'market_data/binance_gold_candles.dart';
 import 'market_data/swissquote_provider.dart';
 import 'chart/candle_chart.dart';
 import 'chart/chart_tools.dart' show TickBuffer;
@@ -123,8 +124,12 @@ class RpcException implements Exception {
 class AppState extends ChangeNotifier {
   String pin = '';
   bool unlocked = false;
-  String lockError = '';
   bool unlocking = false;
+
+  /// Local auto demo account: active when no valid saved server account
+  /// connected. Zero-input $10,000 paper account persisted on device so
+  /// BUY/SELL work immediately after install, no PIN/connect prompt.
+  bool demoMode = false;
 
   double? price; // mid (display / chart)
   double? bid; // real bid, when the feed provides it
@@ -382,6 +387,79 @@ class AppState extends ChangeNotifier {
       notifyListeners();
     });
     if (pin.isNotEmpty) await unlock(pin);
+    if (!unlocked) await activateDemoAccount();
+  }
+
+  /// Connect the local demo account (idempotent). Restores persisted
+  /// balance/positions/journal, or starts fresh at $10,000.
+  Future<void> activateDemoAccount() async {
+    if (demoMode && unlocked) return;
+    prefs ??= await SharedPreferences.getInstance();
+    final raw = prefs?.getString('tj_demo_account');
+    if (raw != null) {
+      try {
+        final m = jsonDecode(raw) as Map<String, dynamic>;
+        starting = (m['starting'] as num?)?.toDouble() ?? 10000;
+        balance = (m['balance'] as num?)?.toDouble() ?? starting;
+        positions = (m['positions'] as List? ?? [])
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
+        trades = (m['trades'] as List? ?? [])
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
+      } catch (_) {}
+    } else {
+      starting = 10000;
+      balance = 10000;
+      positions = [];
+      trades = [];
+    }
+    demoMode = true;
+    unlocked = true;
+    accountRevision++;
+    accountAt = DateTime.now().millisecondsSinceEpoch;
+    await _persistDemo();
+    notifyListeners();
+  }
+
+  Future<void> _persistDemo() async {
+    if (!demoMode) return;
+    await prefs?.setString(
+      'tj_demo_account',
+      jsonEncode({
+        'starting': starting,
+        'balance': balance,
+        'positions': positions,
+        'trades': trades,
+      }),
+    );
+    prefs?.setString(
+      'tj_paper_cache',
+      jsonEncode({
+        'accountAt': DateTime.now().millisecondsSinceEpoch,
+        'starting': starting,
+        'balance': balance,
+        'positions': positions,
+      }),
+    );
+    prefs?.setString(
+      'tj_bg_positions',
+      jsonEncode(
+        positions
+            .map(
+              (p) => {
+                'id': p['id'],
+                'status': p['status'],
+                'direction': p['direction'],
+                'qty': p['qty'],
+                'tp': p['tp'],
+                'sl': p['sl'],
+              },
+            )
+            .toList(),
+      ),
+    );
+    WatchService.sync(positions.where((p) => p['status'] == 'open').length);
   }
 
   void _saveLimits() {
@@ -495,7 +573,6 @@ class AppState extends ChangeNotifier {
 
   Future<bool> unlock(String p) async {
     unlocking = true;
-    lockError = '';
     notifyListeners();
     try {
       final list = await rpc('j_list', {'p': p});
@@ -503,6 +580,7 @@ class AppState extends ChangeNotifier {
           .map(decodeJournal)
           .toList();
       pin = p;
+      demoMode = false;
       unlocked = true;
       await prefs?.setString('tj_pin', p);
       await paperRefresh();
@@ -512,23 +590,14 @@ class AppState extends ChangeNotifier {
       return true;
     } on RpcException catch (e) {
       unlocking = false;
-      lockError = e.badPin ? 'Wrong PIN' : 'Cannot connect. Check internet.';
       if (e.badPin) await prefs?.remove('tj_pin');
       notifyListeners();
       return false;
     } catch (_) {
       unlocking = false;
-      lockError = 'Cannot connect. Check internet.';
       notifyListeners();
       return false;
     }
-  }
-
-  Future<void> lock() async {
-    unlocked = false;
-    pin = '';
-    await prefs?.remove('tj_pin');
-    notifyListeners();
   }
 
   bool _fetching = false;
@@ -729,6 +798,13 @@ class AppState extends ChangeNotifier {
 
   Future<void> paperRefresh() async {
     if (!unlocked) return;
+    if (demoMode) {
+      accountRevision++;
+      accountAt = DateTime.now().millisecondsSinceEpoch;
+      await _persistDemo();
+      notifyListeners();
+      return;
+    }
     try {
       final s = await rpc('paper_state', {'p': pin});
       starting = (s['starting'] as num).toDouble();
@@ -780,12 +856,20 @@ class AppState extends ChangeNotifier {
       // in the existing worker; this only shows the persistent notification.
       WatchService.sync(positions.where((p) => p['status'] == 'open').length);
     } on RpcException catch (e) {
-      if (e.badPin) lock();
+      if (e.badPin) {
+        unlocked = false;
+        await prefs?.remove('tj_pin');
+        await activateDemoAccount();
+      }
     } catch (_) {}
   }
 
   Future<void> refreshTrades() async {
     if (!unlocked) return;
+    if (demoMode) {
+      notifyListeners();
+      return;
+    }
     try {
       final list = await rpc('j_list', {'p': pin});
       trades = List<Map<String, dynamic>>.from(list as List)
@@ -793,7 +877,11 @@ class AppState extends ChangeNotifier {
           .toList();
       notifyListeners();
     } on RpcException catch (e) {
-      if (e.badPin) lock();
+      if (e.badPin) {
+        unlocked = false;
+        await prefs?.remove('tj_pin');
+        await activateDemoAccount();
+      }
     } catch (_) {}
   }
 
@@ -834,8 +922,7 @@ class AppState extends ChangeNotifier {
     double? tp,
     double? sl,
   ) async {
-    if (!unlocked)
-      return 'Paper account not connected. Open the account button to connect.';
+    if (!unlocked) return 'Paper account not connected.';
     if (!priceFresh) {
       return marketClosedMessage() ??
           'No fresh live price - cannot open right now.';
@@ -865,6 +952,29 @@ class AppState extends ChangeNotifier {
       if (marginError != null) return marginError;
       final protectionError = validateProtection(dir, px, tp, sl);
       if (protectionError != null) return protectionError;
+      if (demoMode) {
+        positions = [
+          {
+            'id': 'demo-${DateTime.now().millisecondsSinceEpoch}',
+            'direction': dir,
+            'entry': px,
+            'qty': qty,
+            'tp': tp,
+            'sl': sl,
+            'pnl': null,
+            'exit': null,
+            'status': 'open',
+            'opened_at': DateTime.now().toIso8601String(),
+            'closed_at': null,
+            'reason': null,
+          },
+          ...positions,
+        ];
+        accountRevision++;
+        await _persistDemo();
+        notifyListeners();
+        return null;
+      }
       await rpc('paper_open', {
         'p': pin,
         'd': dir,
@@ -894,6 +1004,37 @@ class AppState extends ChangeNotifier {
     }
     final px = exitSidePrice(t['direction'] == 'buy' ? 'buy' : 'sell');
     if (px == null) return 'No fresh live price - try Refresh';
+    if (demoMode) {
+      final dirSign = t['direction'] == 'buy' ? 1.0 : -1.0;
+      final entry = (t['entry'] as num).toDouble();
+      final qty = (t['qty'] as num).toDouble();
+      final pnl = (px - entry) * dirSign * qty;
+      positions = [
+        for (final p in positions)
+          if (p['id'].toString() == id)
+            {
+              ...p,
+              'status': 'closed',
+              'exit': px,
+              'pnl': pnl,
+              'closed_at': DateTime.now().toIso8601String(),
+              'reason': reason ?? 'Manual close',
+            }
+          else
+            p,
+      ];
+      balance += pnl;
+      accountRevision++;
+      await _persistDemo();
+      notifyListeners();
+      if (reason == 'TP hit' || reason == 'SL hit') {
+        showForegroundNotification(
+          reason == 'TP hit' ? 'Take Profit' : 'Stop Loss Hit',
+          '${t['direction'] == 'buy' ? 'Buy' : 'Sell'} XAU/USD closed at ${px.toStringAsFixed(2)} · P/L ${money(pnl, sign: true)}',
+        );
+      }
+      return 'closed:${money(pnl, sign: true)}';
+    }
     try {
       if (!await ExecutionLedger.claim(
         id,
@@ -977,13 +1118,20 @@ class AppState extends ChangeNotifier {
   }
 
   Future<String?> saveTrade(Map<String, dynamic> t) async {
+    if (demoMode) {
+      final id = t['id']?.toString();
+      trades = [t, ...trades.where((e) => e['id']?.toString() != id)];
+      await _persistDemo();
+      notifyListeners();
+      return null;
+    }
     try {
       await rpc('j_save', {'p': pin, 't': encodeJournal(t)});
       await refreshTrades();
       return null;
     } on RpcException catch (e) {
       return e.badPin
-          ? 'PIN changed. Lock and re-enter.'
+          ? 'Paper account session expired. Restart the app.'
           : 'Could not save: ${e.message}';
     } catch (_) {
       return 'Could not save';
@@ -991,6 +1139,14 @@ class AppState extends ChangeNotifier {
   }
 
   Future<String?> deleteTrade(Map<String, dynamic> t) async {
+    if (demoMode) {
+      trades = trades
+          .where((e) => e['id']?.toString() != t['id']?.toString())
+          .toList();
+      await _persistDemo();
+      notifyListeners();
+      return null;
+    }
     try {
       await rpc('j_delete', {'p': pin, 'tid': t['id']});
       await refreshTrades();
@@ -1003,6 +1159,12 @@ class AppState extends ChangeNotifier {
   /// Edit the CURRENT paper balance (Oro request). Uses the additive
   /// paper_set_balance RPC; the backend guards by PIN and range.
   Future<String?> setBalance(double a) async {
+    if (demoMode) {
+      balance = a;
+      await _persistDemo();
+      notifyListeners();
+      return null;
+    }
     try {
       await rpc('paper_set_balance', {'p': pin, 'amount': a});
       await paperRefresh();
@@ -1013,6 +1175,12 @@ class AppState extends ChangeNotifier {
   }
 
   Future<String?> setStarting(double a) async {
+    if (demoMode) {
+      starting = a;
+      await _persistDemo();
+      notifyListeners();
+      return null;
+    }
     try {
       await rpc('paper_balance', {'p': pin, 'amount': a});
       await paperRefresh();
@@ -1023,6 +1191,15 @@ class AppState extends ChangeNotifier {
   }
 
   Future<String?> resetPaper(double a) async {
+    if (demoMode) {
+      starting = a;
+      balance = a;
+      positions = [];
+      accountRevision++;
+      await _persistDemo();
+      notifyListeners();
+      return null;
+    }
     try {
       await rpc('paper_reset', {'p': pin, 'amount': a});
       await paperRefresh();
@@ -1238,22 +1415,6 @@ class _RootState extends State<Root> with WidgetsBindingObserver {
           body: SafeArea(
             child: Column(
               children: [
-                if (!app.unlocked)
-                  MaterialBanner(
-                    content: Text(
-                      app.unlocking ? 'Connecting saved paper account...' : 'Paper account not connected. Quotes are available.',
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => LockScreen(app: app),
-                          ),
-                        ),
-                        child: const Text('Connect'),
-                      ),
-                    ],
-                  ),
                 Expanded(
                   child: IndexedStack(
                     index: tab,
@@ -1418,51 +1579,44 @@ class XmTopBar extends StatelessWidget {
       child: Row(
         children: [
           if (balancePill)
-            GestureDetector(
-              onTap: () => xmPush(context, LockScreen(app: app)),
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(7, 6, 13, 6),
-                decoration: BoxDecoration(
-                  color: cPill,
-                  borderRadius: BorderRadius.circular(99),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0C3B2E),
-                        borderRadius: BorderRadius.circular(7),
-                      ),
-                      child: const Text(
-                        'P',
-                        style: TextStyle(
-                          color: cGreen,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                        ),
+            Container(
+              padding: const EdgeInsets.fromLTRB(7, 6, 13, 6),
+              decoration: BoxDecoration(
+                color: cPill,
+                borderRadius: BorderRadius.circular(99),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0C3B2E),
+                      borderRadius: BorderRadius.circular(7),
+                    ),
+                    child: const Text(
+                      'P',
+                      style: TextStyle(
+                        color: cGreen,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
-                    const SizedBox(width: 9),
-                    Text(
-                      money(app.balance),
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                      ),
+                  ),
+                  const SizedBox(width: 9),
+                  Text(
+                    money(app.balance),
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
                     ),
-                    const SizedBox(width: 3),
-                    const Icon(
-                      Icons.keyboard_arrow_down,
-                      size: 18,
-                      color: cDim,
-                    ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 3),
+                  const Icon(Icons.keyboard_arrow_down, size: 18, color: cDim),
+                ],
               ),
             )
           else
@@ -1493,14 +1647,6 @@ class XmTopBar extends StatelessWidget {
               );
               app.refreshNotifUnread();
             },
-          ),
-          IconButton(
-            tooltip: 'Paper account',
-            icon: const Icon(
-              Icons.account_balance_wallet_outlined,
-              color: Color(0xFFAEB9CC),
-            ),
-            onPressed: () => xmPush(context, LockScreen(app: app)),
           ),
           IconButton(
             tooltip: 'Settings',
@@ -1832,8 +1978,6 @@ class HomeTab extends StatelessWidget {
                         children: [
                           Expanded(
                             child: GestureDetector(
-                              onTap: () =>
-                                  xmPush(context, LockScreen(app: app)),
                               child: Container(
                                 padding: const EdgeInsets.fromLTRB(8, 7, 14, 7),
                                 decoration: BoxDecoration(
@@ -1934,7 +2078,7 @@ class HomeTab extends StatelessWidget {
                             child: _whiteBtn(
                               Icons.arrow_upward,
                               'Add Funds',
-                              () => xmPush(context, LockScreen(app: app)),
+                              () => goTab(3),
                             ),
                           ),
                         ],
@@ -2458,4 +2602,3 @@ class _MoreTabState extends State<MoreTab> {
     );
   }
 }
-
