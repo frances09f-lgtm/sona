@@ -37,7 +37,6 @@ String lotsStr(num qtyOz) {
   return '$s lot${l > 0.01 ? 's' : ''} (${fmtOz(qtyOz)} oz)';
 }
 
-
 class AiLogEntry {
   final DateTime at;
   final String kind; // 'decision' | 'trade' | 'pause' | 'error'
@@ -226,7 +225,7 @@ class AutoTrade {
     final pin = prefs.getString('tj_pin') ?? '';
     if (pin.isEmpty) {
       UsageReporter.report('auto_skip', {'why': 'locked'});
-      return 'App not unlocked on this device';
+      return 'Paper account not connected on this device';
     }
 
     // --- gather real data ---
@@ -253,7 +252,7 @@ class AutoTrade {
     }
     final (state, stateErr) = await _paperState(pin);
     if (state == null) {
-      if (stateErr != null && stateErr.startsWith('PIN rejected')) {
+      if (stateErr != null && stateErr.startsWith('Account session rejected')) {
         await prefs.remove('tj_pin');
       }
       await AiLog.add('error', 'Paper account read failed: $stateErr');
@@ -531,7 +530,7 @@ class AutoTrade {
           )
           .timeout(const Duration(seconds: 20));
       if (r.statusCode == 400 && r.body.contains('bad pin')) {
-        return (null, 'PIN rejected - unlock the app again to refresh it');
+        return (null, 'Account session rejected - restart Sona to refresh it');
       }
       if (r.statusCode >= 400) {
         return (null, 'server error ${r.statusCode}');
