@@ -23,6 +23,7 @@ const kChartModePref = 'sona_chart_mode'; // 'candles' or 'range'
 const kChartIntervalPref = 'sona_chart_interval'; // e.g. '15min'
 const kChartRangePref = 'sona_chart_range'; // e.g. 'range:1D'
 const kChartSelectionRevPref = 'sona_chart_selection_rev';
+
 /// Red ask line on the chart (user request: hidden unless enabled in
 /// Settings; the yellow bid/last-price line always shows).
 const kChartShowAskPref = 'sona_chart_show_ask';
@@ -183,6 +184,7 @@ class CandleChartPanelState extends State<CandleChartPanel>
       market.fresh && (market.price?.isFinite ?? false) && market.price! > 0
       ? market.price
       : null;
+
   /// Candles with the live quote folded into the still-forming last bar,
   /// so the last-price line and the last candle agree. Provider history
   /// is never rewritten: only the bar whose window contains now, and
@@ -233,8 +235,9 @@ class CandleChartPanelState extends State<CandleChartPanel>
     for (var j = 1; j <= k; j++) {
       final start = last.time.add(bar * j);
       final isCurrent = j == k;
-      final end =
-          isCurrent ? now.add(const Duration(seconds: 1)) : start.add(bar);
+      final end = isCurrent
+          ? now.add(const Duration(seconds: 1))
+          : start.add(bar);
       final tw = buf.ohlc(start, end);
       if (tw == null) {
         if (isCurrent) {
@@ -369,41 +372,49 @@ class CandleChartPanelState extends State<CandleChartPanel>
   final List<Map<String, List<Map<String, Object>>>> _redoStack = [];
 
   static Map<String, Object> _tl(TrendLine t) => {
-        't1': t.t1.millisecondsSinceEpoch,
-        'p1': t.p1,
-        't2': t.t2.millisecondsSinceEpoch,
-        'p2': t.p2,
-      };
+    't1': t.t1.millisecondsSinceEpoch,
+    'p1': t.p1,
+    't2': t.t2.millisecondsSinceEpoch,
+    'p2': t.p2,
+  };
 
   Map<String, List<Map<String, Object>>> _drawingsSnapshot() => {
-        'h': [for (final l in hLines) {'p': l.price, 'n': l.name}],
-        't': [for (final t in trendLines) _tl(t)],
-        'r': [for (final t in rects) _tl(t)],
-        'c': [
-          for (final c in channels)
-            {
-              't1': c.t1.millisecondsSinceEpoch,
-              'p1': c.p1,
-              't2': c.t2.millisecondsSinceEpoch,
-              'p2': c.p2,
-              'dp': c.dp,
-            }
-        ],
-        'f': [for (final t in fibs) _tl(t)],
-        'm': [for (final t in rulers) _tl(t)],
-      };
+    'h': [
+      for (final l in hLines) {'p': l.price, 'n': l.name},
+    ],
+    't': [for (final t in trendLines) _tl(t)],
+    'r': [for (final t in rects) _tl(t)],
+    'c': [
+      for (final c in channels)
+        {
+          't1': c.t1.millisecondsSinceEpoch,
+          'p1': c.p1,
+          't2': c.t2.millisecondsSinceEpoch,
+          'p2': c.p2,
+          'dp': c.dp,
+        },
+    ],
+    'f': [for (final t in fibs) _tl(t)],
+    'm': [for (final t in rulers) _tl(t)],
+  };
 
   void _restoreDrawings(Map<String, List<Map<String, Object>>> snap) {
     TrendLine tl(Map<String, Object> e) => TrendLine(
-          DateTime.fromMillisecondsSinceEpoch(e['t1'] as int),
-          (e['p1'] as num).toDouble(),
-          DateTime.fromMillisecondsSinceEpoch(e['t2'] as int),
-          (e['p2'] as num).toDouble(),
-        );
+      DateTime.fromMillisecondsSinceEpoch(e['t1'] as int),
+      (e['p1'] as num).toDouble(),
+      DateTime.fromMillisecondsSinceEpoch(e['t2'] as int),
+      (e['p2'] as num).toDouble(),
+    );
     hLines
       ..clear()
-      ..addAll((snap['h'] ?? const []).map(
-          (e) => DrawnLine((e['p'] as num).toDouble(), e['n']?.toString() ?? 'Level')));
+      ..addAll(
+        (snap['h'] ?? const []).map(
+          (e) => DrawnLine(
+            (e['p'] as num).toDouble(),
+            e['n']?.toString() ?? 'Level',
+          ),
+        ),
+      );
     trendLines
       ..clear()
       ..addAll((snap['t'] ?? const []).map(tl));
@@ -412,13 +423,17 @@ class CandleChartPanelState extends State<CandleChartPanel>
       ..addAll((snap['r'] ?? const []).map(tl));
     channels
       ..clear()
-      ..addAll((snap['c'] ?? const []).map((e) => Channel(
+      ..addAll(
+        (snap['c'] ?? const []).map(
+          (e) => Channel(
             DateTime.fromMillisecondsSinceEpoch(e['t1'] as int),
             (e['p1'] as num).toDouble(),
             DateTime.fromMillisecondsSinceEpoch(e['t2'] as int),
             (e['p2'] as num).toDouble(),
             (e['dp'] as num).toDouble(),
-          )));
+          ),
+        ),
+      );
     fibs
       ..clear()
       ..addAll((snap['f'] ?? const []).map(tl));
@@ -588,13 +603,15 @@ class CandleChartPanelState extends State<CandleChartPanel>
         if (startIdx < 0) startIdx = candles.length - 1;
         var endIdx = candles.lastIndexWhere((c) => !c.time.isAfter(seg.end));
         if (endIdx < 0) endIdx = candles.length - 1;
-        out.add(StrategyLevelSegment(
-          price: seg.price,
-          isHigh: seg.isHigh,
-          startIdx: startIdx,
-          endIdx: endIdx < startIdx ? startIdx : endIdx,
-          broken: seg.broken,
-        ));
+        out.add(
+          StrategyLevelSegment(
+            price: seg.price,
+            isHigh: seg.isHigh,
+            startIdx: startIdx,
+            endIdx: endIdx < startIdx ? startIdx : endIdx,
+            broken: seg.broken,
+          ),
+        );
       }
     }
     strategySegments = out;
@@ -1544,7 +1561,8 @@ class CandleChartPanelState extends State<CandleChartPanel>
     if (widget.chromeless) {
       if (widget.expand) return _body();
       return SizedBox(
-        height: math.max(MediaQuery.of(context).size.height * 0.55, 340.0) +
+        height:
+            math.max(MediaQuery.of(context).size.height * 0.55, 340.0) +
             _rsiHeight +
             _macdHeight,
         child: _body(),
@@ -1560,412 +1578,419 @@ class CandleChartPanelState extends State<CandleChartPanel>
           ),
           padding: const EdgeInsets.fromLTRB(10, 10, 10, 6),
           child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'XAU/USD',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      InkWell(
-                        onTap: () => setState(() {
-                          crosshairMode = !crosshairMode;
-                          crosshairPos = null;
-                        }),
-                        child: Tooltip(
-                          message: 'Crosshair',
-                          child: SizedBox(
-                            width: 28,
-                            height: 24,
-                            child: Icon(
-                              Icons.add,
-                              size: 18,
-                              color: crosshairMode
-                                  ? const Color(0xFF2ECC71)
-                                  : Colors.white,
-                            ),
-                          ),
-                        ),
-                      ),
-                      InkWell(
-                        onTap: presetDialog,
-                        child: const Tooltip(
-                          message: 'Chart layouts',
-                          child: SizedBox(
-                            width: 28,
-                            height: 24,
-                            child: Icon(Icons.bookmarks_outlined, size: 18),
-                          ),
-                        ),
-                      ),
-                      PopupMenuButton<ChartStyle>(
-                        tooltip: 'Chart style',
-                        initialValue: chartStyle,
-                        onSelected: (v) => setState(() => chartStyle = v),
-                        itemBuilder: (_) => [
-                          for (final v in ChartStyle.values)
-                            CheckedPopupMenuItem(
-                              value: v,
-                              checked: v == chartStyle,
-                              child: Text(v.label),
-                            ),
-                        ],
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          child: Text(
-                            chartStyle.label,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ),
-                      PopupMenuButton<String>(
-                        tooltip: 'Indicators',
-                        onSelected: (v) {
-                          if (v == 'configure') {
-                            configureIndicators();
-                            return;
-                          }
-                          setState(() {
-                            switch (v) {
-                              case 'SMA20':
-                                smaOn = !smaOn;
-                                break;
-                              case 'SMA200':
-                                sma200On = !sma200On;
-                                break;
-                              case 'EMA50':
-                                emaOn = !emaOn;
-                                break;
-                              case 'RSI14':
-                                rsiOn = !rsiOn;
-                                break;
-                              case 'MACD':
-                                macdOn = !macdOn;
-                                break;
-                              case 'BB20':
-                                bollingerOn = !bollingerOn;
-                                break;
-                              default:
-                                final n = int.parse(v.substring(3));
-                                extraEmas.contains(n)
-                                    ? extraEmas.remove(n)
-                                    : extraEmas.add(n);
-                            }
-                          });
-                        },
-                        itemBuilder: (_) => [
-                          const PopupMenuItem(
-                            value: 'configure',
-                            child: Text('Indicator settings…'),
-                          ),
-                          for (final item in <(String, String, bool)>[
-                            ('SMA20', 'SMA 20', smaOn),
-                            ('SMA200', 'SMA 200', sma200On),
-                            ('EMA9', 'EMA 9', extraEmas.contains(9)),
-                            ('EMA21', 'EMA 21', extraEmas.contains(21)),
-                            ('EMA50', 'EMA $emaPeriod', emaOn),
-                            ('EMA200', 'EMA 200', extraEmas.contains(200)),
-                            ('RSI14', 'RSI $rsiPeriod', rsiOn),
-                            (
-                              'MACD',
-                              'MACD $macdFast/$macdSlow/$macdSignalPeriod',
-                              macdOn,
-                            ),
-                            ('BB20', 'Bollinger 20 / 2', bollingerOn),
-                          ])
-                            CheckedPopupMenuItem(
-                              value: item.$1,
-                              checked: item.$3,
-                              child: Text(item.$2),
-                            ),
-                        ],
-                        child: const Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                'Indicators',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 11,
-                                ),
-                              ),
-                              Icon(
-                                Icons.arrow_drop_down,
-                                color: Colors.white,
-                                size: 18,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      if (widget.onAlertPrice != null)
-                        _indChip(
-                          'Alert',
-                          alertMode,
-                          const Color(0xFF2ECC71),
-                          () => setState(() {
-                            alertMode = !alertMode;
-                            if (alertMode) {
-                              drawMode = false;
-                              trendMode = false;
-                              fibMode = false;
-                            }
-                          }),
-                        ),
-                      if (widget.onReplay != null)
-                        _indChip(
-                          'Replay',
-                          widget.replayOn,
-                          const Color(0xFF4EA1FF),
-                          widget.onReplay!,
-                        ),
-                      _indChip(
-                        'Draw',
-                        drawMode,
-                        const Color(0xFF2ECC71),
-                        () => setState(() {
-                          alertMode = false;
-                          drawMode = !drawMode;
-                          if (drawMode) {
-                            trendMode = false;
-                            fibMode = false;
-                            rectMode = false;
-                            channelMode = false;
-                            rulerMode = false;
-                          }
-                        }),
-                      ),
-                      _indChip(
-                        'Trend',
-                        trendMode,
-                        const Color(0xFF6FD3E0),
-                        () => setState(() {
-                          alertMode = false;
-                          trendMode = !trendMode;
-                          if (trendMode) {
-                            drawMode = false;
-                            fibMode = false;
-                            rectMode = false;
-                            channelMode = false;
-                            rulerMode = false;
-                          }
-                          pendingTrend = null;
-                        }),
-                      ),
-                      _indChip(
-                        'Fib',
-                        fibMode,
-                        const Color(0xFF2ECC71),
-                        () => setState(() {
-                          alertMode = false;
-                          fibMode = !fibMode;
-                          if (fibMode) {
-                            drawMode = false;
-                            trendMode = false;
-                            rectMode = false;
-                            channelMode = false;
-                            rulerMode = false;
-                          }
-                          pendingFib = null;
-                        }),
-                      ),
-                      _indChip(
-                        'Sess',
-                        sessionShadingOn,
-                        const Color(0xFF5B8DEF),
-                        () => setState(
-                            () => sessionShadingOn = !sessionShadingOn),
-                      ),
-                      _indChip(
-                        'PD/PW',
-                        prevLevelsOn,
-                        const Color(0xFF4EA1FF),
-                        () =>
-                            setState(() => prevLevelsOn = !prevLevelsOn),
-                      ),
-                      _indChip(
-                        'Rect',
-                        rectMode,
-                        const Color(0xFF6FD3E0),
-                        () => setState(() {
-                          alertMode = false;
-                          rectMode = !rectMode;
-                          if (rectMode) {
-                            drawMode = false;
-                            trendMode = false;
-                            fibMode = false;
-                            channelMode = false;
-                            rulerMode = false;
-                          }
-                          pendingRect = null;
-                        }),
-                      ),
-                      _indChip(
-                        'Chan',
-                        channelMode,
-                        const Color(0xFF9B8CFF),
-                        () => setState(() {
-                          alertMode = false;
-                          channelMode = !channelMode;
-                          if (channelMode) {
-                            drawMode = false;
-                            trendMode = false;
-                            fibMode = false;
-                            rectMode = false;
-                            rulerMode = false;
-                          }
-                          pendingChannel = null;
-                          channelStage = 0;
-                        }),
-                      ),
-                      _indChip(
-                        'Ruler',
-                        rulerMode,
-                        const Color(0xFF2ECC71),
-                        () => setState(() {
-                          alertMode = false;
-                          rulerMode = !rulerMode;
-                          if (rulerMode) {
-                            drawMode = false;
-                            trendMode = false;
-                            fibMode = false;
-                            rectMode = false;
-                            channelMode = false;
-                          }
-                          pendingRuler = null;
-                        }),
-                      ),
-                      _indChip(
-                        'Magnet',
-                        magnetOn,
-                        const Color(0xFF2ECC71),
-                        () => setState(() => magnetOn = !magnetOn),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              if (loading)
-                const SizedBox(
-                  width: 12,
-                  height: 12,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Color(0xFF2ECC71),
-                  ),
-                ),
-              if (_hasDrawings) ...[
-                const SizedBox(width: 6),
-                InkWell(
-                  onTap: _confirmClearAll,
-                  child: const Padding(
-                    padding: EdgeInsets.all(2),
-                    child: Icon(
-                      Icons.delete_sweep,
-                      size: 18,
-                      color: Color(0xFFF27EA9),
+              Row(
+                children: [
+                  const Text(
+                    'XAU/USD',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-                ),
-              ],
-              if (!widget.expand) ...[
-                const SizedBox(width: 6),
-                InkWell(
-                  onTap: () async {
-                    final layout = await Navigator.of(context)
-                        .push<Map<String, dynamic>>(
-                          MaterialPageRoute(
-                            builder: (_) => FullscreenChartPage(
-                              loader: widget.loader,
-                              livePrice: chartPrice,
-                              rangeMode: usingRange,
-                              onAlertPrice: widget.onAlertPrice,
-                              initialLayout: layoutSnapshot(),
-                              marketUpdates: widget.marketUpdates,
-                              marketSnapshot: widget.marketSnapshot,
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          InkWell(
+                            onTap: () => setState(() {
+                              crosshairMode = !crosshairMode;
+                              crosshairPos = null;
+                            }),
+                            child: Tooltip(
+                              message: 'Crosshair',
+                              child: SizedBox(
+                                width: 28,
+                                height: 24,
+                                child: Icon(
+                                  Icons.add,
+                                  size: 18,
+                                  color: crosshairMode
+                                      ? const Color(0xFF2ECC71)
+                                      : Colors.white,
+                                ),
+                              ),
                             ),
                           ),
-                        );
-                    if (mounted && layout != null) {
-                      setState(() => usingRange = layout['rangeMode'] == true);
-                      applyPreset(layout);
-                    }
-                  },
-                  child: const Padding(
-                    padding: EdgeInsets.all(2),
-                    child: Icon(
-                      Icons.fullscreen,
-                      size: 18,
+                          InkWell(
+                            onTap: presetDialog,
+                            child: const Tooltip(
+                              message: 'Chart layouts',
+                              child: SizedBox(
+                                width: 28,
+                                height: 24,
+                                child: Icon(Icons.bookmarks_outlined, size: 18),
+                              ),
+                            ),
+                          ),
+                          PopupMenuButton<ChartStyle>(
+                            tooltip: 'Chart style',
+                            initialValue: chartStyle,
+                            onSelected: (v) => setState(() => chartStyle = v),
+                            itemBuilder: (_) => [
+                              for (final v in ChartStyle.values)
+                                CheckedPopupMenuItem(
+                                  value: v,
+                                  checked: v == chartStyle,
+                                  child: Text(v.label),
+                                ),
+                            ],
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                              child: Text(
+                                chartStyle.label,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                          PopupMenuButton<String>(
+                            tooltip: 'Indicators',
+                            onSelected: (v) {
+                              if (v == 'configure') {
+                                configureIndicators();
+                                return;
+                              }
+                              setState(() {
+                                switch (v) {
+                                  case 'SMA20':
+                                    smaOn = !smaOn;
+                                    break;
+                                  case 'SMA200':
+                                    sma200On = !sma200On;
+                                    break;
+                                  case 'EMA50':
+                                    emaOn = !emaOn;
+                                    break;
+                                  case 'RSI14':
+                                    rsiOn = !rsiOn;
+                                    break;
+                                  case 'MACD':
+                                    macdOn = !macdOn;
+                                    break;
+                                  case 'BB20':
+                                    bollingerOn = !bollingerOn;
+                                    break;
+                                  default:
+                                    final n = int.parse(v.substring(3));
+                                    extraEmas.contains(n)
+                                        ? extraEmas.remove(n)
+                                        : extraEmas.add(n);
+                                }
+                              });
+                            },
+                            itemBuilder: (_) => [
+                              const PopupMenuItem(
+                                value: 'configure',
+                                child: Text('Indicator settings…'),
+                              ),
+                              for (final item in <(String, String, bool)>[
+                                ('SMA20', 'SMA 20', smaOn),
+                                ('SMA200', 'SMA 200', sma200On),
+                                ('EMA9', 'EMA 9', extraEmas.contains(9)),
+                                ('EMA21', 'EMA 21', extraEmas.contains(21)),
+                                ('EMA50', 'EMA $emaPeriod', emaOn),
+                                ('EMA200', 'EMA 200', extraEmas.contains(200)),
+                                ('RSI14', 'RSI $rsiPeriod', rsiOn),
+                                (
+                                  'MACD',
+                                  'MACD $macdFast/$macdSlow/$macdSignalPeriod',
+                                  macdOn,
+                                ),
+                                ('BB20', 'Bollinger 20 / 2', bollingerOn),
+                              ])
+                                CheckedPopupMenuItem(
+                                  value: item.$1,
+                                  checked: item.$3,
+                                  child: Text(item.$2),
+                                ),
+                            ],
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    'Indicators',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                  Icon(
+                                    Icons.arrow_drop_down,
+                                    color: Colors.white,
+                                    size: 18,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          if (widget.onAlertPrice != null)
+                            _indChip(
+                              'Alert',
+                              alertMode,
+                              const Color(0xFF2ECC71),
+                              () => setState(() {
+                                alertMode = !alertMode;
+                                if (alertMode) {
+                                  drawMode = false;
+                                  trendMode = false;
+                                  fibMode = false;
+                                }
+                              }),
+                            ),
+                          if (widget.onReplay != null)
+                            _indChip(
+                              'Replay',
+                              widget.replayOn,
+                              const Color(0xFF4EA1FF),
+                              widget.onReplay!,
+                            ),
+                          _indChip(
+                            'Draw',
+                            drawMode,
+                            const Color(0xFF2ECC71),
+                            () => setState(() {
+                              alertMode = false;
+                              drawMode = !drawMode;
+                              if (drawMode) {
+                                trendMode = false;
+                                fibMode = false;
+                                rectMode = false;
+                                channelMode = false;
+                                rulerMode = false;
+                              }
+                            }),
+                          ),
+                          _indChip(
+                            'Trend',
+                            trendMode,
+                            const Color(0xFF6FD3E0),
+                            () => setState(() {
+                              alertMode = false;
+                              trendMode = !trendMode;
+                              if (trendMode) {
+                                drawMode = false;
+                                fibMode = false;
+                                rectMode = false;
+                                channelMode = false;
+                                rulerMode = false;
+                              }
+                              pendingTrend = null;
+                            }),
+                          ),
+                          _indChip(
+                            'Fib',
+                            fibMode,
+                            const Color(0xFF2ECC71),
+                            () => setState(() {
+                              alertMode = false;
+                              fibMode = !fibMode;
+                              if (fibMode) {
+                                drawMode = false;
+                                trendMode = false;
+                                rectMode = false;
+                                channelMode = false;
+                                rulerMode = false;
+                              }
+                              pendingFib = null;
+                            }),
+                          ),
+                          _indChip(
+                            'Sess',
+                            sessionShadingOn,
+                            const Color(0xFF5B8DEF),
+                            () => setState(
+                              () => sessionShadingOn = !sessionShadingOn,
+                            ),
+                          ),
+                          _indChip(
+                            'PD/PW',
+                            prevLevelsOn,
+                            const Color(0xFF4EA1FF),
+                            () => setState(() => prevLevelsOn = !prevLevelsOn),
+                          ),
+                          _indChip(
+                            'Rect',
+                            rectMode,
+                            const Color(0xFF6FD3E0),
+                            () => setState(() {
+                              alertMode = false;
+                              rectMode = !rectMode;
+                              if (rectMode) {
+                                drawMode = false;
+                                trendMode = false;
+                                fibMode = false;
+                                channelMode = false;
+                                rulerMode = false;
+                              }
+                              pendingRect = null;
+                            }),
+                          ),
+                          _indChip(
+                            'Chan',
+                            channelMode,
+                            const Color(0xFF9B8CFF),
+                            () => setState(() {
+                              alertMode = false;
+                              channelMode = !channelMode;
+                              if (channelMode) {
+                                drawMode = false;
+                                trendMode = false;
+                                fibMode = false;
+                                rectMode = false;
+                                rulerMode = false;
+                              }
+                              pendingChannel = null;
+                              channelStage = 0;
+                            }),
+                          ),
+                          _indChip(
+                            'Ruler',
+                            rulerMode,
+                            const Color(0xFF2ECC71),
+                            () => setState(() {
+                              alertMode = false;
+                              rulerMode = !rulerMode;
+                              if (rulerMode) {
+                                drawMode = false;
+                                trendMode = false;
+                                fibMode = false;
+                                rectMode = false;
+                                channelMode = false;
+                              }
+                              pendingRuler = null;
+                            }),
+                          ),
+                          _indChip(
+                            'Magnet',
+                            magnetOn,
+                            const Color(0xFF2ECC71),
+                            () => setState(() => magnetOn = !magnetOn),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (loading)
+                    const SizedBox(
+                      width: 12,
+                      height: 12,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Color(0xFF2ECC71),
+                      ),
+                    ),
+                  if (_hasDrawings) ...[
+                    const SizedBox(width: 6),
+                    InkWell(
+                      onTap: _confirmClearAll,
+                      child: const Padding(
+                        padding: EdgeInsets.all(2),
+                        child: Icon(
+                          Icons.delete_sweep,
+                          size: 18,
+                          color: Color(0xFFF27EA9),
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (!widget.expand) ...[
+                    const SizedBox(width: 6),
+                    InkWell(
+                      onTap: () async {
+                        final layout = await Navigator.of(context)
+                            .push<Map<String, dynamic>>(
+                              MaterialPageRoute(
+                                builder: (_) => FullscreenChartPage(
+                                  loader: widget.loader,
+                                  livePrice: chartPrice,
+                                  rangeMode: usingRange,
+                                  onAlertPrice: widget.onAlertPrice,
+                                  initialLayout: layoutSnapshot(),
+                                  marketUpdates: widget.marketUpdates,
+                                  marketSnapshot: widget.marketSnapshot,
+                                ),
+                              ),
+                            );
+                        if (mounted && layout != null) {
+                          setState(
+                            () => usingRange = layout['rangeMode'] == true,
+                          );
+                          applyPreset(layout);
+                        }
+                      },
+                      child: const Padding(
+                        padding: EdgeInsets.all(2),
+                        child: Icon(
+                          Icons.fullscreen,
+                          size: 18,
+                          color: Color(0xFF93A3BD),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 6),
+              const SizedBox(height: 6),
+              _legend(dim),
+              if (market.positions.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Text(
+                    market.summary,
+                    style: const TextStyle(
+                      fontSize: 10,
                       color: Color(0xFF93A3BD),
                     ),
                   ),
                 ),
-              ],
-            ],
-          ),
-          const SizedBox(height: 6),
-          const SizedBox(height: 6),
-          _legend(dim),
-          if (market.positions.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Text(
-                market.summary,
-                style: const TextStyle(fontSize: 10, color: Color(0xFF93A3BD)),
-              ),
-            ),
-          if ((rsiOn && candles.length <= rsiPeriod) ||
-              (emaOn && candles.length < emaPeriod) ||
-              (macdOn && candles.length < macdSlow + macdSignalPeriod - 1))
-            const Text(
-              'More candle history needed for selected indicators.',
-              style: TextStyle(fontSize: 10, color: Color(0xFF93A3BD)),
-            ),
-          const SizedBox(height: 4),
-          if (widget.expand)
-            Expanded(child: _body())
-          else
-            SizedBox(
-              // TradingView feel: the chart dominates the screen. When a
-              // parent bounds our height (embedded panels, test harnesses),
-              // leave room for the header/toolbar/legend chrome instead of
-              // overflowing.
-              height: () {
-                // TradingView feel: the chart dominates the screen. Applies
-                // when the parent lets us grow (the trade page scrolls);
-                // bounded embeds keep the compact 220px chart.
-                if (rootCons.maxHeight.isFinite) {
-                  return 220 + _rsiHeight + _macdHeight;
-                }
-                return math.max(
-                      MediaQuery.of(context).size.height * 0.55,
-                      340.0,
-                    ) +
-                    _rsiHeight +
-                    _macdHeight;
-              }(),
-              child: _body(),
-            ),
-          if (!widget.expand && candles.length >= 50) _biasStrip(),
+              if ((rsiOn && candles.length <= rsiPeriod) ||
+                  (emaOn && candles.length < emaPeriod) ||
+                  (macdOn && candles.length < macdSlow + macdSignalPeriod - 1))
+                const Text(
+                  'More candle history needed for selected indicators.',
+                  style: TextStyle(fontSize: 10, color: Color(0xFF93A3BD)),
+                ),
+              const SizedBox(height: 4),
+              if (widget.expand)
+                Expanded(child: _body())
+              else
+                SizedBox(
+                  // TradingView feel: the chart dominates the screen. When a
+                  // parent bounds our height (embedded panels, test harnesses),
+                  // leave room for the header/toolbar/legend chrome instead of
+                  // overflowing.
+                  height: () {
+                    // TradingView feel: the chart dominates the screen. Applies
+                    // when the parent lets us grow (the trade page scrolls);
+                    // bounded embeds keep the compact 220px chart.
+                    if (rootCons.maxHeight.isFinite) {
+                      return 220 + _rsiHeight + _macdHeight;
+                    }
+                    return math.max(
+                          MediaQuery.of(context).size.height * 0.55,
+                          340.0,
+                        ) +
+                        _rsiHeight +
+                        _macdHeight;
+                  }(),
+                  child: _body(),
+                ),
+              if (!widget.expand && candles.length >= 50) _biasStrip(),
             ],
           ),
         );
@@ -2104,7 +2129,7 @@ class CandleChartPanelState extends State<CandleChartPanel>
     if (c == null) {
       return Text(
         widget.loader == null
-            ? 'Candle feed not configured. Add your Twelve Data key in API settings.'
+            ? 'Loading real candles...'
             : 'Loading real candles...',
         style: TextStyle(color: dim, fontSize: 11),
       );
@@ -2122,7 +2147,7 @@ class CandleChartPanelState extends State<CandleChartPanel>
     if (widget.loader == null) {
       return const Center(
         child: Text(
-          'No candle source configured.\nReal data only - no demo bars.',
+          'Loading real candles...',
           textAlign: TextAlign.center,
           style: TextStyle(color: Color(0xFF93A3BD), fontSize: 12),
         ),
@@ -2131,7 +2156,7 @@ class CandleChartPanelState extends State<CandleChartPanel>
     if (candles.isEmpty && loading) {
       return const Center(
         child: Text(
-          'Fetching candles from Twelve Data...',
+          'Fetching real candles...',
           style: TextStyle(color: Color(0xFF93A3BD), fontSize: 12),
         ),
       );
@@ -2170,7 +2195,8 @@ class CandleChartPanelState extends State<CandleChartPanel>
               : (d) {
                   _stopKinetic();
                   _gesturePointers = d.pointerCount;
-                  _axisDrag = d.pointerCount == 1 &&
+                  _axisDrag =
+                      d.pointerCount == 1 &&
                       d.localFocalPoint.dx >= cons.maxWidth - rightPad;
                   _axisStartY = d.localFocalPoint.dy;
                   _axisStartScale = _priceScale;
@@ -2180,11 +2206,11 @@ class CandleChartPanelState extends State<CandleChartPanel>
                   // Focal-anchored pinch: remember which candle sits under
                   // the focal point so it stays put while zooming.
                   final plotW0 = cons.maxWidth - rightPad;
-                  final frac0 =
-                      plotW0 > 0 ? d.localFocalPoint.dx / plotW0 : 0.5;
+                  final frac0 = plotW0 > 0
+                      ? d.localFocalPoint.dx / plotW0
+                      : 0.5;
                   _scaleStartIndexFloat =
-                      (_drawn.length - _vc - scrollCandles) +
-                          frac0 * _vc;
+                      (_drawn.length - _vc - scrollCandles) + frac0 * _vc;
                 },
           onScaleUpdate: drawMode || rectMode || channelMode || rulerMode
               ? null
@@ -2200,11 +2226,13 @@ class CandleChartPanelState extends State<CandleChartPanel>
                     // Price-axis drag: vertical stretch around the mid price
                     // (TradingView price-scale behavior). Down = expand.
                     setState(() {
-                      _priceScale = (_axisStartScale *
-                              math.exp(
-                                  (d.localFocalPoint.dy - _axisStartY) *
-                                      0.004))
-                          .clamp(0.2, 20.0);
+                      _priceScale =
+                          (_axisStartScale *
+                                  math.exp(
+                                    (d.localFocalPoint.dy - _axisStartY) *
+                                        0.004,
+                                  ))
+                              .clamp(0.2, 20.0);
                     });
                     return;
                   }
@@ -2216,14 +2244,13 @@ class CandleChartPanelState extends State<CandleChartPanel>
                       // Keep the candle under the original focal point
                       // stationary (TradingView pinch feel).
                       final plotW = cons.maxWidth - rightPad;
-                      final frac =
-                          plotW > 0 ? _panStartX / plotW : 0.5;
-                      final maxScroll =
-                          (n - vcNew) > 0 ? (n - vcNew).toDouble() : 0.0;
-                      scrollCandles = (n -
-                              vcNew -
-                              (_scaleStartIndexFloat - frac * vcNew))
-                          .clamp(-5.0, maxScroll);
+                      final frac = plotW > 0 ? _panStartX / plotW : 0.5;
+                      final maxScroll = (n - vcNew) > 0
+                          ? (n - vcNew).toDouble()
+                          : 0.0;
+                      scrollCandles =
+                          (n - vcNew - (_scaleStartIndexFloat - frac * vcNew))
+                              .clamp(-5.0, maxScroll);
                     });
                   } else {
                     final plotW = cons.maxWidth - 52.0;
@@ -2245,8 +2272,9 @@ class CandleChartPanelState extends State<CandleChartPanel>
               : (d) {
                   if (!_axisDrag && !crosshairMode && _gesturePointers == 1) {
                     _startKinetic(
-                        d.velocity.pixelsPerSecond.dx,
-                        cons.maxWidth - rightPad);
+                      d.velocity.pixelsPerSecond.dx,
+                      cons.maxWidth - rightPad,
+                    );
                   }
                   _axisDrag = false;
                 },
@@ -2262,8 +2290,7 @@ class CandleChartPanelState extends State<CandleChartPanel>
             } else if (rectMode) {
               _rectAt(d.localPosition, Size(cons.maxWidth, cons.maxHeight));
             } else if (channelMode) {
-              _channelAt(
-                  d.localPosition, Size(cons.maxWidth, cons.maxHeight));
+              _channelAt(d.localPosition, Size(cons.maxWidth, cons.maxHeight));
             } else if (rulerMode) {
               _rulerAt(d.localPosition, Size(cons.maxWidth, cons.maxHeight));
             } else {
@@ -2324,15 +2351,16 @@ class CandleChartPanelState extends State<CandleChartPanel>
                 !rulerMode &&
                 !alertMode &&
                 !_anyDrawingHit(
-                    d.localPosition, Size(cons.maxWidth, cons.maxHeight))) {
+                  d.localPosition,
+                  Size(cons.maxWidth, cons.maxHeight),
+                )) {
               setState(() {
                 _longPressCrosshair = true;
                 crosshairMode = true;
                 crosshairPos = d.localPosition;
               });
             } else {
-              _editLineAt(
-                  d.localPosition, Size(cons.maxWidth, cons.maxHeight));
+              _editLineAt(d.localPosition, Size(cons.maxWidth, cons.maxHeight));
             }
           },
           onLongPressMoveUpdate: (d) {
@@ -2520,8 +2548,7 @@ class CandleChartPanelState extends State<CandleChartPanel>
   (DateTime, double)? _anchorAt(Offset pos, Size size) {
     final plotW = size.width - rightPad;
     const bottomPad = 16.0;
-    final paneH =
-        chartPaneHeight(size.height, _rsiHeight > 0, _macdHeight > 0);
+    final paneH = chartPaneHeight(size.height, _rsiHeight > 0, _macdHeight > 0);
     final rsiH = _rsiHeight > 0 ? paneH : 0.0;
     final macdH = _macdHeight > 0 ? paneH : 0.0;
     final plotH = size.height - bottomPad - rsiH - macdH;
@@ -2784,4 +2811,3 @@ class CandleChartPanelState extends State<CandleChartPanel>
     _saveLines();
   }
 }
-
