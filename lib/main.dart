@@ -50,12 +50,14 @@ import 'usage_reporter.dart';
 const String sbUrl = 'https://ncaialkmxhbtarmhoiei.supabase.co';
 const String sbKey = 'sb_publishable_oNw5xcfdpesEihrdmFXfgQ_HKgsVYAi';
 
-const cBg = Color(0xFF0F1115);
-const cCard = Color(0xFF171A21);
-const cBorder = Color(0xFF232834);
-const cDim = Color(0xFF8A93A5);
-const cGreen = Color(0xFF2ECC71);
-const cRed = Color(0xFFFF5A5F);
+// XM360-style palette: deep navy background, teal buy, pink-red sell.
+const cBg = Color(0xFF0B1220);
+const cCard = Color(0xFF121C2E);
+const cBorder = Color(0xFF1E2A42);
+const cDim = Color(0xFF7E8CA8);
+const cGreen = Color(0xFF2BBB97);
+const cRed = Color(0xFFDE1557);
+const cAccent = Color(0xFF2BBB97);
 
 String fmt(num? n, {bool sign = false}) {
   if (n == null) return '-';
@@ -1053,15 +1055,67 @@ ThemeData buildAppTheme() => ThemeData(
   scaffoldBackgroundColor: cBg,
   colorScheme: const ColorScheme.dark(
     surface: cCard,
-    primary: cGreen,
+    primary: cAccent,
+    secondary: cAccent,
     error: cRed,
     onSurface: Colors.white,
+    onPrimary: Color(0xFF06231B),
   ),
-  appBarTheme: const AppBarTheme(backgroundColor: cBg, elevation: 0),
+  appBarTheme: const AppBarTheme(
+    backgroundColor: cBg,
+    elevation: 0,
+    centerTitle: false,
+    titleTextStyle: TextStyle(
+      color: Colors.white,
+      fontSize: 18,
+      fontWeight: FontWeight.w600,
+    ),
+  ),
   cardColor: cCard,
+  cardTheme: CardThemeData(
+    color: cCard,
+    elevation: 0,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(12),
+      side: const BorderSide(color: cBorder),
+    ),
+  ),
+  dividerColor: cBorder,
+  navigationBarTheme: NavigationBarThemeData(
+    backgroundColor: const Color(0xFF0E1728),
+    indicatorColor: cAccent.withValues(alpha: 0.16),
+    labelTextStyle: WidgetStateProperty.resolveWith(
+      (states) => TextStyle(
+        fontSize: 11,
+        color: states.contains(WidgetState.selected) ? cAccent : cDim,
+        fontWeight: states.contains(WidgetState.selected)
+            ? FontWeight.w600
+            : FontWeight.normal,
+      ),
+    ),
+    iconTheme: WidgetStateProperty.resolveWith(
+      (states) => IconThemeData(
+        color: states.contains(WidgetState.selected) ? cAccent : cDim,
+      ),
+    ),
+  ),
+  elevatedButtonTheme: ElevatedButtonThemeData(
+    style: ElevatedButton.styleFrom(
+      backgroundColor: cAccent,
+      foregroundColor: const Color(0xFF06231B),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      textStyle: const TextStyle(fontWeight: FontWeight.w600),
+    ),
+  ),
+  chipTheme: ChipThemeData(
+    backgroundColor: cCard,
+    selectedColor: cAccent.withValues(alpha: 0.18),
+    side: const BorderSide(color: cBorder),
+    labelStyle: const TextStyle(color: Colors.white, fontSize: 12),
+  ),
   inputDecorationTheme: InputDecorationTheme(
     filled: true,
-    fillColor: cBg,
+    fillColor: cCard,
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(10),
       borderSide: const BorderSide(color: cBorder),
@@ -1069,6 +1123,10 @@ ThemeData buildAppTheme() => ThemeData(
     enabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(10),
       borderSide: const BorderSide(color: cBorder),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: const BorderSide(color: cAccent),
     ),
   ),
 );
