@@ -11,7 +11,7 @@ import 'package:sona/main.dart';
 
 void main() {
   testWidgets(
-    'disconnected startup opens trade not PIN and account writes fail honestly',
+    'disconnected startup opens Home not PIN and account writes fail honestly',
     (t) async {
       SharedPreferences.setMockInitialValues({});
       FlutterSecureStorage.setMockInitialValues({});
@@ -31,6 +31,10 @@ void main() {
       );
       await t.pump(const Duration(milliseconds: 500));
       expect(find.text('Enter your PIN'), findsNothing);
+      // XM360 shell opens on Home; Trade is one tap away.
+      expect(find.text('Home'), findsWidgets);
+      await t.tap(find.text('Trade'));
+      await t.pump(const Duration(milliseconds: 300));
       expect(find.text('SELL'), findsOneWidget);
       expect(
         find.textContaining('Paper account not connected'),
