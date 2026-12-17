@@ -9,9 +9,9 @@ import 'market_data/models.dart';
 import 'market_data/twelve_data_candles.dart';
 import 'strategy.dart';
 
-const _bg = Color(0xFF0F1115);
-const _card = Color(0xFF171A21);
-const _dim = Color(0xFF8A93A6);
+const _bg = Color(0xFF0D1526);
+const _card = Color(0xFF1A2438);
+const _dim = Color(0xFF93A3BD);
 const _green = Color(0xFF2EC27E);
 const _red = Color(0xFFE0654F);
 
