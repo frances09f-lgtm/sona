@@ -303,6 +303,57 @@ class _TradeTabState extends State<TradeTab> {
   final chartKey = GlobalKey<CandleChartPanelState>();
   bool explaining = false;
 
+  // Chart source: OANDA (official TradingView widget, same feed as
+  // TradingView) is the default; Sona's native chart (indicators,
+  // signal boxes, replay) stays one tap away. Choice persists.
+  bool oandaMode = true;
+
+  void _setChartMode(bool oanda) {
+    setState(() => oandaMode = oanda);
+    app.prefs?.setString(OandaChart.prefsKey, oanda ? 'oanda' : 'sona');
+  }
+
+  Widget _chartModeToggle() {
+    Widget chip(String label, bool oanda) {
+      final selected = oandaMode == oanda;
+      return Expanded(
+        child: InkWell(
+          key: ValueKey(oanda ? 'chart-mode-oanda' : 'chart-mode-sona'),
+          onTap: () => _setChartMode(oanda),
+          borderRadius: BorderRadius.circular(20),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            decoration: BoxDecoration(
+              color: selected ? Colors.white : const Color(0xFF1A2438),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Center(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: selected ? Colors.black : cDim,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          chip('OANDA', true),
+          const SizedBox(width: 8),
+          chip('Sona chart', false),
+        ],
+      ),
+    );
+  }
+
   // ---- Bar replay (practice trading over historical bars) ----
   ReplayController? _replay;
   List<Candle>? _replayCandles;
@@ -695,6 +746,12 @@ class _TradeTabState extends State<TradeTab> {
   @override
   void initState() {
     super.initState();
+    // Default OANDA; a saved choice wins. A candle-loader override
+    // (tests/replay fixtures) means the native chart is wanted.
+    final savedMode = app.prefs?.getString(OandaChart.prefsKey);
+    oandaMode = savedMode != null
+        ? savedMode == 'oanda'
+        : widget.candleLoaderOverride == null;
     // Keep the stage (d) risk row live as the user types.
     qtyCtrl.addListener(_refresh);
     slCtrl.addListener(_refresh);
@@ -763,147 +820,158 @@ class _TradeTabState extends State<TradeTab> {
                     ],
                   ),
                 ),
-                CandleChartPanel(
-                  key: chartKey,
-                  onAlertPrice: confirmChartAlert,
-                  rangeMode: true,
-                  chromeless: true,
-                  loader: (iv) async {
-                    // Replay slicing wraps every source, including
-                    // test overrides, so the replay path is always
-                    // exercised the way the phone runs it.
-                    final replay = _replay;
-                    if (replay != null) {
-                      return _replayCandles!.sublist(0, replay.index);
-                    }
-                    if (widget.candleLoaderOverride != null) {
-                      return widget.candleLoaderOverride!(iv);
-                    }
-                    final spec = tradeRangeSpec(iv);
-                    // Real candles with no API key: Twelve Data
-                    // XAU/USD when a key is saved, else free
-                    // Binance PAXG (gold-backed, tracks spot),
-                    // else candles built from live Swissquote
-                    // ticks. Never fabricated bars, never blank.
-                    List<Candle> data;
-                    try {
-                      data = _candles != null
-                          ? await _candles!.fetchCandles(
-                              Instrument.xauUsd,
-                              interval: spec.$1,
-                              limit: spec.$2,
-                            )
-                          : await BinanceGoldCandleService().fetchCandles(
-                              Instrument.xauUsd,
-                              interval: spec.$1,
-                              limit: spec.$2,
-                            );
-                    } catch (_) {
+                _chartModeToggle(),
+                if (oandaMode)
+                  const OandaChartView()
+                else ...[
+                  CandleChartPanel(
+                    key: chartKey,
+                    onAlertPrice: confirmChartAlert,
+                    rangeMode: true,
+                    chromeless: true,
+                    loader: (iv) async {
+                      // Replay slicing wraps every source, including
+                      // test overrides, so the replay path is always
+                      // exercised the way the phone runs it.
+                      final replay = _replay;
+                      if (replay != null) {
+                        return _replayCandles!.sublist(0, replay.index);
+                      }
+                      if (widget.candleLoaderOverride != null) {
+                        return widget.candleLoaderOverride!(iv);
+                      }
+                      final spec = tradeRangeSpec(iv);
+                      // Real candles with no API key: Twelve Data
+                      // XAU/USD when a key is saved, else free
+                      // Binance PAXG (gold-backed, tracks spot),
+                      // else candles built from live Swissquote
+                      // ticks. Never fabricated bars, never blank.
+                      List<Candle> data;
                       try {
-                        data = await BinanceGoldCandleService().fetchCandles(
-                          Instrument.xauUsd,
-                          interval: spec.$1,
-                          limit: spec.$2,
-                        );
+                        data = _candles != null
+                            ? await _candles!.fetchCandles(
+                                Instrument.xauUsd,
+                                interval: spec.$1,
+                                limit: spec.$2,
+                              )
+                            : await BinanceGoldCandleService().fetchCandles(
+                                Instrument.xauUsd,
+                                interval: spec.$1,
+                                limit: spec.$2,
+                              );
                       } catch (_) {
-                        data = buildTickCandles(app.liveTicks, spec.$1);
-                        if (data.isEmpty && app.chartBasis != null) {
-                          final px = app.chartBasis!;
-                          data = [
-                            Candle(
-                              time: DateTime.now(),
-                              open: px,
-                              high: px,
-                              low: px,
-                              close: px,
-                            ),
-                          ];
+                        try {
+                          data = await BinanceGoldCandleService().fetchCandles(
+                            Instrument.xauUsd,
+                            interval: spec.$1,
+                            limit: spec.$2,
+                          );
+                        } catch (_) {
+                          data = buildTickCandles(app.liveTicks, spec.$1);
+                          if (data.isEmpty && app.chartBasis != null) {
+                            final px = app.chartBasis!;
+                            data = [
+                              Candle(
+                                time: DateTime.now(),
+                                open: px,
+                                high: px,
+                                low: px,
+                                close: px,
+                              ),
+                            ];
+                          }
                         }
                       }
-                    }
-                    final trimmed = trimTradeRange(data, iv);
-                    unawaited(app.signalCandles(trimmed));
-                    return trimmed;
-                  },
-                  marketUpdates: app,
-                  signalZones: app.signalChartZones,
-                  signalStats: app.signalChipStats,
-                  onReplay: _toggleReplay,
-                  replayOn: _replay != null || _pickingReplayStart,
-                  marketSnapshot: () {
-                    final replay = _replay;
-                    if (replay != null) {
+                      final trimmed = trimTradeRange(data, iv);
+                      unawaited(app.signalCandles(trimmed));
+                      return trimmed;
+                    },
+                    marketUpdates: app,
+                    signalZones: app.signalChartZones,
+                    signalStats: app.signalChipStats,
+                    onReplay: _toggleReplay,
+                    replayOn: _replay != null || _pickingReplayStart,
+                    marketSnapshot: () {
+                      final replay = _replay;
+                      if (replay != null) {
+                        return ChartMarketSnapshot(
+                          price: replay.price,
+                          fresh: false,
+                          positions: [
+                            for (final p in replay.open)
+                              ChartPosition(
+                                buy: p.buy,
+                                entry: p.entry,
+                                quantity: p.size,
+                                stop: p.stop,
+                                target: p.target,
+                                pnl: p.unrealized(replay.price),
+                              ),
+                          ],
+                        );
+                      }
                       return ChartMarketSnapshot(
-                        price: replay.price,
-                        fresh: false,
+                        price: app.chartBasis,
+                        fresh: app.priceFresh,
+                        bid: app.bid,
+                        ask: app.ask,
+                        liveTicks: app.liveTicks,
                         positions: [
-                          for (final p in replay.open)
-                            ChartPosition(
-                              buy: p.buy,
-                              entry: p.entry,
-                              quantity: p.size,
-                              stop: p.stop,
-                              target: p.target,
-                              pnl: p.unrealized(replay.price),
-                            ),
+                          for (final record in app.positions)
+                            if (ChartPosition.fromRecord(
+                                  record,
+                                  mark: app.exitSidePrice(
+                                    record['direction'] == 'buy'
+                                        ? 'buy'
+                                        : 'sell',
+                                  ),
+                                  fresh: app.priceFresh,
+                                )
+                                case final ChartPosition position)
+                              position,
                         ],
                       );
-                    }
-                    return ChartMarketSnapshot(
-                      price: app.chartBasis,
-                      fresh: app.priceFresh,
-                      bid: app.bid,
-                      ask: app.ask,
-                      liveTicks: app.liveTicks,
-                      positions: [
-                        for (final record in app.positions)
-                          if (ChartPosition.fromRecord(
-                                record,
-                                mark: app.exitSidePrice(
-                                  record['direction'] == 'buy' ? 'buy' : 'sell',
-                                ),
-                                fresh: app.priceFresh,
-                              )
-                              case final ChartPosition position)
-                            position,
-                      ],
-                    );
-                  },
-                  livePrice: _replay?.price ?? app.chartBasis,
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 4, bottom: 2),
-                  child: Row(
-                    children: [
-                      InkWell(
-                        onTap: () => chartKey.currentState?.cycleChartStyle(),
-                        child: const Padding(
-                          padding: EdgeInsets.all(6),
-                          child: Icon(
-                            Icons.candlestick_chart,
-                            size: 20,
-                            color: cDim,
+                    },
+                    livePrice: _replay?.price ?? app.chartBasis,
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4, bottom: 2),
+                    child: Row(
+                      children: [
+                        InkWell(
+                          onTap: () => chartKey.currentState?.cycleChartStyle(),
+                          child: const Padding(
+                            padding: EdgeInsets.all(6),
+                            child: Icon(
+                              Icons.candlestick_chart,
+                              size: 20,
+                              color: cDim,
+                            ),
                           ),
                         ),
-                      ),
-                      Expanded(
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                          children: [
-                            for (final r in tradeRanges) _rangeChip(r),
-                          ],
+                        Expanded(
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                            children: [
+                              for (final r in tradeRanges) _rangeChip(r),
+                            ],
+                          ),
                         ),
-                      ),
-                      InkWell(
-                        onTap: _openChartFullscreen,
-                        child: const Padding(
-                          padding: EdgeInsets.all(6),
-                          child: Icon(Icons.fullscreen, size: 20, color: cDim),
+                        InkWell(
+                          onTap: _openChartFullscreen,
+                          child: const Padding(
+                            padding: EdgeInsets.all(6),
+                            child: Icon(
+                              Icons.fullscreen,
+                              size: 20,
+                              color: cDim,
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
+                ],
                 if (_pickingReplayStart)
                   Container(
                     margin: const EdgeInsets.only(top: 8),
