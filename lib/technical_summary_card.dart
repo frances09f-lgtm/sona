@@ -219,7 +219,7 @@ class TechnicalSummaryCardView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const dim = Color(0xFF8A93A5);
+    const dim = Color(0xFF93A3BD);
     final s = summary;
     // Latest candle completed or still forming: a candle starting at asOf
     // closes at asOf + span; before that the read is on a forming candle.
@@ -312,12 +312,12 @@ class TechnicalSummaryCardView extends StatelessWidget {
           if (error != null)
             Text(
               error!,
-              style: const TextStyle(color: Color(0xFFFF5A5F), fontSize: 12),
+              style: const TextStyle(color: Color(0xFFE0114F), fontSize: 12),
             )
           else if (marketQuiet)
             Text(
               'Market closed or quiet - showing the last read${asOf != null ? ' from ${_fmtTime(asOf!)}' : ''}.',
-              style: const TextStyle(color: Color(0xFFF5C242), fontSize: 12),
+              style: const TextStyle(color: Color(0xFF2ECC71), fontSize: 12),
             ),
           if (asOf != null)
             Text(
