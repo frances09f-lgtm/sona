@@ -44,7 +44,8 @@ void main() {
       );
       expect(find.byType(TextField), findsNothing);
       // XM360 shell opens on Home; Trade is one tap away.
-      expect(find.text('Home'), findsWidgets);
+      expect(find.text('Home'), findsWidgets); // bottom nav label
+      expect(find.text('Sona'), findsWidgets); // top header title
       await t.tap(find.text('Trade'));
       await t.pump(const Duration(milliseconds: 300));
       expect(find.text('SELL'), findsOneWidget);
