@@ -1928,38 +1928,6 @@ class HomeTab extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                GestureDetector(
-                  onTap: () =>
-                      xmPush(context, xmPage('Stats', StatsTab(app: app))),
-                  child: Container(
-                    margin: const EdgeInsets.fromLTRB(18, 6, 18, 0),
-                    padding: const EdgeInsets.symmetric(vertical: 11),
-                    decoration: BoxDecoration(
-                      border: Border.all(
-                        color: const Color(0xFFC98A94),
-                        width: 1.5,
-                      ),
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                    alignment: Alignment.center,
-                    child: const Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(text: 'Your '),
-                          TextSpan(
-                            text: '2026',
-                            style: TextStyle(color: Color(0xFFFF8A7A)),
-                          ),
-                          TextSpan(text: ' Recap'),
-                        ],
-                      ),
-                      style: TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
                 Container(
                   margin: const EdgeInsets.fromLTRB(18, 10, 18, 0),
                   padding: const EdgeInsets.all(16),
@@ -2515,7 +2483,7 @@ class _MoreTabState extends State<MoreTab> {
                   XmTile(
                     icon: Icons.bar_chart,
                     iconColor: const Color(0xFFFF9A7A),
-                    label: 'Your Recap',
+                    label: 'Stats',
                     isNew: true,
                     onTap: () =>
                         xmPush(context, xmPage('Stats', StatsTab(app: app))),
