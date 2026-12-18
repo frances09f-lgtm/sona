@@ -21,7 +21,11 @@ class SignalZone {
   final bool isBuy;
   final double low;
   final double high;
-  const SignalZone({required this.isBuy, required this.low, required this.high});
+  const SignalZone({
+    required this.isBuy,
+    required this.low,
+    required this.high,
+  });
 }
 
 class CandlePainter extends CustomPainter {
@@ -204,10 +208,17 @@ class CandlePainter extends CustomPainter {
     double niceStep(double range) {
       final target = range / 6;
       if (target <= 0 || !target.isFinite) return 1;
-      final mag =
-          math.pow(10, (math.log(target) / math.ln10).floor()).toDouble();
+      final mag = math
+          .pow(10, (math.log(target) / math.ln10).floor())
+          .toDouble();
       final t = target / mag;
-      final s = t < 1.5 ? 1.0 : t < 3.5 ? 2.0 : t < 7.5 ? 5.0 : 10.0;
+      final s = t < 1.5
+          ? 1.0
+          : t < 3.5
+          ? 2.0
+          : t < 7.5
+          ? 5.0
+          : 10.0;
       return s * mag;
     }
 
@@ -226,7 +237,10 @@ class CandlePainter extends CustomPainter {
         final my = y(v + stepG * m / 5);
         if (my >= 0 && my <= plotH) {
           canvas.drawLine(
-              Offset(plotW + 1, my), Offset(plotW + 4, my), tickPaint);
+            Offset(plotW + 1, my),
+            Offset(plotW + 4, my),
+            tickPaint,
+          );
         }
       }
       final tp = TextPainter(
@@ -244,17 +258,16 @@ class CandlePainter extends CustomPainter {
 
     // Axis pills are collected through the paint and rendered at the end
     // with vertical de-collision (TradingView stacks overlapping tags).
-    final axisPills = <(double, Color, Color, bool)>[];
-    void priceTag(double price, Color bg, Color fg) {
-      axisPills.add((price, bg, fg, false));
+    final axisPills = <(double, Color, Color, bool, bool)>[];
+    void priceTag(double price, Color bg, Color fg, {bool outline = false}) {
+      axisPills.add((price, bg, fg, false, outline));
     }
-
-
 
     // Candle OHLC is immutable provider history. The separate quote marker
     // must never rewrite old candles after a market/data gap.
-    final eff =
-        chartStyle == ChartStyle.heikinAshi ? _heikinAshi(candles) : candles;
+    final eff = chartStyle == ChartStyle.heikinAshi
+        ? _heikinAshi(candles)
+        : candles;
     final n = eff.length;
     final step = plotW / vc0;
     final bodyW = math.max(step * 0.55, 1.5);
@@ -274,8 +287,8 @@ class CandlePainter extends CustomPainter {
         final paint = Paint()..color = entry.value;
         int? bandStart;
         for (int i = fv0; i <= iEnd; i++) {
-          final active = i < iEnd &&
-              sessionsAt(candles[i].time).contains(entry.key);
+          final active =
+              i < iEnd && sessionsAt(candles[i].time).contains(entry.key);
           if (active && bandStart == null) {
             bandStart = i;
           } else if (!active && bandStart != null) {
@@ -394,18 +407,26 @@ class CandlePainter extends CustomPainter {
         height: 1,
       );
       final ok = TextPainter(
-        text: TextSpan(children: [
-          const TextSpan(text: 'Today: ', style: chipStyle),
-          TextSpan(
-            text: '${ss.$1} correct',
-            style: chipStyle.copyWith(color: bull, fontWeight: FontWeight.w700),
-          ),
-          const TextSpan(text: '  ·  ', style: chipStyle),
-          TextSpan(
-            text: '${ss.$2} wrong',
-            style: chipStyle.copyWith(color: bear, fontWeight: FontWeight.w700),
-          ),
-        ]),
+        text: TextSpan(
+          children: [
+            const TextSpan(text: 'Today: ', style: chipStyle),
+            TextSpan(
+              text: '${ss.$1} correct',
+              style: chipStyle.copyWith(
+                color: bull,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const TextSpan(text: '  ·  ', style: chipStyle),
+            TextSpan(
+              text: '${ss.$2} wrong',
+              style: chipStyle.copyWith(
+                color: bear,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
         textDirection: TextDirection.ltr,
       )..layout();
       canvas.drawRRect(
@@ -454,47 +475,52 @@ class CandlePainter extends CustomPainter {
       }
       priceTag(price, spec.$3, Colors.black);
     }
-    // Display-only paper trade levels. Off-screen levels get explicit edge labels;
-    // they never expand the range or masquerade as a price within the view.
+    // XM360-style open trades on chart: solid line across the plot,
+    // segmented pill on the line [size][PnL USD][x], price tag on the
+    // right axis in the same color. Entry red (sell) / green (buy) with
+    // live PnL, SL amber / TP teal with PnL at that level. Off-screen
+    // levels get explicit edge labels; they never expand the range.
     final used = <double>[];
     for (var i = 0; i < positions.length; i++) {
       final p = positions[i];
-      for (final level in [
-        (
-          p.entry,
-          '${i + 1} ${p.buy ? 'BUY' : 'SELL'} entry',
-          const Color(0xFF4EA1FF),
-        ),
-        (p.stop, '${i + 1} SL', bear),
-        (p.target, '${i + 1} TP', bull),
-      ]) {
-        final price = level.$1;
+      for (final kind in PositionLevelKind.values) {
+        final price = switch (kind) {
+          PositionLevelKind.entry => p.entry,
+          PositionLevelKind.stop => p.stop,
+          PositionLevelKind.target => p.target,
+        };
         if (price == null || !price.isFinite || price <= 0) continue;
+        final color = positionLevelColor(p, kind);
         final yy = y(price);
-        final inside = yy >= 0 && yy <= plotH;
-        if (inside) {
-          for (double x = 0; x < plotW; x += 8)
-            canvas.drawLine(
-              Offset(x, yy),
-              Offset(math.min(x + 4, plotW), yy),
-              Paint()..color = level.$3.withValues(alpha: 0.7),
-            );
-          priceTag(price, level.$3, Colors.white);
+        if (yy >= 0 && yy <= plotH) {
+          canvas.drawLine(
+            Offset(0, yy),
+            Offset(plotW, yy),
+            Paint()
+              ..color = color
+              ..strokeWidth = 1,
+          );
+          if (kind == PositionLevelKind.entry) {
+            priceTag(price, color, Colors.white);
+          } else {
+            priceTag(price, const Color(0xFF0D1526), color, outline: true);
+          }
           continue;
         }
         final labelY = overlayLabelY(yy, plotH, used);
         if (labelY == null) continue;
         used.add(labelY);
+        final name = switch (kind) {
+          PositionLevelKind.entry => p.buy ? 'BUY entry' : 'SELL entry',
+          PositionLevelKind.stop => 'SL',
+          PositionLevelKind.target => 'TP',
+        };
         final label = TextPainter(
           text: TextSpan(
             text:
-                '${inside
-                    ? ''
-                    : yy < 0
-                    ? 'Above: '
-                    : 'Below: '}${level.$2} ${price.toStringAsFixed(2)}',
+                '${yy < 0 ? 'Above: ' : 'Below: '}$name ${price.toStringAsFixed(2)}',
             style: TextStyle(
-              color: level.$3,
+              color: color,
               fontFamily: 'Roboto',
               fontSize: 9,
               backgroundColor: const Color(0xFF0E1116),
@@ -504,6 +530,74 @@ class CandlePainter extends CustomPainter {
         )..layout(maxWidth: plotW);
         label.paint(canvas, Offset(3, labelY));
       }
+    }
+    // Segmented pills, drawn over candles/lines like XM360.
+    for (final pill in positionPills(positions, plotW, plotH, y)) {
+      final p = positions[pill.index];
+      final color = positionLevelColor(p, pill.kind);
+      final r = pill.rect;
+      final rr = RRect.fromRectAndRadius(r, const Radius.circular(5));
+      canvas.drawRRect(rr, Paint()..color = const Color(0xFF131722));
+      if (pill.kind == PositionLevelKind.entry) {
+        // Filled size segment (white text), XM360 entry style.
+        canvas.save();
+        canvas.clipRRect(rr);
+        canvas.drawRect(
+          Rect.fromLTWH(r.left, r.top, 52, r.height),
+          Paint()..color = color,
+        );
+        canvas.restore();
+      }
+      canvas.drawRRect(
+        rr,
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1,
+      );
+      final divider = Paint()
+        ..color = color.withValues(alpha: 0.55)
+        ..strokeWidth = 1;
+      canvas.drawLine(
+        Offset(r.left + 52, r.top),
+        Offset(r.left + 52, r.bottom),
+        divider,
+      );
+      canvas.drawLine(
+        Offset(r.right - 30, r.top),
+        Offset(r.right - 30, r.bottom),
+        divider,
+      );
+      void segText(String text, double cx, Color fg) {
+        final tp = TextPainter(
+          text: TextSpan(
+            text: text,
+            style: TextStyle(
+              color: fg,
+              fontSize: 12,
+              fontFamily: 'Roboto',
+              fontWeight: FontWeight.w600,
+              height: 1,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        tp.paint(
+          canvas,
+          Offset(cx - tp.width / 2, r.center.dy - tp.height / 2),
+        );
+      }
+
+      segText(
+        positionSizeText(p, pill.kind),
+        r.left + 26,
+        pill.kind == PositionLevelKind.entry ? Colors.white : color,
+      );
+      final pnl = pill.kind == PositionLevelKind.entry
+          ? p.pnl
+          : pnlAtChartLevel(p, pill.price);
+      segText(positionPnlText(pnl), r.left + 52 + 53, color);
+      segText('\u00D7', r.right - 15, color);
     }
 
     // indicator overlays (aligned: value[i] pairs with candle[period-1+i])
@@ -590,7 +684,8 @@ class CandlePainter extends CustomPainter {
       if (bi >= fv0 && bi < iEnd) {
         final t = eff[bi].time.toLocal();
         String two(int v) => v.toString().padLeft(2, '0');
-        final label = '${t.year}-${two(t.month)}-${two(t.day)} ${two(t.hour)}:${two(t.minute)}';
+        final label =
+            '${t.year}-${two(t.month)}-${two(t.day)} ${two(t.hour)}:${two(t.minute)}';
         final tp = TextPainter(
           text: TextSpan(
             text: label,
@@ -647,7 +742,7 @@ class CandlePainter extends CustomPainter {
       ),
       textDirection: TextDirection.ltr,
     )..layout();
-    axisPills.add((lp, Colors.white, Colors.black, true));
+    axisPills.add((lp, Colors.white, Colors.black, true, false));
     // MetaTrader-style bid/ask lines: bid is the chart's price basis (drawn
     // above); ask gets its own line + right-axis tag when the BBO feed has it.
     final askP = ask;
@@ -688,6 +783,15 @@ class CandlePainter extends CustomPainter {
           const Radius.circular(3),
         );
         canvas.drawRRect(r, Paint()..color = pill.$2);
+        if (pill.$5) {
+          canvas.drawRRect(
+            r,
+            Paint()
+              ..color = pill.$3
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1,
+          );
+        }
         tp.paint(canvas, Offset(plotW + 6, ty + 2));
         bottom = ty + tp.height + 4;
         if (pill.$4) {
@@ -697,10 +801,13 @@ class CandlePainter extends CustomPainter {
       }
     }
     if (showCountdown && lpBottom >= 0 && eff.length >= 2 && now != null) {
-      final barMs = eff.last.time.millisecondsSinceEpoch -
+      final barMs =
+          eff.last.time.millisecondsSinceEpoch -
           eff[eff.length - 2].time.millisecondsSinceEpoch;
       final remMs =
-          eff.last.time.millisecondsSinceEpoch + barMs - now!.millisecondsSinceEpoch;
+          eff.last.time.millisecondsSinceEpoch +
+          barMs -
+          now!.millisecondsSinceEpoch;
       if (barMs > 0 && remMs > 0) {
         final s = remMs ~/ 1000;
         final cdText = s >= 3600
@@ -720,8 +827,10 @@ class CandlePainter extends CustomPainter {
         // Skip the countdown when the axis strip is too narrow to hold it
         // (inverted clamp range would throw).
         if (plotW + 2 <= size.width - cd.width && size.height >= cd.height) {
-          final cx = (lpCenterX - cd.width / 2)
-              .clamp(plotW + 2, size.width - cd.width);
+          final cx = (lpCenterX - cd.width / 2).clamp(
+            plotW + 2,
+            size.width - cd.width,
+          );
           final cy = (lpBottom + 4).clamp(0.0, size.height - cd.height);
           cd.paint(canvas, Offset(cx, cy));
         }
@@ -844,13 +953,16 @@ class CandlePainter extends CustomPainter {
         final m = (y2 - y1) / (x2 - x1);
         final off = y(ch.p2 + ch.dp) - y(ch.p2);
         canvas.drawLine(
-            Offset(0, y1 - m * x1), Offset(plotW, y1 + m * (plotW - x1)),
-            chPaint);
+          Offset(0, y1 - m * x1),
+          Offset(plotW, y1 + m * (plotW - x1)),
+          chPaint,
+        );
         if (!pending || ch.dp != 0) {
           canvas.drawLine(
-              Offset(0, y1 - m * x1 + off),
-              Offset(plotW, y1 + m * (plotW - x1) + off),
-              chPaint);
+            Offset(0, y1 - m * x1 + off),
+            Offset(plotW, y1 + m * (plotW - x1) + off),
+            chPaint,
+          );
           if (ch.dp != 0) {
             final path = Path()
               ..moveTo(x1, y1)
@@ -1181,4 +1293,3 @@ class CandlePainter extends CustomPainter {
       old.trendLines != trendLines ||
       old.pendingTrend != pendingTrend;
 }
-
