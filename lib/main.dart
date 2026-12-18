@@ -1480,7 +1480,7 @@ class _RootState extends State<Root> with WidgetsBindingObserver {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(4, 9, 4, 7),
+          padding: const EdgeInsets.fromLTRB(4, 6, 4, 4),
           child: Row(
             children: [
               for (var i = 0; i < items.length; i++)
@@ -1576,7 +1576,7 @@ class XmTopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 14, 10, 6),
+      padding: const EdgeInsets.fromLTRB(18, 8, 10, 2),
       child: Row(
         children: [
           if (balancePill)
@@ -1631,6 +1631,8 @@ class XmTopBar extends StatelessWidget {
             ),
           const Spacer(),
           IconButton(
+            constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+            padding: EdgeInsets.zero,
             tooltip: 'Notification history',
             icon: Badge(
               isLabelVisible: app.notifUnread > 0,
@@ -1650,6 +1652,8 @@ class XmTopBar extends StatelessWidget {
             },
           ),
           IconButton(
+            constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+            padding: EdgeInsets.zero,
             tooltip: 'Settings',
             icon: Icon(
               app.unlocked
@@ -1690,8 +1694,8 @@ class XmPills extends StatelessWidget {
               onTap: () => onTap(i),
               child: Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 19,
-                  vertical: 11,
+                  horizontal: 17,
+                  vertical: 9,
                 ),
                 decoration: BoxDecoration(
                   color: i == selected ? Colors.white : cPill,
@@ -1715,7 +1719,7 @@ class XmPills extends StatelessWidget {
 }
 
 Widget xmSectionTitle(String title, {VoidCallback? onTap}) => Padding(
-  padding: const EdgeInsets.fromLTRB(18, 22, 18, 13),
+  padding: const EdgeInsets.fromLTRB(18, 14, 18, 8),
   child: GestureDetector(
     onTap: onTap,
     child: Row(
@@ -1733,8 +1737,8 @@ Widget xmSectionTitle(String title, {VoidCallback? onTap}) => Padding(
 );
 
 Widget xmPromo(String title, String body, IconData icon) => Container(
-  margin: const EdgeInsets.fromLTRB(18, 18, 18, 0),
-  padding: const EdgeInsets.all(20),
+  margin: const EdgeInsets.fromLTRB(18, 12, 18, 0),
+  padding: const EdgeInsets.all(16),
   decoration: BoxDecoration(
     gradient: const LinearGradient(
       colors: [Color(0xFF2A0A5E), Color(0xFF4B0F9E)],
@@ -1796,7 +1800,7 @@ class XmTile extends StatelessWidget {
         children: [
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(4, 20, 4, 15),
+            padding: const EdgeInsets.fromLTRB(4, 14, 4, 12),
             decoration: BoxDecoration(
               color: cCard,
               borderRadius: BorderRadius.circular(18),
@@ -1804,8 +1808,8 @@ class XmTile extends StatelessWidget {
             child: Column(
               children: [
                 Container(
-                  width: 60,
-                  height: 60,
+                  width: 54,
+                  height: 54,
                   decoration: BoxDecoration(
                     color: Colors.black,
                     borderRadius: BorderRadius.circular(16),
@@ -1862,8 +1866,8 @@ Widget xmTileGrid(List<Widget> tiles) => Padding(
     crossAxisCount: 3,
     shrinkWrap: true,
     physics: const NeverScrollableScrollPhysics(),
-    mainAxisSpacing: 13,
-    crossAxisSpacing: 13,
+    mainAxisSpacing: 10,
+    crossAxisSpacing: 10,
     childAspectRatio: 0.84,
     children: tiles,
   ),
@@ -1891,8 +1895,8 @@ class HomeTab extends StatelessWidget {
       child: Column(
         children: [
           Container(
-            width: 66,
-            height: 66,
+            width: 60,
+            height: 60,
             decoration: const BoxDecoration(
               color: cCard,
               shape: BoxShape.circle,
@@ -1917,10 +1921,10 @@ class HomeTab extends StatelessWidget {
     final pnlToday = app.realizedToday();
     return Column(
       children: [
-        XmTopBar(app: app, title: 'Home'),
+        XmTopBar(app: app, title: 'Sona'),
         Expanded(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.only(bottom: 22),
+            padding: const EdgeInsets.only(bottom: 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1928,8 +1932,8 @@ class HomeTab extends StatelessWidget {
                   onTap: () =>
                       xmPush(context, xmPage('Stats', StatsTab(app: app))),
                   child: Container(
-                    margin: const EdgeInsets.fromLTRB(18, 10, 18, 0),
-                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    margin: const EdgeInsets.fromLTRB(18, 6, 18, 0),
+                    padding: const EdgeInsets.symmetric(vertical: 11),
                     decoration: BoxDecoration(
                       border: Border.all(
                         color: const Color(0xFFC98A94),
@@ -1957,8 +1961,8 @@ class HomeTab extends StatelessWidget {
                   ),
                 ),
                 Container(
-                  margin: const EdgeInsets.fromLTRB(18, 16, 18, 0),
-                  padding: const EdgeInsets.all(20),
+                  margin: const EdgeInsets.fromLTRB(18, 10, 18, 0),
+                  padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
                       colors: [
@@ -2028,7 +2032,7 @@ class HomeTab extends StatelessWidget {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 28),
+                      const SizedBox(height: 16),
                       Row(
                         children: [
                           _tag('Paper'),
@@ -2063,7 +2067,7 @@ class HomeTab extends StatelessWidget {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 16),
                       Row(
                         children: [
                           Expanded(
@@ -2088,7 +2092,7 @@ class HomeTab extends StatelessWidget {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 26, 14, 0),
+                  padding: const EdgeInsets.fromLTRB(14, 16, 14, 0),
                   child: Row(
                     children: [
                       _shortcut(
@@ -2129,7 +2133,7 @@ class HomeTab extends StatelessWidget {
                   onTap: () => goTab(3),
                   child: Container(
                     margin: const EdgeInsets.symmetric(horizontal: 18),
-                    padding: const EdgeInsets.all(24),
+                    padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                       color: cCard,
                       borderRadius: BorderRadius.circular(18),
@@ -2183,7 +2187,7 @@ class HomeTab extends StatelessWidget {
       GestureDetector(
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 16),
+          padding: const EdgeInsets.symmetric(vertical: 13),
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(99),
@@ -2239,7 +2243,7 @@ class _MarketsTabState extends State<MarketsTab> {
     return GestureDetector(
       onTap: () => widget.goTab(2),
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 15),
+        padding: const EdgeInsets.symmetric(vertical: 11),
         decoration: const BoxDecoration(
           border: Border(bottom: BorderSide(color: cPill)),
         ),
@@ -2324,7 +2328,7 @@ class _MarketsTabState extends State<MarketsTab> {
       children: [
         XmTopBar(app: app, balancePill: true),
         Padding(
-          padding: const EdgeInsets.fromLTRB(18, 18, 10, 4),
+          padding: const EdgeInsets.fromLTRB(18, 8, 10, 2),
           child: Row(
             children: [
               const Text(
@@ -2370,7 +2374,7 @@ class _MarketsTabState extends State<MarketsTab> {
         ),
         Expanded(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(18, 8, 18, 22),
+            padding: const EdgeInsets.fromLTRB(18, 4, 18, 14),
             child: _pill == 2
                 ? const Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -2414,7 +2418,7 @@ class _MarketsTabState extends State<MarketsTab> {
                         const Color(0xFF0D9488),
                         'F',
                       ),
-                      const SizedBox(height: 18),
+                      const SizedBox(height: 10),
                       const SessionsStrip(),
                     ],
                   ),
@@ -2437,7 +2441,7 @@ class TradesTab extends StatelessWidget {
       children: [
         XmTopBar(app: app, balancePill: true),
         Padding(
-          padding: const EdgeInsets.fromLTRB(18, 18, 10, 2),
+          padding: const EdgeInsets.fromLTRB(18, 8, 10, 0),
           child: Row(
             children: [
               const Text(
@@ -2491,7 +2495,7 @@ class _MoreTabState extends State<MoreTab> {
         XmTopBar(app: app, title: 'More'),
         Expanded(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.only(bottom: 24),
+            padding: const EdgeInsets.only(bottom: 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -2500,7 +2504,7 @@ class _MoreTabState extends State<MoreTab> {
                   'Bigger FVGs at key levels. 5m close confirmation only.',
                   Icons.emoji_events,
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 12),
                 XmPills(
                   labels: const ['Popular', 'Rewards', 'Tools', 'Education'],
                   selected: _pill,
