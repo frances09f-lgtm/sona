@@ -121,7 +121,7 @@ class _PositionsTabState extends State<PositionsTab> {
       children: [
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.fromLTRB(18, 14, 18, 6),
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 4),
           child: Row(
             children: [
               _tabBtn(
@@ -224,7 +224,7 @@ class _PositionsTabState extends State<PositionsTab> {
   Widget _tabBtn(String label, bool on, VoidCallback tap) => GestureDetector(
     onTap: tap,
     child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 19, vertical: 11),
+      padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 9),
       decoration: BoxDecoration(
         color: on ? Colors.white : cPill,
         borderRadius: BorderRadius.circular(99),
@@ -251,13 +251,13 @@ class _PositionsTabState extends State<PositionsTab> {
         .toList();
     if (orders.isEmpty) return _emptyState('No pending orders');
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(18, 10, 18, 18),
+      padding: const EdgeInsets.fromLTRB(18, 6, 18, 12),
       itemCount: orders.length,
       itemBuilder: (ctx, i) {
         final o = orders[i];
         return Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          padding: const EdgeInsets.all(16),
+          margin: const EdgeInsets.only(bottom: 9),
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: cCard,
             borderRadius: BorderRadius.circular(18),
@@ -337,13 +337,13 @@ class _PositionsTabState extends State<PositionsTab> {
             ),
           ),
         ),
-        const SizedBox(height: 32),
+        const SizedBox(height: 20),
         Text(label, style: const TextStyle(color: cDim, fontSize: 15)),
-        const SizedBox(height: 24),
+        const SizedBox(height: 16),
         GestureDetector(
           onTap: widget.onOpenPosition,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 44, vertical: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 13),
             decoration: BoxDecoration(
               border: Border.all(color: const Color(0xFF5B6B87), width: 1.4),
               borderRadius: BorderRadius.circular(13),
@@ -363,7 +363,7 @@ class _PositionsTabState extends State<PositionsTab> {
       return _emptyState('Nothing here yet!');
     }
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
       itemCount: open.length + 1,
       itemBuilder: (ctx, i) {
         if (i == open.length) {
@@ -502,7 +502,7 @@ class _PositionsTabState extends State<PositionsTab> {
           ],
         ],
       ),
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(12),
     );
   }
 
@@ -798,7 +798,7 @@ class _PositionsTabState extends State<PositionsTab> {
   Widget _historyList(List<Map<String, dynamic>> hist) {
     final summary = HistorySummary.from(hist);
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
       itemCount: hist.length + 1,
       itemBuilder: (ctx, i) {
         if (i == 0)
@@ -1644,4 +1644,3 @@ class _AddTabState extends State<AddTab> {
     }
   }
 }
-
