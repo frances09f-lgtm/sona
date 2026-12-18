@@ -11,7 +11,7 @@ class OandaChart {
   static const prefsKey = 'tj_chart_mode'; // 'oanda' | 'sona'
 
   /// HTML for the official TradingView Advanced Real-Time Chart widget.
-  static String html() =>
+  static String html({String interval = '5'}) =>
       '''
 <!DOCTYPE html>
 <html>
@@ -20,8 +20,10 @@ class OandaChart {
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <style>
   html, body { margin:0; padding:0; height:100%; background:#0D1526; overflow:hidden; }
-  .tradingview-widget-container { height:100%; width:100%; }
-  .tradingview-widget-container__widget { height:calc(100% - 32px); width:100%; }
+  .tradingview-widget-container { height:100%; width:100%; position:relative; }
+  .tradingview-widget-container__widget { height:100%; width:100%; }
+  .tradingview-widget-copyright { position:absolute; left:10px; bottom:4px; font-size:10px; font-family:sans-serif; color:#5b6b87; }
+  .tradingview-widget-copyright a { color:#5b6b87; text-decoration:none; }
 </style>
 </head>
 <body>
@@ -32,19 +34,22 @@ class OandaChart {
   {
   "autosize": true,
   "symbol": "$symbol",
-  "interval": "5",
+  "interval": "$interval",
   "timezone": "Asia/Kolkata",
   "theme": "dark",
   "style": "1",
   "locale": "en",
   "backgroundColor": "rgba(13, 21, 38, 1)",
   "gridColor": "rgba(147, 163, 189, 0.08)",
-  "allow_symbol_change": true,
+  "allow_symbol_change": false,
   "hide_side_toolbar": true,
-  "hide_top_toolbar": false,
-  "hide_legend": false,
+  "hide_top_toolbar": true,
+  "hide_legend": true,
   "save_image": false,
   "calendar": false,
+  "hotlist": false,
+  "details": false,
+  "withdateranges": false,
   "support_host": "https://www.tradingview.com"
 }
   </script>
@@ -57,7 +62,8 @@ class OandaChart {
 /// WebView hosting the OANDA TradingView widget, with loading and
 /// offline/retry states (never a blank screen).
 class OandaChartView extends StatefulWidget {
-  const OandaChartView({super.key});
+  final String interval;
+  const OandaChartView({super.key, this.interval = '5'});
 
   @override
   State<OandaChartView> createState() => _OandaChartViewState();
@@ -109,16 +115,22 @@ class _OandaChartViewState extends State<OandaChartView> {
       _loading = true;
       _failed = false;
     });
-    _controller?.loadHtmlString(OandaChart.html());
+    _controller?.loadHtmlString(OandaChart.html(interval: widget.interval));
+  }
+
+  @override
+  void didUpdateWidget(OandaChartView old) {
+    super.didUpdateWidget(old);
+    if (old.interval != widget.interval) _load();
   }
 
   @override
   Widget build(BuildContext context) {
     return Container(
       key: const ValueKey('oanda-chart'),
-      height: 420,
       color: const Color(0xFF0D1526),
       child: Stack(
+        fit: StackFit.expand,
         children: [
           if (!_failed && _controller != null)
             WebViewWidget(controller: _controller!),
