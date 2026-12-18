@@ -191,8 +191,8 @@ class _SonaSettingsScreenState extends State<SonaSettingsScreen> {
 
 Widget card(Widget child, {EdgeInsets? padding}) => Container(
   width: double.infinity,
-  margin: const EdgeInsets.only(bottom: 12),
-  padding: padding ?? const EdgeInsets.all(14),
+  margin: const EdgeInsets.only(bottom: 9),
+  padding: padding ?? const EdgeInsets.all(12),
   decoration: BoxDecoration(
     color: cCard,
     borderRadius: BorderRadius.circular(14),
@@ -311,6 +311,106 @@ class _TradeTabState extends State<TradeTab> {
   void _setChartMode(bool oanda) {
     setState(() => oandaMode = oanda);
     app.prefs?.setString(OandaChart.prefsKey, oanda ? 'oanda' : 'sona');
+  }
+
+  // XM360-style seamless OANDA layout: one timeframe row under the
+  // full-bleed chart; changing it reloads the widget interval.
+  String oandaInterval = '5';
+  static const _oandaIntervals = <(String, String, String)>[
+    ('5', '5m', '5 min'),
+    ('15', '15m', '15 min'),
+    ('60', '1H', '1 Hour'),
+    ('240', '4H', '4 Hours'),
+    ('D', '1D', '1 Day'),
+  ];
+
+  String get _oandaIntervalLabel => _oandaIntervals
+      .firstWhere(
+        (e) => e.$1 == oandaInterval,
+        orElse: () => _oandaIntervals.first,
+      )
+      .$3;
+
+  /// Slim XM360 symbol row: gold coin, GOLD, feed + timeframe label,
+  /// live price, discreet chart-source menu (OANDA / Sona chart).
+  Widget _symbolRow() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 8, 10, 6),
+      child: Row(
+        children: [
+          xmCoin(40),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'GOLD',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                ),
+                Text(
+                  'XAU/USD · OANDA · $_oandaIntervalLabel',
+                  style: const TextStyle(color: cDim, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            app.priceOk ? '\$${fmt(app.chartBasis)}' : '--',
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+          ),
+          PopupMenuButton<bool>(
+            key: const ValueKey('chart-source-menu'),
+            tooltip: 'Chart source',
+            color: const Color(0xFF1A2438),
+            icon: const Icon(Icons.more_vert, color: cDim),
+            onSelected: _setChartMode,
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: true, child: Text('OANDA chart')),
+              PopupMenuItem(value: false, child: Text('Sona chart')),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// One XM360-style timeframe selector row (white selected pill).
+  Widget _oandaTimeframeRow() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 8, 18, 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          for (final (code, label, _) in _oandaIntervals)
+            InkWell(
+              key: ValueKey('oanda-tf-$code'),
+              onTap: () => setState(() => oandaInterval = code),
+              borderRadius: BorderRadius.circular(20),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: oandaInterval == code
+                      ? Colors.white
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: oandaInterval == code ? Colors.black : cDim,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   Widget _chartModeToggle() {
@@ -782,48 +882,55 @@ class _TradeTabState extends State<TradeTab> {
         children: [
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.all(14),
+              padding: oandaMode ? EdgeInsets.zero : const EdgeInsets.all(14),
               children: [
-                Container(
-                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
-                  child: Row(
-                    children: [
-                      xmCoin(44),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'GOLD',
-                              style: TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            Text(
-                              app.demoMode
-                                  ? 'XAU/USD · Demo account connected'
-                                  : 'XAU/USD · Paper trading',
-                              style: TextStyle(color: cDim, fontSize: 12),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Text(
-                        app.priceOk ? '\$${fmt(app.chartBasis)}' : '--',
-                        style: const TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                _chartModeToggle(),
                 if (oandaMode)
-                  const OandaChartView()
-                else ...[
+                  _symbolRow()
+                else
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+                    child: Row(
+                      children: [
+                        xmCoin(44),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'GOLD',
+                                style: TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                app.demoMode
+                                    ? 'XAU/USD · Demo account connected'
+                                    : 'XAU/USD · Paper trading',
+                                style: TextStyle(color: cDim, fontSize: 12),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Text(
+                          app.priceOk ? '\$${fmt(app.chartBasis)}' : '--',
+                          style: const TextStyle(
+                            fontSize: 19,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (!oandaMode) _chartModeToggle(),
+                if (oandaMode) ...[
+                  SizedBox(
+                    height: MediaQuery.of(context).size.height * 0.54,
+                    child: OandaChartView(interval: oandaInterval),
+                  ),
+                  _oandaTimeframeRow(),
+                ] else ...[
                   CandleChartPanel(
                     key: chartKey,
                     onAlertPrice: confirmChartAlert,
@@ -972,309 +1079,238 @@ class _TradeTabState extends State<TradeTab> {
                     ),
                   ),
                 ],
-                if (_pickingReplayStart)
-                  Container(
-                    margin: const EdgeInsets.only(top: 8),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF1A2438),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFF4EA1FF)),
-                    ),
-                    child: Row(
-                      children: [
-                        const Expanded(
-                          child: Text(
-                            'Tap the candle where replay should start',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF4EA1FF),
-                            ),
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: _startReplay,
-                          child: const Text('Start'),
-                        ),
-                        TextButton(
-                          onPressed: () =>
-                              setState(() => _pickingReplayStart = false),
-                          child: const Text('Cancel'),
-                        ),
-                      ],
-                    ),
-                  ),
-                if (app.pendingOrders != null) ...[
-                  const SizedBox(height: 12),
-                  ...app.pendingOrders!.orders
-                      .where(
-                        (o) =>
-                            o.status == 'pending' ||
-                            o.status == 'needsReview' ||
-                            o.status == 'submitting',
-                      )
-                      .map(
-                        (o) => Card(
-                          child: ListTile(
-                            title: Text(
-                              '${o.side.toUpperCase()} ${lotsStr(o.qty)} ${o.above ? "at or above" : "at or below"} ${fmt(o.trigger)}',
-                            ),
-                            subtitle: Text(
-                              '${o.status} · ${o.gtc ? "GTC" : "expires at local midnight"} · fills only while Sona is open, needs internet${o.note == null ? "" : "\n${o.note}"}',
-                            ),
-                            trailing: o.status == 'pending'
-                                ? IconButton(
-                                    icon: const Icon(Icons.close),
-                                    tooltip: 'Cancel pending order',
-                                    onPressed: () async {
-                                      await app.pendingOrders!.cancel(o.id);
-                                      if (mounted) setState(() {});
-                                    },
-                                  )
-                                : null,
-                          ),
-                        ),
-                      ),
-                ],
-                const SessionsStrip(),
-                const SizedBox(height: 10),
-                card(
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: oandaMode ? 14 : 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Text(
-                        'Price alerts',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: alertCtrl,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                    decimal: true,
-                                  ),
-                              decoration: const InputDecoration(
-                                labelText: 'Alert price',
-                                isDense: true,
-                              ),
-                            ),
+                      if (_pickingReplayStart)
+                        Container(
+                          margin: const EdgeInsets.only(top: 8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
                           ),
-                          const SizedBox(width: 8),
-                          GestureDetector(
-                            onTap: () =>
-                                setState(() => alertAbove = !alertAbove),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 8,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF1A2438),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFF4EA1FF)),
+                          ),
+                          child: Row(
+                            children: [
+                              const Expanded(
+                                child: Text(
+                                  'Tap the candle where replay should start',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Color(0xFF4EA1FF),
+                                  ),
+                                ),
                               ),
-                              decoration: BoxDecoration(
-                                border: Border.all(color: cBorder),
-                                borderRadius: BorderRadius.circular(8),
+                              TextButton(
+                                onPressed: _startReplay,
+                                child: const Text('Start'),
                               ),
-                              child: Text(
-                                alertAbove ? 'Above' : 'Below',
-                                style: const TextStyle(
-                                  color: cDim,
-                                  fontSize: 12,
+                              TextButton(
+                                onPressed: () =>
+                                    setState(() => _pickingReplayStart = false),
+                                child: const Text('Cancel'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      if (app.pendingOrders != null) ...[
+                        const SizedBox(height: 12),
+                        ...app.pendingOrders!.orders
+                            .where(
+                              (o) =>
+                                  o.status == 'pending' ||
+                                  o.status == 'needsReview' ||
+                                  o.status == 'submitting',
+                            )
+                            .map(
+                              (o) => Card(
+                                child: ListTile(
+                                  title: Text(
+                                    '${o.side.toUpperCase()} ${lotsStr(o.qty)} ${o.above ? "at or above" : "at or below"} ${fmt(o.trigger)}',
+                                  ),
+                                  subtitle: Text(
+                                    '${o.status} · ${o.gtc ? "GTC" : "expires at local midnight"} · fills only while Sona is open, needs internet${o.note == null ? "" : "\n${o.note}"}',
+                                  ),
+                                  trailing: o.status == 'pending'
+                                      ? IconButton(
+                                          icon: const Icon(Icons.close),
+                                          tooltip: 'Cancel pending order',
+                                          onPressed: () async {
+                                            await app.pendingOrders!.cancel(
+                                              o.id,
+                                            );
+                                            if (mounted) setState(() {});
+                                          },
+                                        )
+                                      : null,
                                 ),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          FilledButton(
-                            onPressed: () {
-                              final v = double.tryParse(alertCtrl.text.trim());
-                              if (v != null && v > 0) {
-                                app.addAlert(v, alertAbove);
-                                alertCtrl.clear();
-                              }
-                            },
-                            child: const Text('Add'),
-                          ),
-                        ],
-                      ),
-                      if (app.alerts.isNotEmpty) const SizedBox(height: 8),
-                      ...app.alerts.map(
-                        (a) => Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 3),
-                          child: Row(
-                            children: [
-                              Icon(
-                                a.triggered
-                                    ? Icons.notifications_active
-                                    : Icons.notifications_none,
-                                size: 14,
-                                color: a.triggered
-                                    ? const Color(0xFF2ECC71)
-                                    : cDim,
+                      ],
+                      const SessionsStrip(),
+                      const SizedBox(height: 10),
+                      card(
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Price alerts',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
                               ),
-                              const SizedBox(width: 6),
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: TextField(
+                                    controller: alertCtrl,
+                                    keyboardType:
+                                        const TextInputType.numberWithOptions(
+                                          decimal: true,
+                                        ),
+                                    decoration: const InputDecoration(
+                                      labelText: 'Alert price',
+                                      isDense: true,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                GestureDetector(
+                                  onTap: () =>
+                                      setState(() => alertAbove = !alertAbove),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 8,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      border: Border.all(color: cBorder),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      alertAbove ? 'Above' : 'Below',
+                                      style: const TextStyle(
+                                        color: cDim,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                FilledButton(
+                                  onPressed: () {
+                                    final v = double.tryParse(
+                                      alertCtrl.text.trim(),
+                                    );
+                                    if (v != null && v > 0) {
+                                      app.addAlert(v, alertAbove);
+                                      alertCtrl.clear();
+                                    }
+                                  },
+                                  child: const Text('Add'),
+                                ),
+                              ],
+                            ),
+                            if (app.alerts.isNotEmpty)
+                              const SizedBox(height: 8),
+                            ...app.alerts.map(
+                              (a) => Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 3,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      a.triggered
+                                          ? Icons.notifications_active
+                                          : Icons.notifications_none,
+                                      size: 14,
+                                      color: a.triggered
+                                          ? const Color(0xFF2ECC71)
+                                          : cDim,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        '${a.above ? 'Above' : 'Below'} ${fmt(a.level)}${a.triggered ? '  -  triggered' : ''}',
+                                        style: TextStyle(
+                                          color: a.triggered
+                                              ? const Color(0xFF2ECC71)
+                                              : cDim,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ),
+                                    GestureDetector(
+                                      onTap: () => app.removeAlert(a.id),
+                                      child: const Icon(
+                                        Icons.delete_outline,
+                                        size: 16,
+                                        color: cDim,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      if (app.alertBanner != null)
+                        card(
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.notifications_active,
+                                color: Color(0xFF2ECC71),
+                                size: 18,
+                              ),
+                              const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  '${a.above ? 'Above' : 'Below'} ${fmt(a.level)}${a.triggered ? '  -  triggered' : ''}',
-                                  style: TextStyle(
-                                    color: a.triggered
-                                        ? const Color(0xFF2ECC71)
-                                        : cDim,
+                                  'Price alert: XAU/USD ${app.alertBanner!.above ? 'reached' : 'dropped to'} ${fmt(app.alertBanner!.level)}',
+                                  style: const TextStyle(
+                                    color: Color(0xFF2ECC71),
                                     fontSize: 12,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                               ),
                               GestureDetector(
-                                onTap: () => app.removeAlert(a.id),
+                                onTap: app.dismissAlertBanner,
                                 child: const Icon(
-                                  Icons.delete_outline,
-                                  size: 16,
+                                  Icons.close,
                                   color: cDim,
+                                  size: 18,
                                 ),
                               ),
                             ],
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 10),
-                if (app.alertBanner != null)
-                  card(
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.notifications_active,
-                          color: Color(0xFF2ECC71),
-                          size: 18,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Price alert: XAU/USD ${app.alertBanner!.above ? 'reached' : 'dropped to'} ${fmt(app.alertBanner!.level)}',
-                            style: const TextStyle(
-                              color: Color(0xFF2ECC71),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        GestureDetector(
-                          onTap: app.dismissAlertBanner,
-                          child: const Icon(Icons.close, color: cDim, size: 18),
-                        ),
-                      ],
-                    ),
-                  ),
-                if (!fresh)
-                  card(
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.warning_amber,
-                          color: Colors.amber,
-                          size: 18,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            app.priceOk
-                                ? 'Price looks stale - check internet before opening or closing.'
-                                : 'Cannot reach the price feed right now. You can still view, but open/close is paused.',
-                            style: const TextStyle(
-                              color: Colors.amber,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                card(
-                  Column(
-                    children: [
-                      Row(
-                        children: [
-                          const Expanded(
-                            child: Text(
-                              'Daily limits',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                          TextButton.icon(
-                            onPressed: () => _editSlippage(context),
-                            icon: const Icon(
-                              Icons.speed,
-                              size: 14,
-                              color: cDim,
-                            ),
-                            label: Text(
-                              'Slippage: ${app.slippage.label}',
-                              style: const TextStyle(color: cDim, fontSize: 12),
-                            ),
-                          ),
-                          TextButton.icon(
-                            onPressed: () => _editDailyLimits(context),
-                            icon: const Icon(
-                              Icons.tune,
-                              size: 14,
-                              color: Color(0xFF2ECC71),
-                            ),
-                            label: const Text(
-                              'Set',
-                              style: TextStyle(
-                                color: Color(0xFF2ECC71),
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _balRow(
-                              'Trades today',
-                              '${app.tradesToday()}${app.maxTradesDay > 0 ? ' / ${app.maxTradesDay}' : ''}',
-                              cDim,
-                            ),
-                          ),
-                          Expanded(
-                            child: _balRow(
-                              'P/L today',
-                              money(app.realizedToday(), sign: true) +
-                                  (app.maxDailyLoss > 0
-                                      ? ' / -${fmt(app.maxDailyLoss)}'
-                                      : ''),
-                              cls(app.realizedToday()),
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (app.limitWarning() != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: Row(
+                      if (!fresh)
+                        card(
+                          Row(
                             children: [
                               const Icon(
                                 Icons.warning_amber,
                                 color: Colors.amber,
-                                size: 16,
+                                size: 18,
                               ),
-                              const SizedBox(width: 6),
+                              const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  app.limitWarning()!,
+                                  app.priceOk
+                                      ? 'Price looks stale - check internet before opening or closing.'
+                                      : 'Cannot reach the price feed right now. You can still view, but open/close is paused.',
                                   style: const TextStyle(
                                     color: Colors.amber,
                                     fontSize: 12,
@@ -1284,21 +1320,115 @@ class _TradeTabState extends State<TradeTab> {
                             ],
                           ),
                         ),
-                      Row(
-                        children: [
-                          const Expanded(
-                            child: Text(
-                              'Block new trades at limit',
-                              style: TextStyle(fontSize: 12, color: cDim),
+                      card(
+                        Column(
+                          children: [
+                            Row(
+                              children: [
+                                const Expanded(
+                                  child: Text(
+                                    'Daily limits',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                TextButton.icon(
+                                  onPressed: () => _editSlippage(context),
+                                  icon: const Icon(
+                                    Icons.speed,
+                                    size: 14,
+                                    color: cDim,
+                                  ),
+                                  label: Text(
+                                    'Slippage: ${app.slippage.label}',
+                                    style: const TextStyle(
+                                      color: cDim,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ),
+                                TextButton.icon(
+                                  onPressed: () => _editDailyLimits(context),
+                                  icon: const Icon(
+                                    Icons.tune,
+                                    size: 14,
+                                    color: Color(0xFF2ECC71),
+                                  ),
+                                  label: const Text(
+                                    'Set',
+                                    style: TextStyle(
+                                      color: Color(0xFF2ECC71),
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
-                          Switch(
-                            value: app.blockOnLimit,
-                            activeTrackColor: cGreen,
-                            onChanged: (v) =>
-                                setState(() => app.setDailyLimits(block: v)),
-                          ),
-                        ],
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _balRow(
+                                    'Trades today',
+                                    '${app.tradesToday()}${app.maxTradesDay > 0 ? ' / ${app.maxTradesDay}' : ''}',
+                                    cDim,
+                                  ),
+                                ),
+                                Expanded(
+                                  child: _balRow(
+                                    'P/L today',
+                                    money(app.realizedToday(), sign: true) +
+                                        (app.maxDailyLoss > 0
+                                            ? ' / -${fmt(app.maxDailyLoss)}'
+                                            : ''),
+                                    cls(app.realizedToday()),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (app.limitWarning() != null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.warning_amber,
+                                      color: Colors.amber,
+                                      size: 16,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        app.limitWarning()!,
+                                        style: const TextStyle(
+                                          color: Colors.amber,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            Row(
+                              children: [
+                                const Expanded(
+                                  child: Text(
+                                    'Block new trades at limit',
+                                    style: TextStyle(fontSize: 12, color: cDim),
+                                  ),
+                                ),
+                                Switch(
+                                  value: app.blockOnLimit,
+                                  activeTrackColor: cGreen,
+                                  onChanged: (v) => setState(
+                                    () => app.setDailyLimits(block: v),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
