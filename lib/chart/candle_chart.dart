@@ -119,6 +119,10 @@ class CandleChartPanel extends StatefulWidget {
   final CandleLoader? loader;
   final ValueChanged<double>? onAlertPrice;
 
+  /// Open-trade pill tap: (position id, closeOnly). closeOnly=true when
+  /// the pill's x segment was tapped (XM360 style); caller confirms.
+  final void Function(String id, bool closeOnly)? onPositionTap;
+
   /// Latest live price for the dashed last-price line (optional).
   final double? livePrice;
 
@@ -151,6 +155,7 @@ class CandleChartPanel extends StatefulWidget {
     super.key,
     this.loader,
     this.onAlertPrice,
+    this.onPositionTap,
     this.onReplay,
     this.replayOn = false,
     this.livePrice,
@@ -2293,7 +2298,10 @@ class CandleChartPanelState extends State<CandleChartPanel>
               _channelAt(d.localPosition, Size(cons.maxWidth, cons.maxHeight));
             } else if (rulerMode) {
               _rulerAt(d.localPosition, Size(cons.maxWidth, cons.maxHeight));
-            } else {
+            } else if (!_positionPillHit(
+              d.localPosition,
+              Size(cons.maxWidth, cons.maxHeight),
+            )) {
               _pick(d.localPosition, cons.maxWidth);
             }
           },
@@ -2479,6 +2487,41 @@ class CandleChartPanelState extends State<CandleChartPanel>
         );
       },
     );
+  }
+
+  /// XM360 open-trade pill hit test, using the same geometry helper as
+  /// the painter. Returns true when a pill consumed the tap.
+  bool _positionPillHit(Offset pos, Size size) {
+    final cb = widget.onPositionTap;
+    final positions = market.positions;
+    if (cb == null || positions.isEmpty || candles.isEmpty) return false;
+    const bottomPad = 16.0;
+    final paneH = chartPaneHeight(size.height, _rsiHeight > 0, _macdHeight > 0);
+    final rsiH = _rsiHeight > 0 ? paneH : 0.0;
+    final macdH = _macdHeight > 0 ? paneH : 0.0;
+    final plotW = size.width - rightPad;
+    final plotH = size.height - bottomPad - rsiH - macdH;
+    if (plotW <= 0 || plotH <= 0) return false;
+    var (hi, lo) = _visiblePriceRange();
+    for (final z in widget.signalZones) {
+      hi = math.max(hi, z.high);
+      lo = math.min(lo, z.low);
+    }
+    final pad = math.max((hi - lo) * 0.05, 0.01);
+    hi += pad;
+    lo -= pad;
+    final scaled = _applyPriceScale(hi, lo);
+    hi = scaled.$1;
+    lo = scaled.$2;
+    if (!(hi > lo)) return false;
+    double yOf(double v) => plotH * (1 - (v - lo) / (hi - lo));
+    for (final pill in positionPills(positions, plotW, plotH, yOf)) {
+      if (pill.rect.inflate(4).contains(pos)) {
+        cb(positions[pill.index].id, pill.closeRect.inflate(4).contains(pos));
+        return true;
+      }
+    }
+    return false;
   }
 
   void _pick(Offset pos, double width) {
