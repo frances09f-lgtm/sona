@@ -454,6 +454,266 @@ class _TradeTabState extends State<TradeTab> {
     );
   }
 
+  // ---- Open trades on chart (XM360 style) ----
+  List<Map<String, dynamic>> get _openTrades => [
+    for (final t in app.positions)
+      if (t['status'] == 'open') t,
+  ];
+
+  /// Live PnL only on a fresh quote; stale shows unavailable, never a
+  /// wrong number.
+  double? _freshPnl(Map<String, dynamic> t) =>
+      app.priceFresh ? app.livePnl(t) : null;
+
+  void _onPositionTap(String id, bool closeOnly) {
+    for (final t in _openTrades) {
+      if (t['id'].toString() == id) {
+        if (closeOnly) {
+          _confirmCloseTrade(t);
+        } else {
+          _openTradeSheet(t);
+        }
+        return;
+      }
+    }
+  }
+
+  Future<void> _confirmCloseTrade(Map<String, dynamic> t) async {
+    final pnl = _freshPnl(t);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: cCard,
+        title: Text(
+          'Close this ${t['direction'].toString().toUpperCase()} at the live price?',
+        ),
+        content: Text(
+          pnl == null
+              ? 'PnL unavailable (stale quote).'
+              : 'PnL ${money(pnl, sign: true)}',
+          style: const TextStyle(color: cDim),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: cRed),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final r = await app.closePaper(t);
+    if (!mounted || r == null) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          r.startsWith('closed')
+              ? 'Closed at ${fmt(app.price)}${r.contains(':') ? ' \u00B7 ${r.split(':')[1]}' : ''}'
+              : r,
+        ),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  Future<void> _modifyLimit(Map<String, dynamic> t, String key) async {
+    final label = key == 'tp' ? 'Take Profit' : 'Stop Loss';
+    final current = app.effectiveLimit(t, key);
+    final ctrl = TextEditingController(
+      text: current != null ? fmt(current) : '',
+    );
+    final val = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: cCard,
+        title: Text('$label price (\$ per troy ounce)'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+            hintText: 'Entry ${fmt((t['entry'] as num?)?.toDouble())}',
+          ),
+        ),
+        actions: [
+          if (current != null)
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, 'off'),
+              child: const Text('Remove'),
+            ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    if (val == null) return;
+    if (val == 'off') {
+      app.setLimit(t['id'].toString(), key, null);
+      return;
+    }
+    final parsed = double.tryParse(val);
+    if (parsed == null || !parsed.isFinite || parsed <= 0) return;
+    app.setLimit(t['id'].toString(), key, parsed);
+  }
+
+  void _openTradeSheet(Map<String, dynamic> t) {
+    final buy = t['direction'] == 'buy';
+    final qty = (t['qty'] as num?)?.toDouble() ?? 0;
+    final entry = (t['entry'] as num?)?.toDouble();
+    final pnl = _freshPnl(t);
+    final tp = app.effectiveLimit(t, 'tp');
+    final sl = app.effectiveLimit(t, 'sl');
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: cCard,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 22),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'GOLD ${buy ? 'BUY' : 'SELL'} ${fmt(qty)} oz',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Text(
+                  pnl == null ? 'PnL --' : money(pnl, sign: true),
+                  style: TextStyle(
+                    color: cls(pnl),
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Entry ${fmt(entry)} \u00B7 Current ${app.priceFresh ? fmt(app.chartBasis) : 'unavailable'}',
+              style: const TextStyle(color: cDim, fontSize: 12.5),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _modifyLimit(t, 'tp');
+                    },
+                    child: Text('TP ${tp == null ? 'Off' : fmt(tp)}'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _modifyLimit(t, 'sl');
+                    },
+                    child: Text('SL ${sl == null ? 'Off' : fmt(sl)}'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: cRed,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 13),
+              ),
+              onPressed: () {
+                Navigator.pop(ctx);
+                _confirmCloseTrade(t);
+              },
+              child: Text(
+                pnl == null
+                    ? 'Close Trade'
+                    : 'Close Trade: ${money(pnl, sign: true)}',
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// OANDA mode: the TradingView widget cannot draw position lines, so
+  /// open trades float as compact chips over the chart corner instead
+  /// (honest chips, never fake misaligned lines).
+  Widget _openTradeChips() {
+    final trades = _openTrades;
+    if (trades.isEmpty) return const SizedBox.shrink();
+    return Positioned(
+      left: 8,
+      top: 8,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final t in trades)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: InkWell(
+                key: ValueKey('open-trade-chip-${t['id']}'),
+                onTap: () => _openTradeSheet(t),
+                borderRadius: BorderRadius.circular(6),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xE6131722),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(
+                      color: t['direction'] == 'buy'
+                          ? const Color(0xFF089981)
+                          : const Color(0xFFF23645),
+                    ),
+                  ),
+                  child: Text(
+                    () {
+                      final buy = t['direction'] == 'buy';
+                      final qty = (t['qty'] as num?)?.toDouble() ?? 0;
+                      final entry = (t['entry'] as num?)?.toDouble();
+                      final pnl = _freshPnl(t);
+                      return '${buy ? '\u2191 BUY' : '\u2193 SELL'} ${fmt(qty)} oz @ ${fmt(entry)}  ${pnl == null ? 'PnL --' : money(pnl, sign: true)}';
+                    }(),
+                    style: TextStyle(
+                      color: cls(_freshPnl(t)),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   // ---- Bar replay (practice trading over historical bars) ----
   ReplayController? _replay;
   List<Candle>? _replayCandles;
@@ -927,13 +1187,23 @@ class _TradeTabState extends State<TradeTab> {
                 if (oandaMode) ...[
                   SizedBox(
                     height: MediaQuery.of(context).size.height * 0.54,
-                    child: OandaChartView(interval: oandaInterval),
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: OandaChartView(interval: oandaInterval),
+                        ),
+                        _openTradeChips(),
+                      ],
+                    ),
                   ),
                   _oandaTimeframeRow(),
                 ] else ...[
                   CandleChartPanel(
                     key: chartKey,
                     onAlertPrice: confirmChartAlert,
+                    onPositionTap: _replay == null && !_pickingReplayStart
+                        ? _onPositionTap
+                        : null,
                     rangeMode: true,
                     chromeless: true,
                     loader: (iv) async {
