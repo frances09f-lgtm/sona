@@ -24,10 +24,12 @@ bool validChartCandle(Candle c) =>
 
 /// A display-only snapshot; this module has no execution callbacks.
 class ChartPosition {
+  final String id;
   final bool buy;
   final double entry, quantity;
   final double? stop, target, pnl;
   const ChartPosition({
+    this.id = '',
     required this.buy,
     required this.entry,
     required this.quantity,
@@ -53,6 +55,7 @@ class ChartPosition {
         ? (mark - entry) * qty * (buy ? 1 : -1)
         : null;
     return ChartPosition(
+      id: record['id']?.toString() ?? '',
       buy: buy,
       entry: entry,
       quantity: qty,
@@ -61,6 +64,88 @@ class ChartPosition {
       pnl: pnl?.isFinite == true ? pnl : null,
     );
   }
+}
+
+enum PositionLevelKind { entry, stop, target }
+
+/// XM360 colors: entry red (sell) / green (buy), SL amber, TP teal.
+Color positionLevelColor(ChartPosition p, PositionLevelKind kind) =>
+    switch (kind) {
+      PositionLevelKind.entry =>
+        p.buy ? const Color(0xFF089981) : const Color(0xFFF23645),
+      PositionLevelKind.stop => const Color(0xFFFF9800),
+      PositionLevelKind.target => const Color(0xFF089981),
+    };
+
+/// PnL if price reaches [level] (entry tag uses live PnL instead).
+double pnlAtChartLevel(ChartPosition p, double level) =>
+    (level - p.entry) * p.quantity * (p.buy ? 1 : -1);
+
+String positionSizeText(ChartPosition p, PositionLevelKind kind) {
+  final q = p.quantity.toStringAsFixed(1);
+  if (kind != PositionLevelKind.entry) return q;
+  return p.buy ? q : '-$q';
+}
+
+String positionPnlText(double? pnl) => pnl == null
+    ? '-- USD'
+    : '${pnl >= 0 ? '+' : '-'} ${pnl.abs().toStringAsFixed(2)} USD';
+
+/// Segmented pill geometry shared by painter + tap hit-testing so the
+/// drawn pill and its tap target can never disagree. Pills sit left of
+/// centre like XM360; overlapping pills bump down, lines stay true.
+class PositionPill {
+  final int index;
+  final PositionLevelKind kind;
+  final double price;
+  final Rect rect;
+  const PositionPill(this.index, this.kind, this.price, this.rect);
+  Rect get closeRect =>
+      Rect.fromLTWH(rect.right - 30, rect.top, 30, rect.height);
+}
+
+List<PositionPill> positionPills(
+  List<ChartPosition> positions,
+  double plotW,
+  double plotH,
+  double Function(double price) yOf,
+) {
+  final out = <PositionPill>[];
+  final usedY = <double>[];
+  final x = (plotW * 0.22).clamp(4.0, math.max(4.0, plotW - 192)).toDouble();
+  for (var i = 0; i < positions.length; i++) {
+    final p = positions[i];
+    for (final (kind, price) in [
+      (PositionLevelKind.entry, p.entry),
+      (PositionLevelKind.stop, p.stop),
+      (PositionLevelKind.target, p.target),
+    ]) {
+      if (price == null || !price.isFinite || price <= 0) continue;
+      final yy = yOf(price);
+      if (yy < 0 || yy > plotH) continue;
+      var cy = yy.clamp(14.0, math.max(14.0, plotH - 14)).toDouble();
+      while (usedY.any((u) => (u - cy).abs() < 29)) {
+        cy += 30;
+        if (cy > plotH - 14) break;
+      }
+      usedY.add(cy);
+      out.add(PositionPill(i, kind, price, Rect.fromLTWH(x, cy - 13, 188, 26)));
+    }
+  }
+  return out;
+}
+
+/// XM360-style tag text for an open trade on the chart:
+/// direction arrow, size and live PnL. Stale/absent quote (pnl null)
+/// shows "PnL --", never a wrong number.
+String positionTagText(ChartPosition p) {
+  final qty = p.quantity == p.quantity.roundToDouble()
+      ? p.quantity.toStringAsFixed(0)
+      : p.quantity.toStringAsFixed(2);
+  final pnl = p.pnl == null
+      ? 'PnL --'
+      : '${p.pnl! >= 0 ? '+' : '-'}\$${p.pnl!.abs().toStringAsFixed(2)}';
+  return '${p.buy ? '\u25B2 BUY' : '\u25BC SELL'} $qty oz  $pnl';
 }
 
 /// Rolling buffer of recent live ticks (millisecond timestamp + price).
