@@ -1154,7 +1154,7 @@ class _ApiKeysScreenState extends State<ApiKeysScreen> {
         const Text(
           'Paste your own keys here. They are stored securely on this phone, never built into the APK. Do not send keys in chat.',
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 12),
         TextField(
           controller: groq,
           obscureText: true,
@@ -1165,7 +1165,7 @@ class _ApiKeysScreenState extends State<ApiKeysScreen> {
         const Text(
           'Create a key in your Groq console. Used for AI analysis, not required for manual paper trades.',
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 12),
         TextField(
           controller: candles,
           obscureText: true,
@@ -1176,7 +1176,7 @@ class _ApiKeysScreenState extends State<ApiKeysScreen> {
         const Text(
           'Get your own key from the Twelve Data account dashboard. Used for historical candles. Current Swissquote quotes do not need this key.',
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 12),
         FilledButton(
           onPressed: () async {
             await UserApiKeys.save(groq.text, candles.text);
@@ -1437,7 +1437,7 @@ class _PaperOrderSheetState extends State<PaperOrderSheet> {
                   borderRadius: BorderRadius.circular(4),
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 12),
               Text(
                 '${widget.side.toUpperCase()} GOLD · Paper order',
                 style: const TextStyle(
@@ -1445,7 +1445,7 @@ class _PaperOrderSheetState extends State<PaperOrderSheet> {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 12),
               const Chip(label: Text('Quantity (lots · 0.01 = 1 oz)')),
               Row(
                 children: [
@@ -1494,7 +1494,7 @@ class _PaperOrderSheetState extends State<PaperOrderSheet> {
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 10),
               Text(
                 'Trade value ${px != null && q != null ? money(px * q) : "unavailable"}',
                 style: const TextStyle(fontSize: 16),
@@ -1522,7 +1522,7 @@ class _PaperOrderSheetState extends State<PaperOrderSheet> {
                   '${app.uncertainCloses} close outcome(s) need confirmation. No duplicate will be submitted.',
                   style: const TextStyle(color: cRed, fontSize: 12),
                 ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 12),
               SwitchListTile(
                 title: Text(
                   '${widget.side == 'buy' ? "Buy" : "Sell"} When Price is',
@@ -1563,7 +1563,7 @@ class _PaperOrderSheetState extends State<PaperOrderSheet> {
                   'Fills only while Sona is open, needs internet. Execution is at the next available side quote, not guaranteed at the trigger price.',
                   style: TextStyle(color: cDim, fontSize: 11),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 10),
               ],
               SwitchListTile(
                 title: const Text('TP / SL'),
@@ -1681,7 +1681,7 @@ class _PaperOrderSheetState extends State<PaperOrderSheet> {
                     ],
                   ),
                 ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 12),
               if (error != null)
                 Text(error!, style: const TextStyle(color: cRed)),
               if (!fresh)
