@@ -1,0 +1,30 @@
+name: Sona APK relay
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Run id holding the sona-apk artifact'
+        required: true
+        default: '50449904135'
+jobs:
+  relay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sona-apk
+          run-id: ${{ github.event.inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: apk
+      - name: Hash and hand over to a no-sign-in host
+        run: |
+          set -uo pipefail
+          ls -la apk
+          sha256sum apk/app-release.apk || true
+          cp apk/app-release.apk /tmp/Sona.apk
+          echo "--- 0x0.st ---"
+          curl -sS --max-time 180 -A "sona-relay/1.0" -F "file=@/tmp/Sona.apk" -F "expires=24" https://0x0.st || echo "0x0 failed"
+          echo "--- tmpfiles.org ---"
+          curl -sS --max-time 180 -F "file=@/tmp/Sona.apk" https://tmpfiles.org/api/v1/upload || echo "tmpfiles failed"
+          echo "--- gofile ---"
+          curl -sS --max-time 180 -F "file=@/tmp/Sona.apk" https://upload.gofile.io/uploadfile || echo "gofile failed"
