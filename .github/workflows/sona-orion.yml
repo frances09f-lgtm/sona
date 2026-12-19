@@ -238,11 +238,22 @@ jobs:
             echo IyEvYmluL2Jhc2gKc2V0ICtlCnNldCAtdW8gcGlwZWZhaWwKUz0vdG1wL3NvbmEtY2FwdHVyZS1zdGF0dXMudHh0CjogPiAkUwplY2hvICJzdGFydCAkKGRhdGUgLXUgKyVIOiVNOiVTKXV0YyIgPj4gJFMKV009JChhZGIgc2hlbGwgd20gc2l6ZSB8IHRyIC1kICcgXHJcbicpCmVjaG8gIndtICRXTSIgPj4gJFMKU1g9JChlY2hvICIkV00iIHwgc2VkICdzLy4qOlwoWzAtOV0qXCl4LiovXDEvJyk7IFNZPSQoZWNobyAiJFdNIiB8IHNlZCAncy8uKnhcKFswLTldKlwpL1wxLycpClsgLW4gIiRTWCIgXSB8fCBTWD0xMDgwClsgLW4gIiRTWSIgXSB8fCBTWT0yNDAwCnR4KCkgeyBlY2hvICQoKCAkMSAqIFNYIC8gMTA4MCApKTsgfQp0eSgpIHsgZWNobyAkKCggJDEgKiBTWSAvIDI0MDAgKSk7IH0Kc2hvdCgpIHsgYWRiIGV4ZWMtb3V0IHNjcmVlbmNhcCAtcCA+ICIvdG1wL3NvbmEtb3Jpb24tZml4MS0kMS5wbmciOyBlY2hvICJzaG90ICQxIiA+PiAkUzsgfQpzaG90IHByZQojIERlcml2LXN0eWxlIHNraW4gY2FwdHVyZSAoTm92IDI0LCBtb3ZlZCBiZWZvcmUgdGhlIGRyYWdzOiB0aGUgdG9vbGJhciBtdXN0IGJlCiMgb24gc2NyZWVuIGZvciB0aGUgdWlhdXRvbWF0b3IgcGljaykuIFRoZSAnQ2hhcnQgc3R5bGUnIHRvb2xiYXIgYnV0dG9uIGN5Y2xlcwojIGNhbmRsZXMgLT4gbGluZSAtPiBiYXJzIC0+IEhlaWtpbiBBc2hpIC0+IERlcml2IHN0eWxlLCBzbyA0IHRhcHMgc2VsZWN0IGl0LgphZGIgc2hlbGwgcm0gLWYgL3NkY2FyZC91aS54bWwKYWRiIHNoZWxsIHVpYXV0b21hdG9yIGR1bXAgL3NkY2FyZC91aS54bWwgPi9kZXYvbnVsbCAyPiYxIHx8IHRydWUKcm0gLWYgL3RtcC91aS54bWwKYWRiIHB1bGwgL3NkY2FyZC91aS54bWwgL3RtcC91aS54bWwgPi9kZXYvbnVsbCAyPiYxIHx8IHRydWUKaWYgcHl0aG9uMyAvdG1wL3BpY2sucHkgL3RtcC91aS54bWwgbWF0Y2ggJ0NoYXJ0IHN0eWxlJyAmJiBbIC1zIC90bXAvdGFwY29vcmRzIF07IHRoZW4KICByZWFkIENYIENZIDwgL3RtcC90YXBjb29yZHMKICBlY2hvICJkZXJpdi1zdHlsZSB0YXBzIGF0ICRDWCAkQ1kiID4+ICRTCiAgZm9yIGkgaW4gMSAyIDMgNDsgZG8gYWRiIHNoZWxsIGlucHV0IHRhcCAkQ1ggJENZOyBzbGVlcCAyOyBkb25lCiAgc2xlZXAgMwogIHNob3QgZGVyaXYKICAjIHJlc3RvcmUgZGVmYXVsdCBjYW5kbGVzIHN0eWxlIChvbmUgbW9yZSB0YXAgd3JhcHMgdGhlIGN5Y2xlKQogIGFkYiBzaGVsbCBpbnB1dCB0YXAgJENYICRDWQogIHNsZWVwIDIKZWxzZQogIGVjaG8gIkRFUklWX1BJQ0tfRkFJTEVEIiA+PiAkUwogIHB5dGhvbjMgL3RtcC9waWNrLnB5IC90bXAvdWkueG1sIGNsaWNrYWJsZXMgPj4gJFMgMj4mMSB8fCB0cnVlCmZpCiMgR2VzdHVyZS1yb3V0aW5nIEEvQiBmb3IgdGhlIHZlcnRpY2FsLWRyYWcgZml4IChubyB1aWF1dG9tYXRvciBhbnl3aGVyZSkuCiMgVmVydGljYWwgZHJhZyBpbnNpZGUgdGhlIGVtYmVkZGVkIGNoYXJ0IGJveC4gQmVmb3JlIGZpeDogcGFnZSBzY3JvbGxlZC4KIyBBZnRlciBmaXg6IGNoYXJ0IGNvbnRlbnQgc2hvdWxkIG1vdmUsIHBhZ2UgKEdPTEQgY2FyZC90b3AgYmFyKSBzdGF0aWMuCmFkYiBzaGVsbCBpbnB1dCBzd2lwZSAkKHR4IDU3MSkgJCh0eSAxNjAwKSAkKHR4IDU3MSkgJCh0eSAxMTUwKSA4MDAKZWNobyAidmRyYWcgJCh0eCA1NzEpICQodHkgMTYwMCkgdG8gJCh0eCA1NzEpICQodHkgMTE1MCkiID4+ICRTCnNsZWVwIDMKc2hvdCB2ZHJhZwojIEhvcml6b250YWwgZHJhZyBpbnNpZGUgdGhlIGNoYXJ0OiBwYW4gbXVzdCBzdGlsbCB3b3JrIChyZWdyZXNzaW9uIGNoZWNrKS4KYWRiIHNoZWxsIGlucHV0IHN3aXBlICQodHggNDAwKSAkKHR5IDE0MDApICQodHggNzUwKSAkKHR5IDE0MDApIDgwMAplY2hvICJoZHJhZyAkKHR4IDQwMCkgJCh0eSAxNDAwKSB0byAkKHR4IDc1MCkgJCh0eSAxNDAwKSIgPj4gJFMKc2xlZXAgMwpzaG90IGhkcmFnCmVjaG8gImRvbmUgJChkYXRlIC11ICslSDolTTolUyl1dGMiID4+ICRTCmV4aXQgMAo= | base64 -d > /tmp/capture.sh
             bash /tmp/capture.sh
             set +e
-            echo "tab tour start" >> /tmp/sona-capture-status.txt
+            echo "tab tour start $(date -u +%H:%M:%S)utc" >> /tmp/sona-capture-status.txt
+            adb shell rm -f /sdcard/ui.xml; adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+            rm -f /tmp/ui.xml; adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+            echo "--- dump labels ---" >> /tmp/sona-capture-status.txt
+            grep -o 'content-desc="[^"]*"' /tmp/ui.xml | sort -u | head -40 >> /tmp/sona-capture-status.txt
+            grep -o 'text="[^"]*"' /tmp/ui.xml | sort -u | head -40 >> /tmp/sona-capture-status.txt
             shot_tab() { adb exec-out screencap -p > "/tmp/sona-orion-tab-$1.png"; echo "tab $1" >> /tmp/sona-capture-status.txt; }
-            tap_tab() { for i in 1 2 3; do adb shell rm -f /sdcard/ui.xml; adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; rm -f /tmp/ui.xml; adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1; if python3 /tmp/pick.py /tmp/ui.xml match "^Tab $1$" && [ -s /tmp/tapcoords ]; then read TX TY < /tmp/tapcoords; adb shell input tap "$TX" "$TY"; return 0; fi; sleep 3; done; return 1; }
-            for T in Trade Portfolio Add Stats AI; do if tap_tab "$T"; then sleep 4; shot_tab "$T"; else echo "tab-fail $T" >> /tmp/sona-capture-status.txt; fi; done
-            if tap_tab Trade; then sleep 3; fi
+            for pair in "Trade:432" "Portfolio:512" "Add:566" "Stats:620" "AI:674"; do
+              T=${pair%%:*}; X=${pair##*:}
+              adb shell input tap "$X" 2300
+              sleep 3
+              shot_tab "$T"
+            done
+            adb shell input tap 432 2300
+            sleep 2
+            echo "tab tour end $(date -u +%H:%M:%S)utc" >> /tmp/sona-capture-status.txt
       - name: Copy phone captures to gofile for review transport
         if: always()
         run: |
