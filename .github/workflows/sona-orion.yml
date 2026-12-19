@@ -239,19 +239,11 @@ jobs:
             bash /tmp/capture.sh
             set +e
             echo "tab tour start $(date -u +%H:%M:%S)utc" >> /tmp/sona-capture-status.txt
-            adb shell rm -f /sdcard/ui.xml; adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-            rm -f /tmp/ui.xml; adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
-            echo "--- dump labels ---" >> /tmp/sona-capture-status.txt
-            grep -o 'content-desc="[^"]*"' /tmp/ui.xml | sort -u | head -40 >> /tmp/sona-capture-status.txt
-            grep -o 'text="[^"]*"' /tmp/ui.xml | sort -u | head -40 >> /tmp/sona-capture-status.txt
-            shot_tab() { adb exec-out screencap -p > "/tmp/sona-orion-tab-$1.png"; echo "tab $1" >> /tmp/sona-capture-status.txt; }
-            for pair in "Trade:432" "Portfolio:512" "Add:566" "Stats:620" "AI:674"; do
-              T=${pair%%:*}; X=${pair##*:}
-              adb shell input tap "$X" 2300
-              sleep 3
-              shot_tab "$T"
-            done
-            adb shell input tap 432 2300
+            adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+            adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || true
+            grep -o '<node[^>]*Tab [^>]*>' /tmp/ui.xml | head -10 >> /tmp/sona-capture-status.txt || true
+            for pair in Trade:432 Portfolio:512 Add:566 Stats:620 AI:674; do X=${pair##*:}; T=${pair%%:*}; adb shell input tap $X 2150; sleep 3; adb exec-out screencap -p > /tmp/sona-orion-tab-$T.png; echo "tab $T" >> /tmp/sona-capture-status.txt; done
+            adb shell input tap 432 2150
             sleep 2
             echo "tab tour end $(date -u +%H:%M:%S)utc" >> /tmp/sona-capture-status.txt
       - name: Copy phone captures to gofile for review transport
@@ -260,6 +252,22 @@ jobs:
           set -eo pipefail
           cd /tmp && tar czf sona-orion-captures.tgz $(ls sona-orion-*.png sona-capture-status.txt 2>/dev/null)
           curl -sS -F "file=@/tmp/sona-orion-captures.tgz" https://upload.gofile.io/uploadfile | python3 -c "import sys,json; d=json.load(sys.stdin); print('GOFILE_CAPS', d.get('status'), d.get('data',{}).get('downloadPage'), d.get('data',{}).get('name'))"
+      - name: Commit captures to the scratch branch
+        if: always()
+        run: |
+          set -euo pipefail
+          git init -q /tmp/capsrepo
+          cd /tmp/capsrepo
+          git remote add origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/frances09f-lgtm/sona.git"
+          git fetch -q origin main
+          git checkout -q -B captures/1.2.46 FETCH_HEAD
+          mkdir -p ci/captures
+          cp /tmp/sona-orion-*.png ci/captures/ || true
+          cp /tmp/sona-capture-status.txt ci/captures/ || true
+          ls -la ci/captures
+          git add -A
+          git -c user.email=actions@github.com -c user.name=github-actions[bot] commit -q -m "Sona 1.2.46 captures" || true
+          git push -f origin HEAD:captures/1.2.46
       - name: Upload phone captures
         if: always()
         uses: actions/upload-artifact@v4
