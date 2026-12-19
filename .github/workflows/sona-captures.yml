@@ -1,0 +1,37 @@
+name: Sona captures publish
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Run id holding the phone-captures artifact'
+        required: true
+        default: '50449904135'
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          name: phone-captures
+          run-id: ${{ github.event.inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: caps
+      - name: Commit captures to a scratch branch
+        run: |
+          set -euo pipefail
+          ls -la caps
+          git config user.email "actions@github.com"
+          git config user.name "github-actions[bot]"
+          git checkout -B captures/1.2.46
+          mkdir -p ci/captures
+          cp caps/*.png ci/captures/ || true
+          cp caps/sona-capture-status.txt ci/captures/ || true
+          ls -la ci/captures
+          git add -A
+          git commit -m "Sona 1.2.46 CI captures (scratch branch)" || true
+          git push -f origin HEAD:captures/1.2.46
