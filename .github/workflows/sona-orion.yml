@@ -1,4 +1,4 @@
-name: Sona 1.2.45 signed TEST
+name: Sona 1.2.46 signed TEST
 on:
   workflow_dispatch:
     inputs:
@@ -25,7 +25,7 @@ jobs:
           ref: palette/xm360-on-orion
       - name: Verify base carries the Orion UI source
         run: |
-          grep -F "version: 1.2.45+147" pubspec.yaml
+          grep -F "version: 1.2.46+148" pubspec.yaml
           grep -F "import 'orion.dart'" lib/main.dart
           test -f lib/orion.dart
       - id: java
@@ -60,7 +60,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git add test/goldens
           git commit -m "Regenerate goldens for Orion restyle" || true
-          git push origin HEAD:ui-orion || true
       - id: flutter_tests
         name: Unit and widget tests
         run: |
@@ -160,12 +159,12 @@ jobs:
           "$AAPT" dump badging "$APK" > /tmp/badging.txt
           sed -n '1p' /tmp/badging.txt > /tmp/package.txt
           cat /tmp/package.txt
-          grep -F "name='com.ambi.gold_paper_trading' versionCode='147' versionName='1.2.45'" /tmp/package.txt
+          grep -F "name='com.ambi.gold_paper_trading' versionCode='148' versionName='1.2.46'" /tmp/package.txt
           grep -F "uses-permission: name='android.permission.INTERNET'" /tmp/badging.txt
           cp "$APK" /tmp/Sona.apk
           (cd /tmp && sha256sum Sona.apk) > /tmp/Sona.apk.sha256
           cat /tmp/Sona.apk.sha256
-          printf 'Sona 1.2.45+147 TEST (paper account opens with no PIN, stored on the device). Signed with the existing release identity. Source: %s\n' "$SOURCE_SHA" > /tmp/Sona-test-source.txt
+          printf 'Sona 1.2.46+148 TEST (paper account opens with no PIN, stored on the device). Signed with the existing release identity. Source: %s\n' "$SOURCE_SHA" > /tmp/Sona-test-source.txt
           cat /tmp/Sona-test-source.txt
       - name: Upload APK artifact for capture job
         if: ${{ github.event.inputs.test_only != 'true' }}
@@ -238,6 +237,12 @@ jobs:
             echo aW1wb3J0IHJlLCBzeXMKeCA9IG9wZW4oc3lzLmFyZ3ZbMV0sIGVuY29kaW5nPSd1dGYtOCcsIGVycm9ycz0naWdub3JlJykucmVhZCgpCmkgPSB4LnJmaW5kKCc8L2hpZXJhcmNoeT4nKQppZiBpID4gMDogeCA9IHhbOmldCm1vZGUgPSBzeXMuYXJndlsyXQpwYXQgPSBzeXMuYXJndlszXSBpZiBsZW4oc3lzLmFyZ3YpID4gMyBlbHNlICcnCm91dCA9IHN5cy5hcmd2WzRdIGlmIGxlbihzeXMuYXJndikgPiA0IGVsc2UgJy90bXAvdGFwY29vcmRzJwpub2RlcyA9IHJlLmZpbmRhbGwocic8bm9kZVtePl0qPicsIHgpCmRlZiBhdHRycyhuKToKICAgIGQgPSByZS5zZWFyY2gocidjb250ZW50LWRlc2M9IihbXiJdKikiJywgbikKICAgIHQgPSByZS5zZWFyY2gocid0ZXh0PSIoW14iXSopIicsIG4pCiAgICBiID0gcmUuc2VhcmNoKHInYm91bmRzPSJcWyhcZCspLChcZCspXF1cWyhcZCspLChcZCspXF0iJywgbikKICAgIGMgPSByZS5zZWFyY2gocidjbGlja2FibGU9InRydWUiJywgbikKICAgIGsgPSByZS5zZWFyY2gocidjbGFzcz0iKFteIl0qKSInLCBuKQogICAgaWYgbm90IGI6IHJldHVybiBOb25lCiAgICBhLGJiLGNjLGUgPSAoaW50KGcpIGZvciBnIGluIGIuZ3JvdXBzKCkpCiAgICByZXR1cm4gZGljdChkZXNjPWQuZ3JvdXAoMSkgaWYgZCBlbHNlICcnLCB0ZXh0PXQuZ3JvdXAoMSkgaWYgdCBlbHNlICcnLCBiPShhLGJiLGNjLGUpLCBjbGljaz1ib29sKGMpLCBjbHM9ay5ncm91cCgxKSBpZiBrIGVsc2UgJycpCm5zID0gW2EgZm9yIGEgaW4gKGF0dHJzKG4pIGZvciBuIGluIG5vZGVzKSBpZiBhXQppZiBtb2RlID09ICdtYXRjaCc6CiAgICBmb3IgYSBpbiBuczoKICAgICAgICBsYWJlbCA9IGFbJ2Rlc2MnXSBvciBhWyd0ZXh0J10KICAgICAgICBpZiBsYWJlbCBhbmQgcmUuc2VhcmNoKHBhdCwgbGFiZWwpOgogICAgICAgICAgICB4MSx5MSx4Mix5MiA9IGFbJ2InXQogICAgICAgICAgICBvcGVuKG91dCwndycpLndyaXRlKCclZCAlZCcgJSAoKHgxK3gyKS8vMiwoeTEreTIpLy8yKSkKICAgICAgICAgICAgcHJpbnQoJ1BJQ0snLCByZXByKGxhYmVsKSkKICAgICAgICAgICAgYnJlYWsKZWxpZiBtb2RlID09ICdjbGlja2FibGVzJzoKICAgIGZvciBhIGluIG5zOgogICAgICAgIGlmIGFbJ2NsaWNrJ106CiAgICAgICAgICAgIHByaW50KCdDTElDSycsIGFbJ2InXSwgcmVwcihhWydkZXNjJ11bOjQwXSksIHJlcHIoYVsndGV4dCddWzo0MF0pKQplbGlmIG1vZGUgPT0gJ3BpY2thdCc6CiAgICB4bWluLHhtYXgseW1pbix5bWF4LGlkeCA9IChpbnQodikgZm9yIHYgaW4gcGF0LnNwbGl0KCcsJykpCiAgICBjYW5kID0gW2EgZm9yIGEgaW4gbnMgaWYgYVsnY2xpY2snXSBhbmQgYVsnYiddWzBdPj14bWluIGFuZCBhWydiJ11bMl08PXhtYXggYW5kIGFbJ2InXVsxXT49eW1pbiBhbmQgYVsnYiddWzNdPD15bWF4XQogICAgY2FuZC5zb3J0KGtleT1sYW1iZGEgYTooYVsnYiddWzFdLGFbJ2InXVswXSkpCiAgICBmb3IgYSBpbiBjYW5kOiBwcmludCgnQ0FORCcsIGFbJ2InXSwgcmVwcihhWydkZXNjJ11bOjMwXSksIHJlcHIoYVsndGV4dCddWzozMF0pKQogICAgaWYgaWR4IDwgMDogaWR4ID0gbGVuKGNhbmQpK2lkeAogICAgaWYgMCA8PSBpZHggPCBsZW4oY2FuZCk6CiAgICAgICAgeDEseTEseDIseTIgPSBjYW5kW2lkeF1bJ2InXQogICAgICAgIG9wZW4ob3V0LCd3Jykud3JpdGUoJyVkICVkJyAlICgoeDEreDIpLy8yLCh5MSt5MikvLzIpKQogICAgICAgIHByaW50KCdQSUNLQVQnLCBpZHgpCmVsaWYgbW9kZSA9PSAnZWRpdCc6CiAgICBpZHggPSBpbnQocGF0IG9yICcwJykKICAgIGNhbmQgPSBbYSBmb3IgYSBpbiBucyBpZiAnRWRpdFRleHQnIGluIGFbJ2NscyddXQogICAgY2FuZC5zb3J0KGtleT1sYW1iZGEgYTooYVsnYiddWzFdLGFbJ2InXVswXSkpCiAgICBmb3IgYSBpbiBjYW5kOiBwcmludCgnRURJVCcsIGFbJ2InXSkKICAgIGlmIDAgPD0gaWR4IDwgbGVuKGNhbmQpOgogICAgICAgIHgxLHkxLHgyLHkyID0gY2FuZFtpZHhdWydiJ10KICAgICAgICBvcGVuKG91dCwndycpLndyaXRlKCclZCAlZCcgJSAoKHgxK3gyKS8vMiwoeTEreTIpLy8yKSkKICAgICAgICBwcmludCgnUElDS0VESVQnLCBpZHgpCg== | base64 -d > /tmp/pick.py
             echo IyEvYmluL2Jhc2gKc2V0ICtlCnNldCAtdW8gcGlwZWZhaWwKUz0vdG1wL3NvbmEtY2FwdHVyZS1zdGF0dXMudHh0CjogPiAkUwplY2hvICJzdGFydCAkKGRhdGUgLXUgKyVIOiVNOiVTKXV0YyIgPj4gJFMKV009JChhZGIgc2hlbGwgd20gc2l6ZSB8IHRyIC1kICcgXHJcbicpCmVjaG8gIndtICRXTSIgPj4gJFMKU1g9JChlY2hvICIkV00iIHwgc2VkICdzLy4qOlwoWzAtOV0qXCl4LiovXDEvJyk7IFNZPSQoZWNobyAiJFdNIiB8IHNlZCAncy8uKnhcKFswLTldKlwpL1wxLycpClsgLW4gIiRTWCIgXSB8fCBTWD0xMDgwClsgLW4gIiRTWSIgXSB8fCBTWT0yNDAwCnR4KCkgeyBlY2hvICQoKCAkMSAqIFNYIC8gMTA4MCApKTsgfQp0eSgpIHsgZWNobyAkKCggJDEgKiBTWSAvIDI0MDAgKSk7IH0Kc2hvdCgpIHsgYWRiIGV4ZWMtb3V0IHNjcmVlbmNhcCAtcCA+ICIvdG1wL3NvbmEtb3Jpb24tZml4MS0kMS5wbmciOyBlY2hvICJzaG90ICQxIiA+PiAkUzsgfQpzaG90IHByZQojIERlcml2LXN0eWxlIHNraW4gY2FwdHVyZSAoTm92IDI0LCBtb3ZlZCBiZWZvcmUgdGhlIGRyYWdzOiB0aGUgdG9vbGJhciBtdXN0IGJlCiMgb24gc2NyZWVuIGZvciB0aGUgdWlhdXRvbWF0b3IgcGljaykuIFRoZSAnQ2hhcnQgc3R5bGUnIHRvb2xiYXIgYnV0dG9uIGN5Y2xlcwojIGNhbmRsZXMgLT4gbGluZSAtPiBiYXJzIC0+IEhlaWtpbiBBc2hpIC0+IERlcml2IHN0eWxlLCBzbyA0IHRhcHMgc2VsZWN0IGl0LgphZGIgc2hlbGwgcm0gLWYgL3NkY2FyZC91aS54bWwKYWRiIHNoZWxsIHVpYXV0b21hdG9yIGR1bXAgL3NkY2FyZC91aS54bWwgPi9kZXYvbnVsbCAyPiYxIHx8IHRydWUKcm0gLWYgL3RtcC91aS54bWwKYWRiIHB1bGwgL3NkY2FyZC91aS54bWwgL3RtcC91aS54bWwgPi9kZXYvbnVsbCAyPiYxIHx8IHRydWUKaWYgcHl0aG9uMyAvdG1wL3BpY2sucHkgL3RtcC91aS54bWwgbWF0Y2ggJ0NoYXJ0IHN0eWxlJyAmJiBbIC1zIC90bXAvdGFwY29vcmRzIF07IHRoZW4KICByZWFkIENYIENZIDwgL3RtcC90YXBjb29yZHMKICBlY2hvICJkZXJpdi1zdHlsZSB0YXBzIGF0ICRDWCAkQ1kiID4+ICRTCiAgZm9yIGkgaW4gMSAyIDMgNDsgZG8gYWRiIHNoZWxsIGlucHV0IHRhcCAkQ1ggJENZOyBzbGVlcCAyOyBkb25lCiAgc2xlZXAgMwogIHNob3QgZGVyaXYKICAjIHJlc3RvcmUgZGVmYXVsdCBjYW5kbGVzIHN0eWxlIChvbmUgbW9yZSB0YXAgd3JhcHMgdGhlIGN5Y2xlKQogIGFkYiBzaGVsbCBpbnB1dCB0YXAgJENYICRDWQogIHNsZWVwIDIKZWxzZQogIGVjaG8gIkRFUklWX1BJQ0tfRkFJTEVEIiA+PiAkUwogIHB5dGhvbjMgL3RtcC9waWNrLnB5IC90bXAvdWkueG1sIGNsaWNrYWJsZXMgPj4gJFMgMj4mMSB8fCB0cnVlCmZpCiMgR2VzdHVyZS1yb3V0aW5nIEEvQiBmb3IgdGhlIHZlcnRpY2FsLWRyYWcgZml4IChubyB1aWF1dG9tYXRvciBhbnl3aGVyZSkuCiMgVmVydGljYWwgZHJhZyBpbnNpZGUgdGhlIGVtYmVkZGVkIGNoYXJ0IGJveC4gQmVmb3JlIGZpeDogcGFnZSBzY3JvbGxlZC4KIyBBZnRlciBmaXg6IGNoYXJ0IGNvbnRlbnQgc2hvdWxkIG1vdmUsIHBhZ2UgKEdPTEQgY2FyZC90b3AgYmFyKSBzdGF0aWMuCmFkYiBzaGVsbCBpbnB1dCBzd2lwZSAkKHR4IDU3MSkgJCh0eSAxNjAwKSAkKHR4IDU3MSkgJCh0eSAxMTUwKSA4MDAKZWNobyAidmRyYWcgJCh0eCA1NzEpICQodHkgMTYwMCkgdG8gJCh0eCA1NzEpICQodHkgMTE1MCkiID4+ICRTCnNsZWVwIDMKc2hvdCB2ZHJhZwojIEhvcml6b250YWwgZHJhZyBpbnNpZGUgdGhlIGNoYXJ0OiBwYW4gbXVzdCBzdGlsbCB3b3JrIChyZWdyZXNzaW9uIGNoZWNrKS4KYWRiIHNoZWxsIGlucHV0IHN3aXBlICQodHggNDAwKSAkKHR5IDE0MDApICQodHggNzUwKSAkKHR5IDE0MDApIDgwMAplY2hvICJoZHJhZyAkKHR4IDQwMCkgJCh0eSAxNDAwKSB0byAkKHR4IDc1MCkgJCh0eSAxNDAwKSIgPj4gJFMKc2xlZXAgMwpzaG90IGhkcmFnCmVjaG8gImRvbmUgJChkYXRlIC11ICslSDolTTolUyl1dGMiID4+ICRTCmV4aXQgMAo= | base64 -d > /tmp/capture.sh
             bash /tmp/capture.sh
+            set +e
+            echo "tab tour start" >> /tmp/sona-capture-status.txt
+            shot_tab() { adb exec-out screencap -p > "/tmp/sona-orion-tab-$1.png"; echo "tab $1" >> /tmp/sona-capture-status.txt; }
+            tap_tab() { for i in 1 2 3; do adb shell rm -f /sdcard/ui.xml; adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; rm -f /tmp/ui.xml; adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1; if python3 /tmp/pick.py /tmp/ui.xml match "^Tab $1$" && [ -s /tmp/tapcoords ]; then read TX TY < /tmp/tapcoords; adb shell input tap "$TX" "$TY"; return 0; fi; sleep 3; done; return 1; }
+            for T in Trade Portfolio Add Stats AI; do if tap_tab "$T"; then sleep 4; shot_tab "$T"; else echo "tab-fail $T" >> /tmp/sona-capture-status.txt; fi; done
+            if tap_tab Trade; then sleep 3; fi
       - name: Copy phone captures to gofile for review transport
         if: always()
         run: |
@@ -262,4 +267,3 @@ jobs:
             [ -s "$f" ] || continue
             curl -sS -F "file=@$f" https://upload.gofile.io/uploadfile | python3 -c "import sys,json; d=json.load(sys.stdin); print('GOFILE-CAP', d.get('status'), d.get('data',{}).get('downloadPage'))" || true
           done
-
