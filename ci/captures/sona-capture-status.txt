@@ -1,0 +1,22 @@
+start 06:31:50utc
+wm Physicalsize:1080x2400
+shot pre
+deriv-style taps at 98 377
+shot deriv
+vdrag 571 1600 to 571 1150
+shot vdrag
+hdrag 400 1400 to 750 1400
+shot hdrag
+done 06:32:15utc
+tab tour start 06:32:15utc
+<node index="6" text="" resource-id="" class="android.widget.Button" package="com.ambi.gold_paper_trading" content-desc="Tab Trade" checkable="false" checked="false" clickable="true" enabled="true" focusable="true" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[124,2145][389,2261]">
+<node index="7" text="" resource-id="" class="android.widget.Button" package="com.ambi.gold_paper_trading" content-desc="Tab Portfolio" checkable="false" checked="false" clickable="true" enabled="true" focusable="true" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[389,2130][530,2277]">
+<node index="8" text="" resource-id="" class="android.widget.Button" package="com.ambi.gold_paper_trading" content-desc="Tab Add" checkable="false" checked="false" clickable="true" enabled="true" focusable="true" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[530,2130][672,2277]">
+<node index="9" text="" resource-id="" class="android.widget.Button" package="com.ambi.gold_paper_trading" content-desc="Tab Stats" checkable="false" checked="false" clickable="true" enabled="true" focusable="true" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[672,2130][814,2277]">
+<node index="10" text="" resource-id="" class="android.widget.Button" package="com.ambi.gold_paper_trading" content-desc="Tab AI" checkable="false" checked="false" clickable="true" enabled="true" focusable="true" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[814,2130][956,2277]">
+tab Trade
+tab Portfolio
+tab Add
+tab Stats
+tab AI
+tab tour end 06:32:35utc
