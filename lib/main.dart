@@ -3507,7 +3507,7 @@ class _PositionsTabState extends State<PositionsTab> {
                               fontSize: 12,
                               fontWeight: FontWeight.w800,
                               letterSpacing: 1.7,
-                              color: Color(0xFF6F675F),
+                              color: Color(0xFF93A3BD),
                             ),
                           ),
                           Text(
@@ -3516,13 +3516,13 @@ class _PositionsTabState extends State<PositionsTab> {
                               fontSize: 34,
                               fontWeight: FontWeight.w800,
                               letterSpacing: -1.0,
-                              color: Color(0xFF201A17),
+                              color: Color(0xFFFFFFFF),
                             ),
                           ),
                           const Text(
                             'Paper account',
                             style:
-                                TextStyle(fontSize: 12, color: Color(0xFF6F675F)),
+                                TextStyle(fontSize: 12, color: Color(0xFF93A3BD)),
                           ),
                         ],
                       ),
@@ -3536,7 +3536,7 @@ class _PositionsTabState extends State<PositionsTab> {
                             fontSize: 10,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 1.2,
-                            color: Color(0xFF6F675F),
+                            color: Color(0xFF93A3BD),
                           ),
                         ),
                         Text(
@@ -3545,8 +3545,8 @@ class _PositionsTabState extends State<PositionsTab> {
                             fontSize: 20,
                             fontWeight: FontWeight.w800,
                             color: app.realizedToday() >= 0
-                                ? const Color(0xFF1E8F68)
-                                : const Color(0xFFD6336C),
+                                ? cGreen
+                                : cRed,
                           ),
                         ),
                       ],
@@ -3555,7 +3555,8 @@ class _PositionsTabState extends State<PositionsTab> {
                 ),
                 radius: 32,
                 padding: const EdgeInsets.all(20),
-                muted: false,
+                color: zo.O.panel,
+                muted: true,
               ),
               const SizedBox(height: 10),
               Row(
@@ -3706,12 +3707,13 @@ class _PositionsTabState extends State<PositionsTab> {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFD8F0DC),
+        color: cCard,
         borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: cBorder),
       ),
       padding: const EdgeInsets.all(14),
       child: DefaultTextStyle.merge(
-        style: const TextStyle(color: Color(0xFF201A17)),
+        style: const TextStyle(color: Color(0xFFE6EDF7)),
         child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -3764,7 +3766,7 @@ class _PositionsTabState extends State<PositionsTab> {
                 ),
                 Icon(
                   isExpanded ? Icons.expand_less : Icons.expand_more,
-                  color: zo.O.cardSoft,
+                  color: zo.O.soft,
                 ),
               ],
             ),
@@ -3788,7 +3790,7 @@ class _PositionsTabState extends State<PositionsTab> {
             ),
             const SizedBox(height: 10),
             TradeExplanationCard(
-              footnoteColor: zo.O.cardSoft,
+              footnoteColor: zo.O.soft,
               data: TradeExplanation(
                 entry: (t['entry'] as num).toDouble(),
                 qty: qty,
@@ -3857,7 +3859,7 @@ class _PositionsTabState extends State<PositionsTab> {
                         ? '${fmt(v)}  ${money(pnlAtLevel(t, v), sign: true)}'
                         : 'Off',
                     style: TextStyle(
-                      color: on ? cls(pnlAtLevel(t, v)) : zo.O.cardSoft,
+                      color: on ? cls(pnlAtLevel(t, v)) : zo.O.soft,
                       fontSize: 12,
                     ),
                   ),
@@ -3868,8 +3870,8 @@ class _PositionsTabState extends State<PositionsTab> {
               value: on,
               activeThumbColor: Colors.white,
               activeTrackColor: cGreen,
-              inactiveThumbColor: const Color(0xFFEDEFF4),
-              inactiveTrackColor: const Color(0xFF3A332C),
+              inactiveThumbColor: Colors.white,
+              inactiveTrackColor: cBorder,
               onChanged: (nv) async {
                 if (!nv) {
                   setState(() => app.setLimit(t['id'].toString(), key, null));
