@@ -59,24 +59,6 @@ jobs:
           s = s[:a2] + r2 + s[b2:]
           p.write_text(s)
 
-          # 5. CI: version strings, no cross-branch golden push, tab captures
-          w = pathlib.Path('.github/workflows/sona-orion.yml')
-          y = w.read_text()
-          y = y.replace('1.2.45+147', '1.2.46+148')
-          y = y.replace("versionCode='147' versionName='1.2.45'", "versionCode='148' versionName='1.2.46'")
-          y = y.replace('name: Sona 1.2.45 signed TEST', 'name: Sona 1.2.46 signed TEST')
-          y = y.replace('          git push origin HEAD:ui-orion || true\n', '')
-          TAB = [
-              '            set +e',
-              '            echo "tab tour start" >> /tmp/sona-capture-status.txt',
-              '            shot_tab() { adb exec-out screencap -p > "/tmp/sona-orion-tab-$1.png"; echo "tab $1" >> /tmp/sona-capture-status.txt; }',
-              '            tap_tab() { for i in 1 2 3; do adb shell rm -f /sdcard/ui.xml; adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; rm -f /tmp/ui.xml; adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1; if python3 /tmp/pick.py /tmp/ui.xml match "^Tab $1$" && [ -s /tmp/tapcoords ]; then read TX TY < /tmp/tapcoords; adb shell input tap "$TX" "$TY"; return 0; fi; sleep 3; done; return 1; }',
-              '            for T in Trade Portfolio Add Stats AI; do if tap_tab "$T"; then sleep 4; shot_tab "$T"; else echo "tab-fail $T" >> /tmp/sona-capture-status.txt; fi; done',
-              '            if tap_tab Trade; then sleep 3; fi',
-          ]
-          y = y.replace('            bash /tmp/capture.sh\n',
-                        '            bash /tmp/capture.sh\n' + '\n'.join(TAB) + '\n')
-          w.write_text(y)
           print('patch applied')
           PY
       - name: Commit and push to the palette branch
