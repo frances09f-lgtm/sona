@@ -40,7 +40,7 @@ class OandaChart {
   "style": "1",
   "locale": "en",
   "backgroundColor": "rgba(13, 21, 38, 1)",
-  "gridColor": "rgba(147, 163, 189, 0.08)",
+  "gridColor": "rgba(147, 163, 189, 0.05)",
   "allow_symbol_change": false,
   "hide_side_toolbar": false,
   "hide_top_toolbar": false,

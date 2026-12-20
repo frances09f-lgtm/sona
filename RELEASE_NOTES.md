@@ -1,3 +1,16 @@
+# Sona 1.2.48 (test build)
+
+## Seamless chart (approved 20 Dec)
+- Sona's own chart is drawn on the app's surface colour instead of a black
+  block, so it runs into the GOLD header and the timeframe row with no seam.
+  This replaces the earlier "pure black chart" look.
+- The OANDA chart box uses the same surface colour and a quieter grid, and
+  the header, chart and timeframe row sit on the app's normal spacing. Its
+  indicator options, legend, drawing toolbar and in-box fullscreen button
+  are unchanged.
+
+## Everything in 1.2.47
+
 # Sona 1.2.47 (test build)
 
 Carries the six open November asks on top of the current XM360 home

@@ -160,8 +160,10 @@ class CandlePainter extends CustomPainter {
     final plotW = size.width - rightPad;
     final plotH = size.height - bottomPad - rsiH - macdH;
     if (candles.isEmpty || plotW <= 0 || plotH <= 0) return;
-    // True black chart background (user request).
-    canvas.drawRect(Offset.zero & size, Paint()..color = Colors.black);
+    // Seamless: the chart sits on the app's own surface colour instead of
+    // a separate black block.
+    canvas.drawRect(
+        Offset.zero & size, Paint()..color = const Color(0xFF0D1526));
 
     final n0 = candles.length;
     final vc0 = visibleCount <= 0 || visibleCount > n0 ? n0 : visibleCount;

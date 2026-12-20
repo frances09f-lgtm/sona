@@ -340,7 +340,7 @@ class _TradeTabState extends State<TradeTab> {
   /// live price, discreet chart-source menu (OANDA / Sona chart).
   Widget _symbolRow() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 8, 10, 6),
+      padding: const EdgeInsets.fromLTRB(18, 6, 10, 2),
       child: Row(
         children: [
           xmCoin(40),
@@ -383,7 +383,7 @@ class _TradeTabState extends State<TradeTab> {
   /// One XM360-style timeframe selector row (white selected pill).
   Widget _oandaTimeframeRow() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 8, 18, 4),
+      padding: const EdgeInsets.fromLTRB(18, 6, 18, 2),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -1192,7 +1192,7 @@ class _TradeTabState extends State<TradeTab> {
                 if (!oandaMode) _chartModeToggle(),
                 if (oandaMode) ...[
                   SizedBox(
-                    height: MediaQuery.of(context).size.height * 0.54,
+                    height: MediaQuery.of(context).size.height * 0.56,
                     child: Stack(
                       children: [
                         Positioned.fill(
