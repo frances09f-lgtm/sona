@@ -51,10 +51,12 @@ void main() {
       expect(find.text('SELL'), findsOneWidget);
       expect(find.text('Connect'), findsNothing);
       expect(find.textContaining('Paper account not connected'), findsNothing);
-      expect(
-        await app.openPaper('buy', .01, null, null),
-        contains('not connected'),
-      );
+      // The paper account is device-local (no PIN, no server): an order is
+      // never refused for being "not connected". It is refused only for a
+      // real reason - here the gold market is shut for the weekend.
+      final refusal = await app.openPaper('buy', .01, null, null);
+      expect(refusal, isNot(contains('not connected')));
+      expect(refusal, anyOf(isNull, contains('closed'), contains('market')));
       await t.runAsync(() async {
         final image =
             await (key.currentContext!.findRenderObject()

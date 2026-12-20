@@ -1,3 +1,18 @@
+# Sona 1.2.49 (test build)
+
+## No PIN, no lock, anywhere
+- The app opens straight to the dashboard. There is no PIN field, no lock
+  screen and no unlock attempt: the paper account is device-local, so the
+  lock state was removed at the source, not hidden.
+- A PIN left behind by an older build is deleted at startup instead of
+  being used. Before this build it sent the app into an unlock call against
+  the dead server and made the Friday bridge report Sona as locked.
+- The background worker and the auto-trade cycle no longer stop when no PIN
+  is stored (that gate is what kept TP/SL checks, alerts and signal boxes
+  from running). The worker now reads positions from the on-device account.
+
+## Everything in 1.2.48
+
 # Sona 1.2.48 (test build)
 
 ## Seamless chart (approved 20 Dec)

@@ -203,7 +203,7 @@ Future<Map<String, dynamic>?> _closePosition(
       if (r.statusCode < 500) await ExecutionLedger.rejected(tid.toString());
       return null;
     }
-    final verified = await _fetchPositions(pin);
+    final verified = await _fetchPositions();
     if (!verified.any(
       (p) => p['id'].toString() == tid.toString() && p['status'] == 'closed',
     )) {
@@ -217,42 +217,36 @@ Future<Map<String, dynamic>?> _closePosition(
   }
 }
 
-Future<List<Map<String, dynamic>>> _fetchPositions(String pin) async {
-  final r = await http
-      .post(
-        Uri.parse('$_sbUrl/rest/v1/rpc/paper_state'),
-        headers: {'apikey': _sbKey, 'Content-Type': 'application/json'},
-        body: jsonEncode({'p': pin}),
-      )
-      .timeout(const Duration(seconds: 20));
-  if (r.statusCode >= 400) {
-    throw StateError('Account refresh failed: HTTP ${r.statusCode}');
-  }
-  final j = jsonDecode(r.body);
-  if (j is! Map || j['positions'] is! List) {
-    throw StateError('Account response has no positions');
-  }
+/// Open and closed positions of the DEVICE-LOCAL paper account. Since
+/// 7 Dec 2026 the account has no server and no PIN: it is stored in
+/// shared preferences, so the worker reads it there instead of asking a
+/// server that no longer exists.
+Future<List<Map<String, dynamic>>> _fetchPositions() async {
   final prefs = await SharedPreferences.getInstance();
-  await prefs.setString(
-    'tj_paper_cache',
-    jsonEncode({
-      'accountAt': DateTime.now().millisecondsSinceEpoch,
-      'starting': j['starting'],
-      'balance': j['balance'],
-      'positions': j['positions'],
-    }),
+  final raw = prefs.getString('tj_demo_account');
+  if (raw == null) return const [];
+  Map<String, dynamic> m;
+  try {
+    m = jsonDecode(raw) as Map<String, dynamic>;
+  } catch (_) {
+    return const [];
+  }
+  final positions = List<Map<String, dynamic>>.from(
+    (m['positions'] as List? ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map)),
   );
   OroBridge.notePaper(prefs);
-  final positions = List<Map<String, dynamic>>.from(j['positions'] as List);
-  await ExecutionLedger.reconcile(positions);
+  try {
+    await ExecutionLedger.reconcile(positions);
+  } catch (_) {}
   return positions;
 }
 
 Future<void> _bgCheck() async {
   await _initPlugin();
   final prefs = await SharedPreferences.getInstance();
-  final pin = prefs.getString('tj_pin') ?? '';
-  if (pin.isEmpty) return; // not unlocked on this device
+  // No PIN gate (7 Dec 2026): the paper account is device-local, so the
+  // worker runs whether or not an old PIN was ever stored.
 
   // Catch-up detection: if the last real check was long ago (worker was
   // killed/asleep), detected events may be ancient - post ONE summary
@@ -266,7 +260,7 @@ Future<void> _bgCheck() async {
       <(String, int, String, String)>[]; // (dedupeKey, id, title, body)
 
   final quote = await _fetchQuote();
-  var positions = await _fetchPositions(pin);
+  var positions = await _fetchPositions();
   final closedIds = <String>{};
 
   // --- Auto-close TP/SL (the server never closes positions by itself;
@@ -312,7 +306,7 @@ Future<void> _bgCheck() async {
           : 0.0;
       final fillPx = buy ? mark - slipAmt : mark + slipAmt;
       final res = await _closePosition(
-        pin,
+        '',
         p['id'],
         fillPx,
         why,
@@ -334,7 +328,7 @@ Future<void> _bgCheck() async {
       ));
     }
     if (closedIds.isNotEmpty) {
-      positions = await _fetchPositions(pin);
+      positions = await _fetchPositions();
     }
   }
 

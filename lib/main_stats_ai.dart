@@ -1733,10 +1733,9 @@ class _AppPaperDesk implements PaperDesk {
   @override
   bool get unlocked => app.unlocked;
   @override
-  bool get hasSavedPin =>
-      app.pin.isNotEmpty ||
-      app.unlocking ||
-      (app.prefs?.getString('tj_pin') ?? '').isNotEmpty;
+  /// There is no PIN any more (7 Dec 2026), so this can never be true and
+  /// the "Sona is locked, unlock with your PIN" path is unreachable.
+  bool get hasSavedPin => false;
   @override
   bool get priceFresh => app.priceFresh;
   @override

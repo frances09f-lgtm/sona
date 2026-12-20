@@ -124,9 +124,11 @@ class RpcException implements Exception {
 }
 
 class AppState extends ChangeNotifier {
-  String pin = '';
-  bool unlocked = false;
-  bool unlocking = false;
+  /// The paper account is device-local since 7 Dec 2026 (his decision:
+  /// "Just remove pin option completely"). There is no PIN, no lock and no
+  /// server account, so the app is always open: `unlocked` stays true and
+  /// nothing may set it false again.
+  bool unlocked = true;
 
   /// Local auto demo account: active when no valid saved server account
   /// connected. Zero-input $10,000 paper account persisted on device so
@@ -316,12 +318,30 @@ class AppState extends ChangeNotifier {
     return v == null ? null : (v as num).toDouble();
   }
 
+  /// Deletes any PIN left behind by a build from before 7 Dec 2026. The
+  /// paper account is device-local, so a stored PIN has no meaning and must
+  /// never drive an unlock attempt or the Friday bridge.
+  static Future<void> clearLegacyPin(SharedPreferences prefs) =>
+      prefs.remove('tj_pin');
+
+  @override
+  void dispose() {
+    // Tests (and hot restarts) must not leave the polling timers behind.
+    _priceTimer?.cancel();
+    _ticker?.cancel();
+    super.dispose();
+  }
+
   Future<void> init() async {
     UsageReporter.report('app_start');
     prefs = await SharedPreferences.getInstance();
     pendingOrders = PendingPaperOrders.load(prefs!);
     await pendingOrders!.save();
-    pin = prefs?.getString('tj_pin') ?? '';
+    // Old builds stored a PIN here. It is deleted, not read (see
+    // [clearLegacyPin]): a leftover value used to send the app into an
+    // unlock attempt against the dead server (the "password gate"
+    // regression) and made the Friday bridge report Sona as locked.
+    await clearLegacyPin(prefs!);
     final raw = prefs?.getString('tj_paper_limits');
     if (raw != null) {
       try {
@@ -388,8 +408,8 @@ class AppState extends ChangeNotifier {
       refreshNotifUnread();
       notifyListeners();
     });
-    if (pin.isNotEmpty) await unlock(pin);
-    if (!unlocked) await activateDemoAccount();
+    unlocked = true;
+    await activateDemoAccount();
   }
 
   /// Connect the local demo account (idempotent). Restores persisted
@@ -571,35 +591,6 @@ class AppState extends ChangeNotifier {
       throw RpcException(m, m.toLowerCase().contains('bad pin'), r.statusCode);
     }
     return j;
-  }
-
-  Future<bool> unlock(String p) async {
-    unlocking = true;
-    notifyListeners();
-    try {
-      final list = await rpc('j_list', {'p': p});
-      trades = List<Map<String, dynamic>>.from(list as List)
-          .map(decodeJournal)
-          .toList();
-      pin = p;
-      demoMode = false;
-      unlocked = true;
-      await prefs?.setString('tj_pin', p);
-      await paperRefresh();
-      await refreshProtectionCapability();
-      unlocking = false;
-      notifyListeners();
-      return true;
-    } on RpcException catch (e) {
-      unlocking = false;
-      if (e.badPin) await prefs?.remove('tj_pin');
-      notifyListeners();
-      return false;
-    } catch (_) {
-      unlocking = false;
-      notifyListeners();
-      return false;
-    }
   }
 
   bool _fetching = false;
@@ -865,7 +856,7 @@ class AppState extends ChangeNotifier {
       return;
     }
     try {
-      final s = await rpc('paper_state', {'p': pin});
+      final s = await rpc('paper_state', {'p': ''});
       starting = (s['starting'] as num).toDouble();
       balance = (s['balance'] as num).toDouble();
       positions = List<Map<String, dynamic>>.from(
@@ -916,7 +907,6 @@ class AppState extends ChangeNotifier {
       WatchService.sync(positions.where((p) => p['status'] == 'open').length);
     } on RpcException catch (e) {
       if (e.badPin) {
-        unlocked = false;
         await prefs?.remove('tj_pin');
         await activateDemoAccount();
       }
@@ -930,14 +920,13 @@ class AppState extends ChangeNotifier {
       return;
     }
     try {
-      final list = await rpc('j_list', {'p': pin});
+      final list = await rpc('j_list', {'p': ''});
       trades = List<Map<String, dynamic>>.from(list as List)
           .map(decodeJournal)
           .toList();
       notifyListeners();
     } on RpcException catch (e) {
       if (e.badPin) {
-        unlocked = false;
         await prefs?.remove('tj_pin');
         await activateDemoAccount();
       }
@@ -1035,7 +1024,7 @@ class AppState extends ChangeNotifier {
         return null;
       }
       await rpc('paper_open', {
-        'p': pin,
+        'p': '',
         'd': dir,
         'price': px,
         'q': qty,
@@ -1110,7 +1099,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     try {
       final r = await rpc('paper_close', {
-        'p': pin,
+        'p': '',
         'tid': t['id'],
         'price': px,
         'why': reason ?? 'Manual close',
@@ -1185,7 +1174,7 @@ class AppState extends ChangeNotifier {
       return null;
     }
     try {
-      await rpc('j_save', {'p': pin, 't': encodeJournal(t)});
+      await rpc('j_save', {'p': '', 't': encodeJournal(t)});
       await refreshTrades();
       return null;
     } on RpcException catch (e) {
@@ -1207,7 +1196,7 @@ class AppState extends ChangeNotifier {
       return null;
     }
     try {
-      await rpc('j_delete', {'p': pin, 'tid': t['id']});
+      await rpc('j_delete', {'p': '', 'tid': t['id']});
       await refreshTrades();
       return null;
     } catch (_) {
@@ -1225,7 +1214,7 @@ class AppState extends ChangeNotifier {
       return null;
     }
     try {
-      await rpc('paper_set_balance', {'p': pin, 'amount': a});
+      await rpc('paper_set_balance', {'p': '', 'amount': a});
       await paperRefresh();
       return null;
     } catch (_) {
@@ -1241,7 +1230,7 @@ class AppState extends ChangeNotifier {
       return null;
     }
     try {
-      await rpc('paper_balance', {'p': pin, 'amount': a});
+      await rpc('paper_balance', {'p': '', 'amount': a});
       await paperRefresh();
       return null;
     } catch (_) {
@@ -1260,7 +1249,7 @@ class AppState extends ChangeNotifier {
       return null;
     }
     try {
-      await rpc('paper_reset', {'p': pin, 'amount': a});
+      await rpc('paper_reset', {'p': '', 'amount': a});
       await paperRefresh();
       return null;
     } catch (_) {

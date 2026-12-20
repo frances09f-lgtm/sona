@@ -222,11 +222,8 @@ class AutoTrade {
     }
     await prefs.setString(_lastRunKey, now.toIso8601String());
 
-    final pin = prefs.getString('tj_pin') ?? '';
-    if (pin.isEmpty) {
-      UsageReporter.report('auto_skip', {'why': 'locked'});
-      return 'Paper account not connected on this device';
-    }
+    // No PIN gate (7 Dec 2026): the paper account is device-local, so a
+    // missing PIN must never stop the trade cycle.
 
     // --- gather real data ---
     final quote = await _fetchQuote();
@@ -250,7 +247,7 @@ class AutoTrade {
       UsageReporter.report('auto_skip', {'why': 'no_candles'});
       return 'No candle data - skipped';
     }
-    final (state, stateErr) = await _paperState(pin);
+    final (state, stateErr) = await _paperState('');
     if (state == null) {
       if (stateErr != null && stateErr.startsWith('Account session rejected')) {
         await prefs.remove('tj_pin');
@@ -454,7 +451,7 @@ class AutoTrade {
       return msg;
     }
     if (qty > maxQty) qty = maxQty;
-    final opened = await _paperOpen(pin, d.action, ref, qty, d.tp, d.sl);
+    final opened = await _paperOpen('', d.action, ref, qty, d.tp, d.sl);
     if (opened == null) {
       await AiLog.add('error', 'Order rejected by the paper backend');
       UsageReporter.report('auto_skip', {'why': 'order_rejected'});
@@ -569,7 +566,7 @@ class AutoTrade {
           )
           .timeout(const Duration(seconds: 20));
       if (r.statusCode >= 400) return null;
-      final (state, _) = await _paperState(pin);
+      final (state, _) = await _paperState('');
       final positions = List<Map<String, dynamic>>.from(
         state?['positions'] as List? ?? [],
       );
