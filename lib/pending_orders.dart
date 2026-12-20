@@ -73,6 +73,15 @@ class PendingPaperOrders {
           o.status = 'needsReview';
           o.note = 'App stopped during submission. Check positions before placing another order.';
         }
+        // A filled, cancelled or expired order is finished: it never shows
+        // under Pending orders (user rule 10 Nov 2026: "Filled orders
+        // should be removed immediately"). Positions and trade history live
+        // in their own stores and are not touched here.
+        if (o.status == 'filled' ||
+            o.status == 'cancelled' ||
+            o.status == 'expired') {
+          continue;
+        }
         out.add(o);
       }
     } catch (_) {}
@@ -121,6 +130,10 @@ class PendingPaperOrders {
           final result = await submit(o);
           o.status = result == null ? 'filled' : 'needsReview';
           o.note = result;
+          if (o.status == 'filled') {
+            // The position now exists; the pending record is done.
+            orders.remove(o);
+          }
         } catch (_) {
           o.status = 'needsReview';
           o.note = 'Submission outcome unknown. Check positions. No automatic retry.';

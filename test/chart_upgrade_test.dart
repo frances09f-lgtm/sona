@@ -451,12 +451,14 @@ void main() {
   );
 
   testWidgets(
-    'lagging candle feed: forming bar synthesized from live quote, line meets last candle',
+    'lagging candle feed with no ticks: no bar is invented',
     (t) async {
       SharedPreferences.setMockInitialValues({});
       await loadFonts();
-      // 15m bars (default interval), last bar closed ~20 minutes ago:
-      // ~1.3 bars of lag, inside the 3-bar synthesis cap.
+      // 15m bars, last bar closed ~20 minutes ago, and no live ticks yet
+      // (the app just started). The old code synthesized a forming bar from
+      // the quote here, which is what drew the giant stretched candle he
+      // reported. Now the chart ends at the provider's last REAL bar.
       final now = DateTime.now();
       final bars = List.generate(
         50,
@@ -483,15 +485,13 @@ void main() {
       );
       await t.pumpAndSettle();
       final cs = painter(t).candles;
-      expect(cs.length, bars.length + 1); // synthesized forming bar appended
-      expect(cs.last.close, 4123.5); // close == live quote
-      // The forming bar must be INSIDE the visible window (a provider-
-      // length window clips it off the right edge - the v1.0.88 bug).
-      final p0 = painter(t);
-      expect(p0.firstVisible + p0.visibleCount, greaterThanOrEqualTo(cs.length));
-      expect(cs.last.open, 4105); // opens at last real close
-      expect(cs.take(bars.length).map((c) => c.close).join(','),
-          bars.map((c) => c.close).join(',')); // history untouched
+      expect(cs.length, bars.length,
+          reason: 'a bar was invented without any real tick');
+      expect(cs.last.time, bars.last.time);
+      expect(cs.last.close, 4105);
+      // Provider history is untouched.
+      expect(cs.map((c) => c.close).join(','),
+          bars.map((c) => c.close).join(','));
       await t.pumpWidget(const SizedBox());
     },
   );

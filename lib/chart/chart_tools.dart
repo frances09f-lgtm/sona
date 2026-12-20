@@ -193,6 +193,13 @@ class ChartMarketSnapshot {
   /// Recent live ticks (same stream that sets [price]); used to build the
   /// forming bar. Null/empty when the app just started.
   final List<(int ms, double price)>? liveTicks;
+
+  /// True when the candle feed is the same instrument as [price] (spot
+  /// XAU/USD). A token-proxy feed (PAXG/XAUT) is NOT the same instrument:
+  /// folding the spot quote into its bars is what drew the one giant
+  /// stretched candle he reported on 15 and 22 Nov 2026, so the chart then
+  /// draws the provider's real bars untouched.
+  final bool quoteMatchesCandles;
   const ChartMarketSnapshot({
     this.price,
     this.fresh = true,
@@ -200,6 +207,7 @@ class ChartMarketSnapshot {
     this.ask,
     this.positions = const [],
     this.liveTicks,
+    this.quoteMatchesCandles = true,
   });
   String get summary =>
       'Paper · display only · ' +

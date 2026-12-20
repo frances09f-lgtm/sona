@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sona/pending_orders.dart';
@@ -67,7 +68,8 @@ void main() {
         submit: submit,
       );
       expect(calls, 1);
-      expect(s.orders.first.status, 'filled');
+      // Filled orders leave Pending orders immediately (user rule 10 Nov).
+      expect(s.orders, isEmpty);
       await s.evaluate(
         bid: 3990,
         ask: 3999,
@@ -127,5 +129,34 @@ void main() {
     s.orders.add(order());
     await s.cancel('1');
     expect(s.orders.first.status, 'cancelled');
+  });
+
+  test('filled, cancelled and expired records never come back on load',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    Map<String, dynamic> rec(String id, String status) => {
+          'id': id,
+          'side': 'buy',
+          'qty': .1,
+          'trigger': 4000,
+          'above': false,
+          'gtc': true,
+          'createdAt': 1,
+          'expiresAt': 100,
+          'status': status,
+        };
+    await prefs.setString(
+      PendingPaperOrders.key,
+      jsonEncode([
+        rec('filled', 'filled'),
+        rec('cancelled', 'cancelled'),
+        rec('expired', 'expired'),
+        rec('waiting', 'pending'),
+        rec('review', 'needsReview'),
+      ]),
+    );
+    final loaded = PendingPaperOrders.load(prefs);
+    expect(loaded.orders.map((o) => o.id), ['waiting', 'review']);
   });
 }

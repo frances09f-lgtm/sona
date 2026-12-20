@@ -15,6 +15,8 @@ import 'market_data/models.dart';
 import 'dart:convert';
 
 import 'usage_reporter.dart';
+import 'signal_pass.dart';
+import 'ai_brain.dart';
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:http/http.dart' as http;
@@ -454,8 +456,31 @@ Future<void> _bgCheck() async {
     );
   }
 
-  // AI auto-trade: the brain runs after position housekeeping so a fresh
-  // close is seen before the next decision. Never let it break the worker.
+  await oroBackgroundAi(prefs);
+}
+
+/// The worker's AI section. Signal boxes run FIRST and unconditionally:
+/// trading gates (AutoTrade off, paused, cooldown, limits, an open
+/// position) govern trades only, never the gold BUY/SELL boxes (user
+/// report 16 Nov 2026: no boxes appeared while AutoTrade was off). Then
+/// the auto-trade decision. Injectable so tests run the exact path the
+/// background worker runs.
+Future<void> oroBackgroundAi(
+  SharedPreferences prefs, {
+  GroqBrain? brain,
+  Future<double?> Function()? midFetcher,
+  Future<List<Candle>> Function()? candleFetcher,
+  int? nowMs,
+}) async {
+  try {
+    await SignalPass.run(
+      prefs,
+      brain: brain,
+      midFetcher: midFetcher,
+      candleFetcher: candleFetcher,
+      nowMs: nowMs,
+    );
+  } catch (_) {}
   try {
     await AutoTrade.think(prefs);
   } catch (_) {}

@@ -316,6 +316,11 @@ class _TradeTabState extends State<TradeTab> {
   // XM360-style seamless OANDA layout: one timeframe row under the
   // full-bleed chart; changing it reloads the widget interval.
   String oandaInterval = '5';
+
+  /// True while the loaded candle feed is spot XAU/USD (Twelve Data or
+  /// tick-built). False for the keyless gold-token proxy, whose bars must
+  /// not be mixed with the spot quote.
+  bool _candleFeedIsSpot = true;
   static const _oandaIntervals = <(String, String, String)>[
     ('5', '5m', '5 min'),
     ('15', '15m', '15 min'),
@@ -891,6 +896,7 @@ class _TradeTabState extends State<TradeTab> {
           marketSnapshot: st.widget.marketSnapshot,
           signalZones: app.signalChartZones,
           signalStats: app.signalChipStats,
+          onRefreshSignals: () => app.refreshSignals(),
         ),
       ),
     );
@@ -1224,18 +1230,25 @@ class _TradeTabState extends State<TradeTab> {
                       // else candles built from live Swissquote
                       // ticks. Never fabricated bars, never blank.
                       List<Candle> data;
+                      var spotFeed = true;
                       try {
-                        data = _candles != null
-                            ? await _candles!.fetchCandles(
-                                Instrument.xauUsd,
-                                interval: spec.$1,
-                                limit: spec.$2,
-                              )
-                            : await BinanceGoldCandleService().fetchCandles(
-                                Instrument.xauUsd,
-                                interval: spec.$1,
-                                limit: spec.$2,
-                              );
+                        if (_candles != null) {
+                          data = await _candles!.fetchCandles(
+                            Instrument.xauUsd,
+                            interval: spec.$1,
+                            limit: spec.$2,
+                          );
+                        } else {
+                          // No key: a real traded gold token, NOT spot
+                          // XAU/USD. Marked so the chart never folds the
+                          // spot quote into its bars.
+                          data = await BinanceGoldCandleService().fetchCandles(
+                            Instrument.xauUsd,
+                            interval: spec.$1,
+                            limit: spec.$2,
+                          );
+                          spotFeed = false;
+                        }
                       } catch (_) {
                         try {
                           data = await BinanceGoldCandleService().fetchCandles(
@@ -1243,22 +1256,17 @@ class _TradeTabState extends State<TradeTab> {
                             interval: spec.$1,
                             limit: spec.$2,
                           );
+                          spotFeed = false;
                         } catch (_) {
+                          // Real spot bars from the live tick stream.
                           data = buildTickCandles(app.liveTicks, spec.$1);
-                          if (data.isEmpty && app.chartBasis != null) {
-                            final px = app.chartBasis!;
-                            data = [
-                              Candle(
-                                time: DateTime.now(),
-                                open: px,
-                                high: px,
-                                low: px,
-                                close: px,
-                              ),
-                            ];
-                          }
+                          spotFeed = true;
+                          // Fewer than two real bars: show no candles at
+                          // all. One bar invented from the current price
+                          // is exactly the fabrication he reported.
                         }
                       }
+                      _candleFeedIsSpot = spotFeed;
                       final trimmed = trimTradeRange(data, iv);
                       unawaited(app.signalCandles(trimmed));
                       return trimmed;
@@ -1266,6 +1274,7 @@ class _TradeTabState extends State<TradeTab> {
                     marketUpdates: app,
                     signalZones: app.signalChartZones,
                     signalStats: app.signalChipStats,
+                    onRefreshSignals: () => app.refreshSignals(),
                     onReplay: _toggleReplay,
                     replayOn: _replay != null || _pickingReplayStart,
                     marketSnapshot: () {
@@ -1293,6 +1302,7 @@ class _TradeTabState extends State<TradeTab> {
                         bid: app.bid,
                         ask: app.ask,
                         liveTicks: app.liveTicks,
+                        quoteMatchesCandles: _candleFeedIsSpot,
                         positions: [
                           for (final record in app.positions)
                             if (ChartPosition.fromRecord(
@@ -1332,6 +1342,19 @@ class _TradeTabState extends State<TradeTab> {
                             children: [
                               for (final r in tradeRanges) _rangeChip(r),
                             ],
+                          ),
+                        ),
+                        InkWell(
+                          key: const ValueKey('trade-indicators'),
+                          onTap: () =>
+                              chartKey.currentState?.showIndicatorsSheet(),
+                          child: const Padding(
+                            padding: EdgeInsets.all(6),
+                            child: Icon(
+                              Icons.functions,
+                              size: 20,
+                              color: cDim,
+                            ),
                           ),
                         ),
                         InkWell(

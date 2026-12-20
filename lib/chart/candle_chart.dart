@@ -151,6 +151,11 @@ class CandleChartPanel extends StatefulWidget {
   final List<SignalZone> signalZones;
   final (int, int)? signalStats;
 
+  /// Manual "Refresh signals" (user request Nov 19: clear the current
+  /// signal boxes and draw new ones for the current market). Shown in
+  /// the Indicators menu; returns the message to show the user.
+  final Future<String> Function()? onRefreshSignals;
+
   const CandleChartPanel({
     super.key,
     this.loader,
@@ -167,6 +172,7 @@ class CandleChartPanel extends StatefulWidget {
     this.marketSnapshot,
     this.signalZones = const [],
     this.signalStats,
+    this.onRefreshSignals,
   });
 
   @override
@@ -190,13 +196,19 @@ class CandleChartPanelState extends State<CandleChartPanel>
       ? market.price
       : null;
 
-  /// Candles with the live quote folded into the still-forming last bar,
-  /// so the last-price line and the last candle agree. Provider history
-  /// is never rewritten: only the bar whose window contains now, and
-  /// only that bar's close/high/low.
+  /// Candles with the live quote folded into the still-forming last bar.
+  ///
+  /// Rules (user reports 15-22 Nov 2026: candles that do not match his
+  /// TradingView reference, one huge stretched candle):
+  ///  * only the bar whose window contains now is touched, and only when
+  ///    the candle feed is the same instrument as the quote - a token
+  ///    proxy (PAXG) is drawn untouched, never mixed with spot;
+  ///  * provider history is never rewritten: only that bar's high/low/close;
+  ///  * a bar is appended only from REAL ticks in its own window; a stale
+  ///    close or an unrelated quote is never used to synthesize one.
   List<Candle> get _liveCandles {
-    final p = chartPrice;
-    if (p == null || candles.isEmpty) return candles;
+    final quote = chartPrice;
+    if (candles.isEmpty) return candles;
     final bar = _barDuration(interval.code);
     if (bar == null) return candles;
     final last = candles.last;
@@ -204,69 +216,62 @@ class CandleChartPanelState extends State<CandleChartPanel>
     if (now.isBefore(last.time)) {
       return candles; // provider data ahead of the clock: leave it alone
     }
-    // Recent bars are built from the SAME live tick stream that drives the
-    // price line, so the last candle and the line cannot diverge.
+    if (!market.quoteMatchesCandles) {
+      // Different instrument (gold-token proxy): show its real bars as
+      // they are. The live line still marks the spot price.
+      return candles;
+    }
     final buf = TickBuffer()..ticks.addAll(market.liveTicks ?? const []);
+    final windowEnd = now.add(const Duration(seconds: 1));
 
     if (now.isBefore(last.time.add(bar))) {
-      // The provider's last bar is still forming: fold the quote and any
-      // tick extremes since the bar was stamped into it.
-      final tw = buf.ohlc(last.time, now.add(const Duration(seconds: 1)));
+      // The provider's own bar for this window is still forming: fold the
+      // real tick extremes and the live quote into it.
+      final tw = buf.ohlc(last.time, windowEnd);
+      final highs = [last.high, if (tw != null) tw.$2, if (quote != null) quote];
+      final lows = [last.low, if (tw != null) tw.$3, if (quote != null) quote];
       return [
         ...candles.take(candles.length - 1),
         Candle(
           time: last.time,
           open: last.open,
-          high: math.max(last.high, math.max(tw?.$2 ?? p, p)),
-          low: math.min(last.low, math.min(tw?.$3 ?? p, p)),
-          close: p,
+          high: highs.reduce(math.max),
+          low: lows.reduce(math.min),
+          close: quote ?? tw?.$4 ?? last.close,
           volume: last.volume,
         ),
       ];
     }
-    // The provider's last bar already closed (the free candle feed lags a
-    // minute or two): extend with bars aggregated from the live tick
-    // stream. Bars built from real ticks are DATA, not fabrication, so the
-    // only limit is tick coverage (~12 min). Gap minutes with no ticks
-    // (e.g. just after app start, before the buffer fills) are skipped,
-    // and the currently forming bar is ALWAYS drawn: from ticks when they
-    // exist, otherwise anchored at the last real close for up to 3 bars of
-    // lag. Beyond that (candle-feed outage) nothing is fabricated.
-    final lagBars =
-        now.difference(last.time).inMilliseconds / bar.inMilliseconds;
-    final k = now.difference(last.time).inMilliseconds ~/ bar.inMilliseconds;
+
+    // The provider's last bar has closed: extend with bars aggregated from
+    // the live tick stream, which is DATA. A window with no ticks keeps its
+    // time gap instead of being invented, and when the buffer is empty the
+    // chart simply ends at the provider's last real bar.
     final out = [...candles];
     var prevClose = last.close;
-    for (var j = 1; j <= k; j++) {
-      final start = last.time.add(bar * j);
-      final isCurrent = j == k;
-      final end = isCurrent
-          ? now.add(const Duration(seconds: 1))
-          : start.add(bar);
-      final tw = buf.ohlc(start, end);
+    var start = last.time.add(bar);
+    while (!start.isAfter(now)) {
+      final end = start.add(bar);
+      final isForming = end.isAfter(now);
+      final tw = buf.ohlc(start, isForming ? windowEnd : end);
       if (tw == null) {
-        if (isCurrent) {
-          if (lagBars > 3) break; // feed outage: fabricate nothing
-        } else {
-          continue; // no ticks for that minute: leave the time gap
-        }
+        if (isForming) break; // no real ticks for the forming window
+        start = end;
+        continue; // leave the gap
       }
-      // Bars connect like a real chart: open is always the previous bar's
-      // close; high/low come from real ticks (plus that anchor); close is
-      // the window's last tick - the live quote for the forming bar.
-      final o = prevClose;
-      final c = isCurrent ? p : tw!.$4;
+      final close = isForming ? (quote ?? tw.$4) : tw.$4;
       out.add(
         Candle(
           time: start,
-          open: o,
-          high: math.max(o, math.max(tw?.$2 ?? c, c)),
-          low: math.min(o, math.min(tw?.$3 ?? c, c)),
-          close: c,
+          open: prevClose,
+          high: math.max(prevClose, math.max(tw.$2, close)),
+          low: math.min(prevClose, math.min(tw.$3, close)),
+          close: close,
           volume: 0,
         ),
       );
-      prevClose = c;
+      prevClose = close;
+      start = end;
     }
     return out;
   }
@@ -772,6 +777,112 @@ class CandleChartPanelState extends State<CandleChartPanel>
     scrollCandles = savedScroll is num && savedScroll.isFinite
         ? savedScroll.toDouble().clamp(-5.0, 100000.0)
         : 0;
+  }
+
+  /// Indicator + signal controls as a bottom sheet.
+  ///
+  /// The Trade page and the fullscreen editor draw the chart chromeless
+  /// (no toolbar), which is why he could not turn indicators on or reach a
+  /// signal reset there (user reports 17 Nov "It's not adding any
+  /// indicator", 19 Nov "The signal is not working properly let's add a
+  /// button to reset the signals according to current market" /
+  /// "Buttons in the sense indicators" / "Button to refresh and remove
+  /// current and add new indicators"). Same toggles as the toolbar menu,
+  /// plus Refresh signals.
+  Future<void> showIndicatorsSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF14203A),
+      showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) {
+          Widget toggle(String label, bool on, VoidCallback flip) =>
+              CheckboxListTile(
+                dense: true,
+                visualDensity: VisualDensity.compact,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: on,
+                title: Text(
+                  label,
+                  style: const TextStyle(color: Colors.white, fontSize: 13),
+                ),
+                onChanged: (_) {
+                  flip();
+                  setSheet(() {});
+                  setState(() {});
+                },
+              );
+          return SafeArea(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (widget.onRefreshSignals != null) ...[
+                    ListTile(
+                      leading: const Icon(Icons.refresh,
+                          color: Color(0xFF2ECC71)),
+                      title: const Text(
+                        'Refresh signals',
+                        style: TextStyle(
+                          color: Color(0xFF2ECC71),
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                        ),
+                      ),
+                      subtitle: const Text(
+                        'Remove current boxes and add new ones for this market',
+                        style: TextStyle(fontSize: 11),
+                      ),
+                      onTap: () async {
+                        Navigator.of(ctx).pop();
+                        final msg = await widget.onRefreshSignals!();
+                        if (!mounted) return;
+                        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                          SnackBar(content: Text(msg)),
+                        );
+                      },
+                    ),
+                    const Divider(height: 1, color: Color(0xFF1A2438)),
+                  ],
+                  toggle('SMA 20', smaOn, () => smaOn = !smaOn),
+                  toggle('SMA 200', sma200On, () => sma200On = !sma200On),
+                  toggle('EMA 9', extraEmas.contains(9),
+                      () => _toggleEma(9)),
+                  toggle('EMA 21', extraEmas.contains(21),
+                      () => _toggleEma(21)),
+                  toggle('EMA $emaPeriod', emaOn, () => emaOn = !emaOn),
+                  toggle('EMA 200', extraEmas.contains(200),
+                      () => _toggleEma(200)),
+                  toggle('RSI $rsiPeriod', rsiOn, () => rsiOn = !rsiOn),
+                  toggle('MACD', macdOn, () => macdOn = !macdOn),
+                  toggle('Bollinger 20 / 2', bollingerOn,
+                      () => bollingerOn = !bollingerOn),
+                  ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.tune,
+                        size: 18, color: Colors.white70),
+                    title: const Text(
+                      'Indicator settings…',
+                      style: TextStyle(color: Colors.white, fontSize: 13),
+                    ),
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      configureIndicators();
+                    },
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  void _toggleEma(int period) {
+    extraEmas.contains(period)
+        ? extraEmas.remove(period)
+        : extraEmas.add(period);
   }
 
   Future<void> configureIndicators() async {
@@ -1659,7 +1770,18 @@ class CandleChartPanelState extends State<CandleChartPanel>
                           ),
                           PopupMenuButton<String>(
                             tooltip: 'Indicators',
-                            onSelected: (v) {
+                            onSelected: (v) async {
+                              if (v == 'refresh_signals') {
+                                final cb = widget.onRefreshSignals;
+                                if (cb == null) return;
+                                final msg = await cb();
+                                if (!mounted) return;
+                                ScaffoldMessenger.maybeOf(context)
+                                    ?.showSnackBar(
+                                  SnackBar(content: Text(msg)),
+                                );
+                                return;
+                              }
                               if (v == 'configure') {
                                 configureIndicators();
                                 return;
@@ -1693,6 +1815,21 @@ class CandleChartPanelState extends State<CandleChartPanel>
                               });
                             },
                             itemBuilder: (_) => [
+                              if (widget.onRefreshSignals != null) ...[
+                                const PopupMenuItem(
+                                  value: 'refresh_signals',
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.refresh,
+                                          size: 18,
+                                          color: Color(0xFF2ECC71)),
+                                      SizedBox(width: 8),
+                                      Text('Refresh signals'),
+                                    ],
+                                  ),
+                                ),
+                                const PopupMenuDivider(),
+                              ],
                               const PopupMenuItem(
                                 value: 'configure',
                                 child: Text('Indicator settings…'),

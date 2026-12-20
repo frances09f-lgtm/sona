@@ -14,6 +14,7 @@ class FullscreenChartPage extends StatefulWidget {
   final bool replayOn;
   final List<SignalZone> signalZones;
   final (int, int)? signalStats;
+  final Future<String> Function()? onRefreshSignals;
 
   /// Floating SELL/BUY pills over the chart (broker reference): the page
   /// reports the side; the caller opens its order flow.
@@ -27,6 +28,7 @@ class FullscreenChartPage extends StatefulWidget {
     this.onTradeSide,
     this.signalZones = const [],
     this.signalStats,
+    this.onRefreshSignals,
     this.livePrice,
     this.rangeMode = false,
     this.initialLayout,
@@ -357,7 +359,16 @@ class _FullscreenChartPageState extends State<FullscreenChartPage> {
                         PopupMenuButton<String>(
                           icon: const Icon(Icons.functions,
                               color: Colors.white70, size: 20),
-                          onSelected: (v) {
+                          onSelected: (v) async {
+                            if (v == 'refresh_signals') {
+                              final cb = widget.onRefreshSignals;
+                              if (cb == null) return;
+                              final msg = await cb();
+                              if (!mounted) return;
+                              ScaffoldMessenger.maybeOf(context)
+                                  ?.showSnackBar(SnackBar(content: Text(msg)));
+                              return;
+                            }
                             if (st == null) return;
                             st.setState(() {
                               switch (v) {
@@ -375,6 +386,20 @@ class _FullscreenChartPageState extends State<FullscreenChartPage> {
                             });
                           },
                           itemBuilder: (_) => [
+                            if (widget.onRefreshSignals != null) ...[
+                              const PopupMenuItem<String>(
+                                value: 'refresh_signals',
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.refresh,
+                                        size: 18, color: Color(0xFF2ECC71)),
+                                    SizedBox(width: 8),
+                                    Text('Refresh signals'),
+                                  ],
+                                ),
+                              ),
+                              const PopupMenuDivider(),
+                            ],
                             _indItem('sma', 'SMA 20', st?.smaOn),
                             _indItem('ema', 'EMA 50', st?.emaOn),
                             _indItem('sma200', 'SMA 200', st?.sma200On),
@@ -518,6 +543,8 @@ class _FullscreenChartPageState extends State<FullscreenChartPage> {
                                   rangeMode: widget.rangeMode,
                                   signalZones: widget.signalZones,
                                   signalStats: widget.signalStats,
+                                  onRefreshSignals:
+                                      widget.onRefreshSignals,
                                 ),
                               ),
                               // symbol + price overlay

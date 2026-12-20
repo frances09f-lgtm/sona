@@ -20,16 +20,18 @@ void main() {
     expect(html, contains('Asia/Kolkata'));
     expect(html, contains('"theme": "dark"'));
     expect(html, contains('by TradingView')); // attribution kept
-    // Seamless XM360-style: no widget chrome at all.
-    expect(html, contains('"hide_top_toolbar": true'));
-    expect(html, contains('"hide_side_toolbar": true'));
-    expect(html, contains('"hide_legend": true'));
+    // The box he asked for (20 Nov 2026): TradingView's own controls kept
+    // - indicator options, legend, timeframes and its fullscreen control.
+    expect(html, contains('"hide_top_toolbar": false'));
+    expect(html, contains('"hide_side_toolbar": false'));
+    expect(html, contains('"hide_legend": false'));
+    expect(html, contains('"studies": ["STD;EMA", "STD;RSI"]'));
     expect(html, contains('"allow_symbol_change": false'));
     expect(html, contains('"save_image": false'));
     expect(html, contains('"calendar": false'));
     expect(html, contains('"hotlist": false'));
     expect(html, contains('"details": false'));
-    expect(html, contains('"withdateranges": false'));
+    expect(html, contains('"withdateranges": true'));
     expect(html, contains('rgba(13, 21, 38, 1)')); // app bg #0D1526
     expect(OandaChart.html(interval: '60'), contains('"interval": "60"'));
   });

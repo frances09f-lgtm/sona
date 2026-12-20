@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import 'market_data_provider.dart';
 import 'models.dart';
+import 'gold_session.dart';
 import 'swissquote_provider.dart' show MarketDataException;
 
 /// Free, no-key real gold candles: PAXG/USDT klines from Binance's public
@@ -80,7 +81,12 @@ class BinanceGoldCandleService implements HistoricalCandleService {
     if (res.statusCode != 200) {
       throw MarketDataException('HTTP ${res.statusCode} from $name');
     }
-    return parseKlines(jsonDecode(res.body));
+    // PAXG trades through the weekend while spot gold is closed, which made
+    // Sona's chart show candles on days his TradingView chart shows as shut
+    // (user reports 15 and 22 Nov 2026). Keep only bars inside gold's real
+    // session; the token's own prices are otherwise left exactly as traded.
+    final bars = parseKlines(jsonDecode(res.body));
+    return clipToGoldSession(bars, (Candle c) => c.time);
   }
 }
 

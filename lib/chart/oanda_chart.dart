@@ -42,14 +42,15 @@ class OandaChart {
   "backgroundColor": "rgba(13, 21, 38, 1)",
   "gridColor": "rgba(147, 163, 189, 0.08)",
   "allow_symbol_change": false,
-  "hide_side_toolbar": true,
-  "hide_top_toolbar": true,
-  "hide_legend": true,
+  "hide_side_toolbar": false,
+  "hide_top_toolbar": false,
+  "hide_legend": false,
   "save_image": false,
   "calendar": false,
   "hotlist": false,
   "details": false,
-  "withdateranges": false,
+  "withdateranges": true,
+  "studies": ["STD;EMA", "STD;RSI"],
   "support_host": "https://www.tradingview.com"
 }
   </script>
@@ -63,7 +64,16 @@ class OandaChart {
 /// offline/retry states (never a blank screen).
 class OandaChartView extends StatefulWidget {
   final String interval;
-  const OandaChartView({super.key, this.interval = '5'});
+
+  /// Fullscreen copy: fills the screen and shows only a close button, so
+  /// the enlarged chart keeps every widget control (indicators, timeframes,
+  /// zoom) that the in-page box has.
+  final bool fullscreen;
+  const OandaChartView({
+    super.key,
+    this.interval = '5',
+    this.fullscreen = false,
+  });
 
   @override
   State<OandaChartView> createState() => _OandaChartViewState();
@@ -110,6 +120,24 @@ class _OandaChartViewState extends State<OandaChartView> {
     }
   }
 
+  /// Opens the same widget fullscreen. The chart is re-created there, so
+  /// TradingView keeps its own zoom/indicator state per view.
+  void _openFullscreen() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          backgroundColor: const Color(0xFF0D1526),
+          body: SafeArea(
+            child: OandaChartView(
+              interval: widget.interval,
+              fullscreen: true,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   void _load() {
     setState(() {
       _loading = true;
@@ -134,6 +162,53 @@ class _OandaChartViewState extends State<OandaChartView> {
         children: [
           if (!_failed && _controller != null)
             WebViewWidget(controller: _controller!),
+          // Fullscreen lives INSIDE the chart box, top-right, like his
+          // TradingView reference (user request 20 Nov 2026: "I can't
+          // maximize or zoom in it" -> fullscreen button inside the box).
+          if (!widget.fullscreen)
+            Positioned(
+              top: 6,
+              right: 6,
+              child: Material(
+                color: const Color(0xCC0D1526),
+                borderRadius: BorderRadius.circular(8),
+                child: InkWell(
+                  key: const ValueKey('oanda-fullscreen'),
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: _openFullscreen,
+                  child: const Padding(
+                    padding: EdgeInsets.all(6),
+                    child: Icon(
+                      Icons.fullscreen,
+                      size: 20,
+                      color: Color(0xFF93A3BD),
+                    ),
+                  ),
+                ),
+              ),
+            )
+          else
+            Positioned(
+              top: 6,
+              right: 6,
+              child: Material(
+                color: const Color(0xCC0D1526),
+                borderRadius: BorderRadius.circular(8),
+                child: InkWell(
+                  key: const ValueKey('oanda-fullscreen-close'),
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => Navigator.of(context).maybePop(),
+                  child: const Padding(
+                    padding: EdgeInsets.all(6),
+                    child: Icon(
+                      Icons.close,
+                      size: 20,
+                      color: Color(0xFF93A3BD),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           if (_loading && !_failed)
             const Center(
               child: Column(
