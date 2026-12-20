@@ -1,0 +1,24 @@
+name: Sona 1.2.49 APK relay
+on:
+  push:
+    branches: [fix/1.2.47-six-asks]
+jobs:
+  relay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sona-release-apk
+          run-id: 50609347054
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: apk
+      - name: Hash and hand over to a no-sign-in host
+        run: |
+          set -uo pipefail
+          ls -la apk
+          sha256sum apk/Sona.apk
+          echo "--- upload ---"
+          curl -sS --max-time 240 -F "file=@apk/Sona.apk" https://upload.gofile.io/uploadfile | tee /tmp/up.json || echo "upload failed"
+          echo "--- link ---"
+          cat /tmp/up.json
