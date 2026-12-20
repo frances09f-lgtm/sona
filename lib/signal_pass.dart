@@ -5,6 +5,7 @@ import 'market_data/market_data_config.dart';
 import 'market_data/models.dart';
 import 'market_data/swissquote_provider.dart';
 import 'market_data/twelve_data_candles.dart';
+import 'market_data/binance_gold_candles.dart';
 import 'signal_status.dart';
 import 'signal_zones.dart';
 import 'user_api_keys.dart';
@@ -92,6 +93,18 @@ class SignalPass {
         lastQualMsKey, nowMs ?? DateTime.now().millisecondsSinceEpoch);
   }
 
+  /// Candles for the worker: real XAU/USD from Twelve Data when a key is
+  /// saved, otherwise the free gold-token feed the chart already uses, so
+  /// automatic boxes keep coming while the app is closed without a key.
+  static Future<List<Candle>> _defaultCandles() async {
+    if (MarketDataConfig.apiKey.isNotEmpty) {
+      return TwelveDataCandleService(apiKey: MarketDataConfig.apiKey)
+          .fetchCandles(Instrument.xauUsd, interval: '15min', limit: 60);
+    }
+    return BinanceGoldCandleService()
+        .fetchCandles(Instrument.xauUsd, interval: '15min', limit: 60);
+  }
+
   static Future<double?> _defaultMid() async {
     try {
       final q = await SwissquoteQuoteProvider().fetchQuote(Instrument.xauUsd);
@@ -129,9 +142,7 @@ class SignalPass {
     }
     List<Candle> candles;
     try {
-      candles = await (candleFetcher?.call() ??
-          TwelveDataCandleService(apiKey: MarketDataConfig.apiKey)
-              .fetchCandles(Instrument.xauUsd, interval: '15min', limit: 60));
+      candles = await (candleFetcher?.call() ?? _defaultCandles());
     } catch (_) {
       await SignalStatus.record(prefs,
           path: 'worker', outcome: 'no_candles', nowMs: now);
