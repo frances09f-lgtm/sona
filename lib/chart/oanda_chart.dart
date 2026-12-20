@@ -10,9 +10,33 @@ class OandaChart {
   static const symbol = 'OANDA:XAUUSD';
   static const prefsKey = 'tj_chart_mode'; // 'oanda' | 'sona'
 
+  /// Studies the in-box Indicators control can switch on. Ids are
+  /// TradingView's own; the widget only takes them when it is created, so a
+  /// change reloads the widget with the new list.
+  static const studies = <(String, String)>[
+    ('STD;EMA', 'EMA 9'),
+    ('STD;RSI', 'RSI 14'),
+    ('STD;MACD', 'MACD'),
+    ('STD;BB', 'Bollinger'),
+    ('STD;Volume', 'Volume'),
+  ];
+
+  /// Default studies, the same two the box showed before.
+  static const defaultStudyIds = ['STD;EMA', 'STD;RSI'];
+
   /// HTML for the official TradingView Advanced Real-Time Chart widget.
-  static String html({String interval = '5'}) =>
-      '''
+  ///
+  /// Chrome stripped (his choice, 20 Dec 2026): no top toolbar, no left
+  /// drawing rail, no legend and no date-range bar, so the chart is just the
+  /// candles on Sona's own surface. Indicators are added from Sona's own
+  /// compact control, which passes [studyIds] here. The "by TradingView"
+  /// credit stays: TradingView's widget terms require it.
+  static String html({
+    String interval = '5',
+    List<String> studyIds = defaultStudyIds,
+  }) {
+    final studiesJson = studyIds.map((id) => '"$id"').join(', ');
+    return '''
 <!DOCTYPE html>
 <html>
 <head>
@@ -42,15 +66,15 @@ class OandaChart {
   "backgroundColor": "rgba(13, 21, 38, 1)",
   "gridColor": "rgba(147, 163, 189, 0.05)",
   "allow_symbol_change": false,
-  "hide_side_toolbar": false,
-  "hide_top_toolbar": false,
-  "hide_legend": false,
+  "hide_side_toolbar": true,
+  "hide_top_toolbar": true,
+  "hide_legend": true,
   "save_image": false,
   "calendar": false,
   "hotlist": false,
   "details": false,
-  "withdateranges": true,
-  "studies": ["STD;EMA", "STD;RSI"],
+  "withdateranges": false,
+  "studies": [$studiesJson],
   "support_host": "https://www.tradingview.com"
 }
   </script>
@@ -58,6 +82,7 @@ class OandaChart {
 </body>
 </html>
 ''';
+  }
 }
 
 /// WebView hosting the OANDA TradingView widget, with loading and
@@ -65,14 +90,17 @@ class OandaChart {
 class OandaChartView extends StatefulWidget {
   final String interval;
 
-  /// Fullscreen copy: fills the screen and shows only a close button, so
-  /// the enlarged chart keeps every widget control (indicators, timeframes,
-  /// zoom) that the in-page box has.
+  /// Fullscreen copy: fills the screen and shows only a close button.
   final bool fullscreen;
+
+  /// TradingView studies to switch on. The widget only reads them when it
+  /// is created, so changing the list reloads it.
+  final List<String> studyIds;
   const OandaChartView({
     super.key,
     this.interval = '5',
     this.fullscreen = false,
+    this.studyIds = OandaChart.defaultStudyIds,
   });
 
   @override
@@ -83,6 +111,97 @@ class _OandaChartViewState extends State<OandaChartView> {
   WebViewController? _controller;
   bool _loading = true;
   bool _failed = false;
+  late List<String> _studies = List<String>.of(widget.studyIds);
+
+  /// Compact in-box Indicators control, styled like Sona's own pills: the
+  /// TradingView toolbar is hidden (his choice, 20 Dec 2026), so this is
+  /// where indicators are switched on.
+  Future<void> _pickStudies() async {
+    final picked = await showModalBottomSheet<List<String>>(
+      context: context,
+      backgroundColor: const Color(0xFF14203A),
+      showDragHandle: true,
+      builder: (ctx) {
+        final chosen = List<String>.of(_studies);
+        return StatefulBuilder(
+          builder: (ctx, setSheet) => SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(18, 0, 18, 6),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Indicators',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+                for (final (id, label) in OandaChart.studies)
+                  CheckboxListTile(
+                    dense: true,
+                    visualDensity: VisualDensity.compact,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    value: chosen.contains(id),
+                    title: Text(
+                      label,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                      ),
+                    ),
+                    onChanged: (v) {
+                      setSheet(() {
+                        if (v == true) {
+                          chosen.add(id);
+                        } else {
+                          chosen.remove(id);
+                        }
+                      });
+                    },
+                  ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 4, 18, 12),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextButton(
+                          onPressed: () => Navigator.of(ctx).pop(),
+                          child: const Text('Cancel'),
+                        ),
+                      ),
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: () => Navigator.of(ctx).pop(chosen),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFF2ECC71),
+                            foregroundColor: Colors.black,
+                          ),
+                          child: const Text('Apply'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (picked == null || !mounted) return;
+    if (picked.length == _studies.length &&
+        picked.every(_studies.contains)) {
+      return;
+    }
+    setState(() => _studies = picked);
+    _load();
+  }
 
   @override
   void initState() {
@@ -143,7 +262,9 @@ class _OandaChartViewState extends State<OandaChartView> {
       _loading = true;
       _failed = false;
     });
-    _controller?.loadHtmlString(OandaChart.html(interval: widget.interval));
+    _controller?.loadHtmlString(
+      OandaChart.html(interval: widget.interval, studyIds: _studies),
+    );
   }
 
   @override
@@ -162,9 +283,31 @@ class _OandaChartViewState extends State<OandaChartView> {
         children: [
           if (!_failed && _controller != null)
             WebViewWidget(controller: _controller!),
-          // Fullscreen lives INSIDE the chart box, top-right, like his
-          // TradingView reference (user request 20 Nov 2026: "I can't
-          // maximize or zoom in it" -> fullscreen button inside the box).
+          // Indicators + fullscreen live INSIDE the chart box, top-right,
+          // in Sona's own style (his choice 20 Dec 2026: keep TradingView's
+          // data, drop its chrome, keep a compact Indicators control).
+          if (!widget.fullscreen)
+            Positioned(
+              top: 6,
+              right: 42,
+              child: Material(
+                color: const Color(0xCC0D1526),
+                borderRadius: BorderRadius.circular(8),
+                child: InkWell(
+                  key: const ValueKey('oanda-indicators'),
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: _pickStudies,
+                  child: const Padding(
+                    padding: EdgeInsets.all(6),
+                    child: Icon(
+                      Icons.tune,
+                      size: 20,
+                      color: Color(0xFF93A3BD),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           if (!widget.fullscreen)
             Positioned(
               top: 6,

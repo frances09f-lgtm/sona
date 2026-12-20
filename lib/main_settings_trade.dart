@@ -317,6 +317,10 @@ class _TradeTabState extends State<TradeTab> {
   // full-bleed chart; changing it reloads the widget interval.
   String oandaInterval = '5';
 
+  /// Indicators switched on in the OANDA box (his choice 20 Dec 2026:
+  /// keep TradingView's data, drop its chrome, use Sona's own control).
+  List<String> oandaStudies = List<String>.of(OandaChart.defaultStudyIds);
+
   /// True while the loaded candle feed is spot XAU/USD (Twelve Data or
   /// tick-built). False for the keyless gold-token proxy, whose bars must
   /// not be mixed with the spot quote.
@@ -1196,7 +1200,10 @@ class _TradeTabState extends State<TradeTab> {
                     child: Stack(
                       children: [
                         Positioned.fill(
-                          child: OandaChartView(interval: oandaInterval),
+                          child: OandaChartView(
+                            interval: oandaInterval,
+                            studyIds: oandaStudies,
+                          ),
                         ),
                         _openTradeChips(),
                       ],

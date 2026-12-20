@@ -1,3 +1,16 @@
+# Sona 1.2.50 (test build)
+
+## Trade tab: TradingView data, Sona look (his choice 20 Dec)
+- The OANDA box no longer shows TradingView's top toolbar, left drawing
+  rail, legend or date-range bar. The chart is the candles on Sona's own
+  surface, with the required "by TradingView" credit kept.
+- A compact Indicators control sits inside the box, top-right, in Sona's
+  style (EMA 9, RSI 14, MACD, Bollinger, Volume) and the fullscreen button
+  stays next to it. OANDA remains the default mode.
+- Sona's own chart and the signal boxes are untouched.
+
+## Everything in 1.2.49
+
 # Sona 1.2.49 (test build)
 
 ## No PIN, no lock, anywhere
