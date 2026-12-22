@@ -46,7 +46,7 @@ class OandaChart {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <style>
-  html, body { margin:0; padding:0; height:100%; background:#0D1526; overflow:hidden; }
+  html, body { margin:0; padding:0; height:100%; background:#0E0F15; overflow:hidden; }
   .tradingview-widget-container { height:100%; width:100%; position:relative; }
   .tradingview-widget-container__widget { height:100%; width:100%; }
   .tradingview-widget-copyright { position:absolute; left:10px; bottom:4px; font-size:10px; font-family:sans-serif; color:#5b6b87; }
@@ -66,7 +66,7 @@ class OandaChart {
   "theme": "dark",
   "style": "1",
   "locale": "en",
-  "backgroundColor": "rgba(13, 21, 38, 1)",
+  "backgroundColor": "rgba(14, 15, 21, 1)",
   "gridColor": "rgba(147, 163, 189, 0.05)",
   "allow_symbol_change": false,
   "hide_side_toolbar": true,
@@ -212,7 +212,7 @@ class _OandaChartViewState extends State<OandaChartView> {
     try {
       _controller = WebViewController()
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
-        ..setBackgroundColor(const Color(0xFF0D1526))
+        ..setBackgroundColor(const Color(0xFF0E0F15))
         ..setNavigationDelegate(
           NavigationDelegate(
             onPageStarted: (_) {
@@ -248,7 +248,7 @@ class _OandaChartViewState extends State<OandaChartView> {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => Scaffold(
-          backgroundColor: const Color(0xFF0D1526),
+          backgroundColor: const Color(0xFF0E0F15),
           body: SafeArea(
             child: OandaChartView(
               interval: widget.interval,
@@ -280,7 +280,7 @@ class _OandaChartViewState extends State<OandaChartView> {
   Widget build(BuildContext context) {
     return Container(
       key: const ValueKey('oanda-chart'),
-      color: const Color(0xFF0D1526),
+      color: const Color(0xFF0E0F15),
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -294,7 +294,7 @@ class _OandaChartViewState extends State<OandaChartView> {
               top: 6,
               right: 42,
               child: Material(
-                color: const Color(0xCC0D1526),
+                color: const Color(0xCC0E0F15),
                 borderRadius: BorderRadius.circular(8),
                 child: InkWell(
                   key: const ValueKey('oanda-indicators'),
@@ -316,7 +316,7 @@ class _OandaChartViewState extends State<OandaChartView> {
               top: 6,
               right: 6,
               child: Material(
-                color: const Color(0xCC0D1526),
+                color: const Color(0xCC0E0F15),
                 borderRadius: BorderRadius.circular(8),
                 child: InkWell(
                   key: const ValueKey('oanda-fullscreen'),
@@ -338,7 +338,7 @@ class _OandaChartViewState extends State<OandaChartView> {
               top: 6,
               right: 6,
               child: Material(
-                color: const Color(0xCC0D1526),
+                color: const Color(0xCC0E0F15),
                 borderRadius: BorderRadius.circular(8),
                 child: InkWell(
                   key: const ValueKey('oanda-fullscreen-close'),

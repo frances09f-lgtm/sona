@@ -384,7 +384,8 @@ class _TradeTabState extends State<TradeTab> {
     );
   }
 
-  /// One XM360-style timeframe selector row (white selected pill).
+  /// Timeframe chips in the approved preview's style: the selected one is
+  /// a surface3 pill with ink text, not an XM360 white pill.
   Widget _oandaTimeframeRow() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(18, 6, 18, 2),
@@ -403,16 +404,16 @@ class _TradeTabState extends State<TradeTab> {
                 ),
                 decoration: BoxDecoration(
                   color: oandaInterval == code
-                      ? Colors.white
+                      ? O.surface3
                       : Colors.transparent,
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
                   label,
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: oandaInterval == code ? Colors.black : cDim,
+                    color: oandaInterval == code ? O.on : O.onDim,
                   ),
                 ),
               ),

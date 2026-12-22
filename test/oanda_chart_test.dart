@@ -40,7 +40,7 @@ void main() {
     expect(html, contains('"hotlist": false'));
     expect(html, contains('"details": false'));
     expect(html, contains('"withdateranges": false'));
-    expect(html, contains('rgba(13, 21, 38, 1)')); // app bg #0D1526
+    expect(html, contains('rgba(14, 15, 21, 1)')); // app bg #0E0F15 (Orion)
     expect(OandaChart.html(interval: '60'), contains('"interval": "60"'));
   });
 
