@@ -156,48 +156,40 @@ class OrionDock extends StatelessWidget {
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () => onTap(i),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 350),
+                  child: AnimatedScale(
+                    duration: const Duration(milliseconds: 220),
                     curve: O.popCurve,
-                    padding: const EdgeInsets.symmetric(vertical: 7),
-                    decoration: BoxDecoration(
-                      color: selected == i ? O.primary : Colors.transparent,
-                      borderRadius: O.pill,
-                      // Same list length in both states: lerping a shadow
-                      // list against null throws in BoxDecoration.lerp.
-                      boxShadow: [
-                        BoxShadow(
-                          color: selected == i
-                              ? const Color(0x737478F8)
-                              : const Color(0x00000000),
-                          blurRadius: 18,
-                          offset: const Offset(0, 6),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Badge(
-                          isLabelVisible: (badges[i] ?? 0) > 0,
-                          backgroundColor: O.red,
-                          label: Text('${badges[i]}'),
-                          child: Icon(
-                            items[i].$1,
-                            size: 21,
-                            color: selected == i ? Colors.white : O.onDim,
+                    scale: selected == i ? 1.0 : 0.96,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 7),
+                      decoration: BoxDecoration(
+                        color: selected == i ? O.primary : Colors.transparent,
+                        borderRadius: O.pill,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Badge(
+                            isLabelVisible: (badges[i] ?? 0) > 0,
+                            backgroundColor: O.red,
+                            label: Text('${badges[i]}'),
+                            child: Icon(
+                              items[i].$1,
+                              size: 21,
+                              color: selected == i ? Colors.white : O.onDim,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          items[i].$2,
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            color: selected == i ? Colors.white : O.onDim,
+                          const SizedBox(height: 3),
+                          Text(
+                            items[i].$2,
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: selected == i ? Colors.white : O.onDim,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
