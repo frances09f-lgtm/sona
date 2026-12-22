@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: a10c5e80
+          ref: fix/1.2.51-tv-no-indicators
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
