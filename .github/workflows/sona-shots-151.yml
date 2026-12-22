@@ -1,0 +1,98 @@
+name: Sona 1.2.51 full-screen Trade captures
+on:
+  push:
+    branches: [capture/1.2.51]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-x64:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      TZ: Asia/Kolkata
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: a10c5e80
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.47.6'
+      - name: Restore signing keystore
+        run: |
+          echo "${{ secrets.ORO_KEYSTORE_BASE64 }}" | base64 -d > $RUNNER_TEMP/oro-release.jks
+          cat >> android/gradle.properties <<GP
+          ORO_KEYSTORE_FILE=$RUNNER_TEMP/oro-release.jks
+          ORO_KEYSTORE_PASSWORD=${{ secrets.ORO_KEYSTORE_PASSWORD }}
+          ORO_KEY_ALIAS=${{ secrets.ORO_KEY_ALIAS }}
+          ORO_KEY_PASSWORD=${{ secrets.ORO_KEY_PASSWORD }}
+          GP
+      - run: flutter pub get
+      - run: flutter build apk --release --target-platform android-x64
+      - run: cp build/app/outputs/flutter-apk/app-release.apk /tmp/sona-151-x64.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sona-151-x64
+          path: /tmp/sona-151-x64.apk
+  capture:
+    needs: build-x64
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TZ: Asia/Kolkata
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sona-151-x64
+          path: /tmp/apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Boot emulator, open Trade, capture box and fullscreen
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            mkdir -p /tmp/shots
+            adb install -r /tmp/apk/sona-151-x64.apk
+            adb shell pm grant com.ambi.gold_paper_trading android.permission.POST_NOTIFICATIONS || true
+            adb shell monkey -p com.ambi.gold_paper_trading -c android.intent.category.LAUNCHER 1 || true
+            for i in $(seq 1 24); do adb shell dumpsys activity activities | grep -E "ResumedActivity" | grep -q com.ambi.gold_paper_trading && break; sleep 5; done; true
+            sleep 12
+            SIZE=$(adb shell wm size | awk -F' ' '{print $NF}')
+            W=${SIZE%x*}; H=${SIZE#*x}
+            echo "screen $W x $H"
+            adb shell input tap $((W/2)) $((H-60))
+            sleep 25
+            adb exec-out screencap -p > /tmp/shots/01-trade-box.png
+            adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+            adb pull /sdcard/ui.xml /tmp/shots/ui.xml >/dev/null 2>&1 || true
+            for i in 1 2 3; do
+              case $i in
+                1) X=$((W-60));  Y=$((H*24/100));;
+                2) X=$((W-60));  Y=$((H*28/100));;
+                3) X=$((W-60));  Y=$((H*20/100));;
+              esac
+              adb shell input tap $X $Y
+              sleep 6
+              adb exec-out screencap -p > /tmp/shots/0$((i+1))-fullscreen-try$i.png
+              adb shell input keyevent 4
+              sleep 3
+            done
+            adb logcat -d -t 300 > /tmp/shots/logcat.txt || true
+            ls -la /tmp/shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trade-captures
+          path: /tmp/shots/
