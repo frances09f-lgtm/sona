@@ -1997,17 +1997,15 @@ class HomeTab extends StatelessWidget {
                   margin: const EdgeInsets.fromLTRB(18, 10, 18, 0),
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
+                    // Approved preview `.hero`: primary-dim to surface at
+                    // 140deg, not the old magenta-to-blue XM360 banner.
                     gradient: const LinearGradient(
-                      colors: [
-                        Color(0xFF8E1458),
-                        Color(0xFF3B1470),
-                        Color(0xFF101A8F),
-                        Color(0xFF0017C8),
-                      ],
-                      begin: Alignment.centerLeft,
-                      end: Alignment.centerRight,
+                      colors: [O.primaryDim, O.surface],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
                     ),
-                    borderRadius: BorderRadius.circular(26),
+                    border: Border.all(color: O.outline),
+                    borderRadius: BorderRadius.circular(O.rXl),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

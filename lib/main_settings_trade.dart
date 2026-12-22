@@ -433,8 +433,9 @@ class _TradeTabState extends State<TradeTab> {
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 7),
             decoration: BoxDecoration(
-              color: selected ? Colors.white : const Color(0xFF1A2438),
-              borderRadius: BorderRadius.circular(20),
+              color: selected ? O.surface3 : O.surface2,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: O.outline),
             ),
             child: Center(
               child: Text(
@@ -442,7 +443,7 @@ class _TradeTabState extends State<TradeTab> {
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
-                  color: selected ? Colors.black : cDim,
+                  color: selected ? O.on : O.onDim,
                 ),
               ),
             ),
@@ -864,15 +865,15 @@ class _TradeTabState extends State<TradeTab> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
-          color: selected ? Colors.white : Colors.transparent,
-          borderRadius: BorderRadius.circular(14),
+          color: selected ? O.surface3 : Colors.transparent,
+          borderRadius: BorderRadius.circular(999),
         ),
         child: Text(
           r.label,
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w600,
-            color: selected ? Colors.black : cDim,
+            color: selected ? O.on : O.onDim,
           ),
         ),
       ),
