@@ -163,15 +163,17 @@ class OrionDock extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: selected == i ? O.primary : Colors.transparent,
                       borderRadius: O.pill,
-                      boxShadow: selected == i
-                          ? const [
-                              BoxShadow(
-                                color: Color(0x737478F8),
-                                blurRadius: 18,
-                                offset: Offset(0, 6),
-                              ),
-                            ]
-                          : null,
+                      // Same list length in both states: lerping a shadow
+                      // list against null throws in BoxDecoration.lerp.
+                      boxShadow: [
+                        BoxShadow(
+                          color: selected == i
+                              ? const Color(0x737478F8)
+                              : const Color(0x00000000),
+                          blurRadius: 18,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
