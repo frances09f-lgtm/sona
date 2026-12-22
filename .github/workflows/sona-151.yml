@@ -44,6 +44,30 @@ jobs:
           flutter test test/oanda_chart_test.dart
           flutter test test/zz_tv_html_capture_test.dart
           ls -la preview
+      - name: Render the approved Orion preview at phone size (for side-by-side)
+        continue-on-error: true
+        run: |
+          python3 - <<'PY2'
+          import pathlib, re
+          src = pathlib.Path('tool/orion-preview.html').read_text()
+          tabs = ['trade', 'port', 'add', 'stats', 'ai']
+          for t in tabs:
+              s = src
+              # exactly one screen visible, matching dock highlight
+              s = re.sub(r'class="tab( on)?" id="t-[a-z]+"', 'class="tab" id="t-%s"' % t, s)
+              s = s.replace('class="tab" id="t-%s"' % t, 'class="tab on" id="t-%s"' % t)
+              s = re.sub(r'<button class="on" data-t="[a-z]+">', '<button data-t="%s">' % t, s)
+              s = s.replace('<button data-t="%s">' % t, '<button class="on" data-t="%s">' % t)
+              pathlib.Path('preview/orion-%s.html' % t).write_text(s)
+          print('variants written')
+          PY2
+          for t in trade port add stats ai; do
+            google-chrome --headless=new --disable-gpu --no-sandbox \
+              --window-size=390,844 --force-device-scale-factor=2 \
+              --virtual-time-budget=4000 \
+              --screenshot=preview/orion-$t.png "file://$PWD/preview/orion-$t.html" || true
+          done
+          ls -la preview
       - name: Screenshot the TradingView box in Chrome (candles only check)
         continue-on-error: true
         run: |
