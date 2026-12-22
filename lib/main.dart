@@ -1668,7 +1668,7 @@ class XmTopBar extends StatelessWidget {
             ),
             const Spacer(),
           ],
-          if (balancePill && !brand)
+          if (!brand && balancePill)
             Container(
               padding: const EdgeInsets.fromLTRB(7, 6, 13, 6),
               decoration: BoxDecoration(
@@ -1710,7 +1710,7 @@ class XmTopBar extends StatelessWidget {
                 ],
               ),
             )
-          else
+          else if (!brand)
             Text(
               title ?? '',
               style: const TextStyle(
