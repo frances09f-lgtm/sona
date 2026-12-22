@@ -77,19 +77,12 @@ jobs:
             adb exec-out screencap -p > /tmp/shots/01-trade-box.png
             adb shell uiautomator dump /sdcard/ui.xml
             adb pull /sdcard/ui.xml /tmp/shots/ui-trade.xml
-            adb shell input tap 1010 430
-            sleep 8
+            adb shell input tap 1015 490
+            sleep 10
             adb exec-out screencap -p > /tmp/shots/02-fullscreen-a.png
-            adb shell input keyevent 4
-            sleep 5
-            adb shell input tap 1010 530
-            sleep 8
+            adb shell input tap 1015 500
+            sleep 10
             adb exec-out screencap -p > /tmp/shots/03-fullscreen-b.png
-            adb shell input keyevent 4
-            sleep 5
-            adb shell input tap 1010 340
-            sleep 8
-            adb exec-out screencap -p > /tmp/shots/04-fullscreen-c.png
             adb logcat -d -t 200 > /tmp/shots/logcat.txt
             ls -la /tmp/shots
       - uses: actions/upload-artifact@v4

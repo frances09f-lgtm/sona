@@ -29,6 +29,8 @@ void main() {
     // His rule (22 Dec 2026): no indicator drawn on load, no moving average
     // over the price and no lower study pane. Plain candles only.
     expect(html, contains('"studies": []'));
+    // The widget draws a volume pane on mobile unless told not to.
+    expect(html, contains('"hide_volume": true'));
     expect(OandaChart.defaultStudyIds, isEmpty);
     expect(
       OandaChart.html(studyIds: const ['STD;MACD', 'STD;Volume']),

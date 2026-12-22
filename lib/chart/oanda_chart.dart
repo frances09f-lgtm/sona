@@ -78,6 +78,7 @@ class OandaChart {
   "details": false,
   "withdateranges": false,
   "studies": [$studiesJson],
+  "hide_volume": true,
   "support_host": "https://www.tradingview.com"
 }
   </script>
