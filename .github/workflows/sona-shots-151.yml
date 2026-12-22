@@ -65,35 +65,28 @@ jobs:
           script: |
             mkdir -p /tmp/shots
             adb install -r /tmp/apk/sona-x64.apk
-            adb shell pm grant com.ambi.gold_paper_trading android.permission.POST_NOTIFICATIONS || true
-            adb shell monkey -p com.ambi.gold_paper_trading -c android.intent.category.LAUNCHER 1 || true
+            adb shell pm grant com.ambi.gold_paper_trading android.permission.POST_NOTIFICATIONS
+            adb shell monkey -p com.ambi.gold_paper_trading -c android.intent.category.LAUNCHER 1
             sleep 18
-            SIZE=$(adb shell wm size | awk -F' ' '{print $NF}')
-            W=${SIZE%x*}
-            H=${SIZE#*x}
-            echo "screen $W x $H"
-            on_trade() {
-              adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-              adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || true
-              grep -q 'SELL' /tmp/ui.xml
-            }
-            adb shell input tap $((W/2)) $((H-240)); sleep 6
-            on_trade || adb shell input tap $((W/2)) $((H-200)); sleep 6
-            on_trade || adb shell input tap $((W/2)) $((H-280)); sleep 6
-            on_trade && echo "ON TRADE TAB" || echo "STILL NOT ON TRADE"
-            sleep 22
+            adb shell input tap 540 2160
+            sleep 28
             adb exec-out screencap -p > /tmp/shots/01-trade-box.png
-            adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-            adb pull /sdcard/ui.xml /tmp/shots/ui-trade.xml >/dev/null 2>&1 || true
-            adb shell input tap $((W-70)) $((H*18/100)); sleep 7
+            adb shell uiautomator dump /sdcard/ui.xml
+            adb pull /sdcard/ui.xml /tmp/shots/ui-trade.xml
+            adb shell input tap 1010 430
+            sleep 8
             adb exec-out screencap -p > /tmp/shots/02-fullscreen-a.png
-            adb shell input keyevent 4; sleep 4
-            adb shell input tap $((W-70)) $((H*22/100)); sleep 7
+            adb shell input keyevent 4
+            sleep 5
+            adb shell input tap 1010 530
+            sleep 8
             adb exec-out screencap -p > /tmp/shots/03-fullscreen-b.png
-            adb shell input keyevent 4; sleep 4
-            adb shell input tap $((W-70)) $((H*14/100)); sleep 7
+            adb shell input keyevent 4
+            sleep 5
+            adb shell input tap 1010 340
+            sleep 8
             adb exec-out screencap -p > /tmp/shots/04-fullscreen-c.png
-            adb logcat -d -t 200 > /tmp/shots/logcat.txt || true
+            adb logcat -d -t 200 > /tmp/shots/logcat.txt
             ls -la /tmp/shots
       - uses: actions/upload-artifact@v4
         if: always()
