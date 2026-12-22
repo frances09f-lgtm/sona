@@ -1299,7 +1299,7 @@ class AppState extends ChangeNotifier {
 
 ThemeData buildAppTheme() => ThemeData(
   brightness: Brightness.dark,
-  fontFamily: 'Roboto',
+  fontFamily: 'Inter',
   scaffoldBackgroundColor: cBg,
   colorScheme: const ColorScheme.dark(
     surface: cCard,
@@ -1307,7 +1307,7 @@ ThemeData buildAppTheme() => ThemeData(
     secondary: cAccent,
     error: cRed,
     onSurface: Colors.white,
-    onPrimary: Color(0xFF0D1526),
+    onPrimary: Color(0xFF0E0F15),
   ),
   appBarTheme: const AppBarTheme(
     backgroundColor: cBg,
@@ -1323,7 +1323,7 @@ ThemeData buildAppTheme() => ThemeData(
   cardTheme: CardThemeData(
     color: cCard,
     elevation: 0,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
   ),
   dividerColor: cBorder,
   navigationBarTheme: NavigationBarThemeData(
@@ -1484,7 +1484,7 @@ class _RootState extends State<Root> with WidgetsBindingObserver {
                       MarketsTab(app: app, goTab: _goTab),
                       Column(
                         children: [
-                          XmTopBar(app: app, balancePill: true),
+                          XmTopBar(app: app, balancePill: true, brand: true),
                           Expanded(
                             child: TradeTab(
                               key: tradeKey,
@@ -1594,11 +1594,15 @@ class XmTopBar extends StatelessWidget {
   final AppState app;
   final String? title;
   final bool balancePill;
+
+  /// Orion header: gradient logo tile, "Sona" and the preview's subtitle line.
+  final bool brand;
   const XmTopBar({
     super.key,
     required this.app,
     this.title,
     this.balancePill = false,
+    this.brand = false,
   });
 
   @override
@@ -1607,7 +1611,58 @@ class XmTopBar extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(18, 8, 10, 2),
       child: Row(
         children: [
-          if (balancePill)
+          if (brand) ...[
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                gradient: const LinearGradient(
+                  colors: [O.primary, O.gold],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x597478F8),
+                    blurRadius: 16,
+                    offset: Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: const Icon(
+                Icons.candlestick_chart,
+                size: 22,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  'Sona',
+                  style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
+                    color: O.on,
+                  ),
+                ),
+                const Text(
+                  'Gold paper trading · journal',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
+                    color: O.onDim,
+                  ),
+                ),
+              ],
+            ),
+            const Spacer(),
+          ],
+          if (balancePill && !brand)
             Container(
               padding: const EdgeInsets.fromLTRB(7, 6, 13, 6),
               decoration: BoxDecoration(
@@ -1783,14 +1838,20 @@ class XmPills extends StatelessWidget {
 }
 
 Widget xmSectionTitle(String title, {VoidCallback? onTap}) => Padding(
-  padding: const EdgeInsets.fromLTRB(18, 14, 18, 8),
+  padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
   child: GestureDetector(
     onTap: onTap,
     child: Row(
       children: [
+        // Approved preview `.lbl`: 11px uppercase, letterspaced, dim.
         Text(
-          title,
-          style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
+          title.toUpperCase(),
+          style: const TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.9,
+            color: O.onDim,
+          ),
         ),
         const Spacer(),
         if (onTap != null)
@@ -1986,7 +2047,7 @@ class HomeTab extends StatelessWidget {
     final pnlToday = app.realizedToday();
     return Column(
       children: [
-        XmTopBar(app: app, title: 'Sona'),
+        XmTopBar(app: app, title: 'Sona', brand: true),
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.only(bottom: 14),
@@ -2357,7 +2418,7 @@ class _MarketsTabState extends State<MarketsTab> {
     final live = app.priceOk;
     return Column(
       children: [
-        XmTopBar(app: app, balancePill: true),
+        XmTopBar(app: app, balancePill: true, brand: true),
         Padding(
           padding: const EdgeInsets.fromLTRB(18, 8, 10, 2),
           child: Row(
@@ -2411,7 +2472,9 @@ class _MarketsTabState extends State<MarketsTab> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [SizedBox(height: 10), SessionsStrip()],
                   )
-                : Column(
+                : OrionCard(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Column(
                     children: [
                       _row(
                         'GOLD',
@@ -2452,6 +2515,7 @@ class _MarketsTabState extends State<MarketsTab> {
                       const SizedBox(height: 10),
                       const SessionsStrip(),
                     ],
+                  ),
                   ),
           ),
         ),
@@ -2523,7 +2587,7 @@ class _MoreTabState extends State<MoreTab> {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        XmTopBar(app: app, title: 'More'),
+        XmTopBar(app: app, title: 'More', brand: true),
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.only(bottom: 14),

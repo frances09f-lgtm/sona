@@ -19,9 +19,13 @@ import 'package:sona/sessions.dart';
 Future<void> loadFonts() async {
   final roboto = FontLoader('Roboto')
     ..addFont(rootBundle.load('assets/fonts/Roboto.ttf'));
+  final inter = FontLoader('Inter')
+    ..addFont(rootBundle.load('assets/fonts/Inter-400.ttf'))
+    ..addFont(rootBundle.load('assets/fonts/Inter-600.ttf'))
+    ..addFont(rootBundle.load('assets/fonts/Inter-800.ttf'));
   final icons = FontLoader('MaterialIcons')
     ..addFont(rootBundle.load('assets/fonts/MaterialIcons-Regular.otf'));
-  await Future.wait([roboto.load(), icons.load()]);
+  await Future.wait([roboto.load(), inter.load(), icons.load()]);
 }
 
 // Golden fixtures use local wall-clock times so timestamps render identically
