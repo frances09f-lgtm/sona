@@ -1637,7 +1637,7 @@ class XmTopBar extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-            const Flexible(
+            const Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -1666,7 +1666,6 @@ class XmTopBar extends StatelessWidget {
                 ],
               ),
             ),
-            const Spacer(),
           ],
           if (!brand && balancePill)
             Container(
