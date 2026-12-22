@@ -67,9 +67,15 @@ jobs:
             adb install -r /tmp/apk/sona-x64.apk
             adb shell pm grant com.ambi.gold_paper_trading android.permission.POST_NOTIFICATIONS
             adb shell monkey -p com.ambi.gold_paper_trading -c android.intent.category.LAUNCHER 1
-            sleep 18
+            sleep 30
+            adb shell input keyevent 4
+            sleep 3
             adb shell input tap 540 2160
-            sleep 28
+            sleep 4
+            adb shell input tap 540 2160
+            sleep 4
+            adb shell input tap 540 2160
+            sleep 26
             adb exec-out screencap -p > /tmp/shots/01-trade-box.png
             adb shell uiautomator dump /sdcard/ui.xml
             adb pull /sdcard/ui.xml /tmp/shots/ui-trade.xml
