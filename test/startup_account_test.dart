@@ -56,7 +56,10 @@ void main() {
       // real reason - here the gold market is shut for the weekend.
       final refusal = await app.openPaper('buy', .01, null, null);
       expect(refusal, isNot(contains('not connected')));
-      expect(refusal, anyOf(isNull, contains('closed'), contains('market')));
+      // Only real reasons: market shut, or no fresh live price in a
+      // headless test (there is no quote feed here). Never 'not connected'.
+      expect(refusal,
+          anyOf(isNull, contains('closed'), contains('market'), contains('price')));
       await t.runAsync(() async {
         final image =
             await (key.currentContext!.findRenderObject()

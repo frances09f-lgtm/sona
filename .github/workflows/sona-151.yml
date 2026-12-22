@@ -39,6 +39,26 @@ jobs:
         with:
           name: gauge-captures
           path: test/goldens/
+      - name: Render app screens and the TradingView box HTML
+        run: |
+          flutter test test/oanda_chart_test.dart
+          flutter test test/zz_tv_html_capture_test.dart
+          ls -la preview
+      - name: Screenshot the TradingView box in Chrome (candles only check)
+        continue-on-error: true
+        run: |
+          google-chrome --headless=new --disable-gpu --no-sandbox \
+            --window-size=390,620 --virtual-time-budget=20000 \
+            --screenshot=preview/oanda-chart.png file://$PWD/preview/oanda-chart.html || \
+          chromium --headless=new --disable-gpu --no-sandbox \
+            --window-size=390,620 --virtual-time-budget=20000 \
+            --screenshot=preview/oanda-chart.png file://$PWD/preview/oanda-chart.html
+          ls -la preview
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: preview-shots
+          path: preview/
       - run: flutter build apk --release --target-platform android-arm64 -v
       - run: mv build/app/outputs/flutter-apk/app-release.apk "build/app/outputs/flutter-apk/Sona.apk"
       - name: Verify production APK identity and certificate
