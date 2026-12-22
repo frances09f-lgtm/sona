@@ -19,6 +19,8 @@ import 'protection_screen.dart';
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'orion.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show MethodChannel;
 import 'package:http/http.dart' as http;
@@ -58,13 +60,24 @@ const String sbUrl = 'https://ncaialkmxhbtarmhoiei.supabase.co';
 const String sbKey = 'sb_publishable_oNw5xcfdpesEihrdmFXfgQ_HKgsVYAi';
 
 // XM360-style palette: deep navy background, teal buy, pink-red sell.
-const cBg = Color(0xFF0D1526);
-const cCard = Color(0xFF1A2438);
-const cBorder = Color(0xFF1E293F);
-const cDim = Color(0xFF93A3BD);
-const cGreen = Color(0xFF2ECC71);
-const cRed = Color(0xFFE0114F);
-const cAccent = Color(0xFF2ECC71);
+// Orion look (approved preview, 21 Nov 2026): indigo/violet tokens.
+// The XM360 navy set below is kept only for the Portfolio tab, which he
+// asked to leave exactly as it is.
+const cBg = Color(0xFF0E0F15);
+const cCard = Color(0xFF171923);
+const cBorder = Color(0xFF2C3044);
+const cDim = Color(0xFF9A97B8);
+const cGreen = Color(0xFF35D07F);
+const cRed = Color(0xFFFF5A6E);
+const cAccent = Color(0xFF7478F8);
+
+// XM360 navy palette — Portfolio tab only.
+const xmBg = Color(0xFF0D1526);
+const xmCard = Color(0xFF1A2438);
+const xmBorder = Color(0xFF1E293F);
+const xmDim = Color(0xFF93A3BD);
+const xmGreen = Color(0xFF2ECC71);
+const xmRed = Color(0xFFE0114F);
 
 String fmt(num? n, {bool sign = false}) {
   if (n == null) return '-';
@@ -1508,8 +1521,9 @@ class _RootState extends State<Root> with WidgetsBindingObserver {
     if (i == 3) app.refreshTrades();
   }
 
-  /// XM360 bottom bar: Home / Markets / Trade / Portfolio / More,
-  /// green selected icon, white selected label.
+  /// Orion dock (approved preview): floating translucent pill, the active
+  /// tab a violet pill with a soft shadow, Home / Markets / Trade /
+  /// Portfolio / More.
   Widget _xmBottomNav() {
     const items = <(IconData, String)>[
       (Icons.home_outlined, 'Home'),
@@ -1520,48 +1534,14 @@ class _RootState extends State<Root> with WidgetsBindingObserver {
     ];
     final openCount = app.positions.where((t) => t['status'] == 'open').length;
     return Container(
-      decoration: const BoxDecoration(
-        color: cBg,
-        border: Border(top: BorderSide(color: cPill)),
-      ),
+      color: cBg,
       child: SafeArea(
         top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(4, 6, 4, 4),
-          child: Row(
-            children: [
-              for (var i = 0; i < items.length; i++)
-                Expanded(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => _goTab(i),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Badge(
-                          isLabelVisible: i == 3 && openCount > 0,
-                          label: Text('$openCount'),
-                          child: Icon(
-                            items[i].$1,
-                            size: 26,
-                            color: tab == i ? cGreen : cDim,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          items[i].$2,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                            color: tab == i ? Colors.white : cDim,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          ),
+        child: OrionDock(
+          items: items,
+          selected: tab,
+          onTap: _goTab,
+          badges: {3: openCount},
         ),
       ),
     );
@@ -1575,12 +1555,13 @@ class _RootState extends State<Root> with WidgetsBindingObserver {
 // this shell; only navigation and presentation changed.
 // ---------------------------------------------------------------------------
 
-const cPill = Color(0xFF1E293F);
-const cSellA = Color(0xFFFF2E63);
-const cSellB = Color(0xFFE0114F);
-const cBuyA = Color(0xFF2FE08A);
-const cBuyB = Color(0xFF12B76A);
-const cGold = Color(0xFFF5B921);
+const cPill = Color(0xFF1F2231);
+const cSellA = Color(0xFFFF5A6E);
+const cSellB = Color(0xFFFF5A6E);
+const cBuyA = Color(0xFF35D07F);
+const cBuyB = Color(0xFF35D07F);
+const cGold = Color(0xFFF5C242);
+const xmPill = Color(0xFF1E293F);
 
 void xmPush(BuildContext context, Widget page) {
   Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
@@ -1630,8 +1611,9 @@ class XmTopBar extends StatelessWidget {
             Container(
               padding: const EdgeInsets.fromLTRB(7, 6, 13, 6),
               decoration: BoxDecoration(
-                color: cPill,
-                borderRadius: BorderRadius.circular(99),
+                color: O.surface2,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: O.outline),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -1642,13 +1624,13 @@ class XmTopBar extends StatelessWidget {
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF0C3B2E),
-                      borderRadius: BorderRadius.circular(7),
+                      color: O.primary.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(999),
                     ),
                     child: const Text(
                       'P',
                       style: TextStyle(
-                        color: cGreen,
+                        color: O.primary,
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
                       ),
@@ -1671,25 +1653,18 @@ class XmTopBar extends StatelessWidget {
             Text(
               title ?? '',
               style: const TextStyle(
-                fontSize: 25,
+                fontSize: 26,
                 fontWeight: FontWeight.w800,
-                letterSpacing: -0.4,
+                letterSpacing: -0.5,
+                color: O.on,
               ),
             ),
           const Spacer(),
-          IconButton(
-            constraints: const BoxConstraints.tightFor(width: 42, height: 42),
-            padding: EdgeInsets.zero,
+          _OrionIconButton(
             tooltip: 'Notification history',
-            icon: Badge(
-              isLabelVisible: app.notifUnread > 0,
-              label: Text('${app.notifUnread}'),
-              child: const Icon(
-                Icons.notifications_none,
-                color: Color(0xFFAEB9CC),
-              ),
-            ),
-            onPressed: () async {
+            unread: app.notifUnread,
+            icon: Icons.notifications_none,
+            onTap: () async {
               await Navigator.of(context).push(
                 MaterialPageRoute(
                   builder: (_) => const NotificationHistoryScreen(),
@@ -1698,19 +1673,58 @@ class XmTopBar extends StatelessWidget {
               app.refreshNotifUnread();
             },
           ),
-          IconButton(
-            constraints: const BoxConstraints.tightFor(width: 42, height: 42),
-            padding: EdgeInsets.zero,
+          _OrionIconButton(
             tooltip: 'Settings',
-            icon: Icon(
-              app.unlocked
-                  ? Icons.account_circle
-                  : Icons.account_circle_outlined,
-              color: const Color(0xFFAEB9CC),
-            ),
-            onPressed: () => xmPush(context, SonaSettingsScreen(app: app)),
+            icon: app.unlocked
+                ? Icons.account_circle
+                : Icons.account_circle_outlined,
+            onTap: () => xmPush(context, SonaSettingsScreen(app: app)),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Round icon button from the approved preview (`.ibtn`): 40px, surface2
+/// fill, outline border.
+class _OrionIconButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final int unread;
+  final VoidCallback onTap;
+  const _OrionIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+    this.unread = 0,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 8),
+      child: Tooltip(
+        message: tooltip,
+        child: GestureDetector(
+          onTap: onTap,
+          behavior: HitTestBehavior.opaque,
+          child: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: O.surface2,
+              shape: BoxShape.circle,
+              border: Border.all(color: O.outline),
+            ),
+            child: Badge(
+              isLabelVisible: unread > 0,
+              backgroundColor: O.red,
+              label: Text('$unread'),
+              child: Icon(icon, size: 19, color: O.on),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -1745,14 +1759,17 @@ class XmPills extends StatelessWidget {
                   vertical: 9,
                 ),
                 decoration: BoxDecoration(
-                  color: i == selected ? Colors.white : cPill,
-                  borderRadius: BorderRadius.circular(99),
+                  color: i == selected ? O.surface3 : O.surface2,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: i == selected ? O.outline : O.outline,
+                  ),
                 ),
                 child: Text(
                   labels[i],
                   style: TextStyle(
-                    color: i == selected ? cBg : cDim,
-                    fontSize: 14.5,
+                    color: i == selected ? O.on : O.onDim,
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -1849,8 +1866,9 @@ class XmTile extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.fromLTRB(4, 14, 4, 12),
             decoration: BoxDecoration(
-              color: cCard,
-              borderRadius: BorderRadius.circular(18),
+              color: O.surface,
+              borderRadius: BorderRadius.circular(O.rL),
+              border: Border.all(color: O.outline),
             ),
             child: Column(
               children: [
@@ -1858,7 +1876,7 @@ class XmTile extends StatelessWidget {
                   width: 54,
                   height: 54,
                   decoration: BoxDecoration(
-                    color: Colors.black,
+                    color: O.surface2,
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Icon(icon, color: iconColor, size: 29),
