@@ -26,7 +26,10 @@ void main() {
     expect(html, contains('"hide_top_toolbar": true'));
     expect(html, contains('"hide_side_toolbar": true'));
     expect(html, contains('"hide_legend": true'));
-    expect(html, contains('"studies": ["STD;EMA", "STD;RSI"]'));
+    // His rule (22 Dec 2026): no indicator drawn on load, no moving average
+    // over the price and no lower study pane. Plain candles only.
+    expect(html, contains('"studies": []'));
+    expect(OandaChart.defaultStudyIds, isEmpty);
     expect(
       OandaChart.html(studyIds: const ['STD;MACD', 'STD;Volume']),
       contains('"studies": ["STD;MACD", "STD;Volume"]'),

@@ -21,15 +21,18 @@ class OandaChart {
     ('STD;Volume', 'Volume'),
   ];
 
-  /// Default studies, the same two the box showed before.
-  static const defaultStudyIds = ['STD;EMA', 'STD;RSI'];
+  /// No studies on load (his rule, 22 Dec 2026: "I only wanted the chart").
+  /// The box opens as plain candles; indicators only if he picks them from
+  /// Sona's own Indicators control.
+  static const defaultStudyIds = <String>[];
 
   /// HTML for the official TradingView Advanced Real-Time Chart widget.
   ///
   /// Chrome stripped (his choice, 20 Dec 2026): no top toolbar, no left
   /// drawing rail, no legend and no date-range bar, so the chart is just the
   /// candles on Sona's own surface. Indicators are added from Sona's own
-  /// compact control, which passes [studyIds] here. The "by TradingView"
+  /// compact control, which passes [studyIds] here; the default list is
+  /// empty, so the box opens with candles only (22 Dec 2026). The "by TradingView"
   /// credit stays: TradingView's widget terms require it.
   static String html({
     String interval = '5',
