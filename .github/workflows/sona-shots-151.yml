@@ -1,4 +1,4 @@
-name: Sona 1.2.51 full-screen Trade captures
+name: Sona full-screen Trade captures
 on:
   push:
     branches: [capture/1.2.51]
@@ -34,11 +34,11 @@ jobs:
           GP
       - run: flutter pub get
       - run: flutter build apk --release --target-platform android-x64
-      - run: cp build/app/outputs/flutter-apk/app-release.apk /tmp/sona-151-x64.apk
+      - run: cp build/app/outputs/flutter-apk/app-release.apk /tmp/sona-x64.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: sona-151-x64
-          path: /tmp/sona-151-x64.apk
+          name: sona-x64
+          path: /tmp/sona-x64.apk
   capture:
     needs: build-x64
     runs-on: ubuntu-latest
@@ -48,7 +48,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: sona-151-x64
+          name: sona-x64
           path: /tmp/apk
       - name: Enable KVM
         run: |
@@ -63,33 +63,35 @@ jobs:
           arch: x86_64
           profile: pixel_6
           script: |
+            set -x
             mkdir -p /tmp/shots
-            adb install -r /tmp/apk/sona-151-x64.apk
+            adb install -r /tmp/apk/sona-x64.apk
             adb shell pm grant com.ambi.gold_paper_trading android.permission.POST_NOTIFICATIONS || true
             adb shell monkey -p com.ambi.gold_paper_trading -c android.intent.category.LAUNCHER 1 || true
-            for i in $(seq 1 24); do adb shell dumpsys activity activities | grep -E "ResumedActivity" | grep -q com.ambi.gold_paper_trading && break; sleep 5; done; true
-            sleep 12
+            sleep 15
             SIZE=$(adb shell wm size | awk -F' ' '{print $NF}')
-            W=${SIZE%x*}; H=${SIZE#*x}
+            W=${SIZE%x*}
+            H=${SIZE#*x}
             echo "screen $W x $H"
-            adb shell input tap $((W/2)) $((H-60))
+            adb shell input tap $((W/2)) $((H-150))
             sleep 25
             adb exec-out screencap -p > /tmp/shots/01-trade-box.png
-            adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-            adb pull /sdcard/ui.xml /tmp/shots/ui.xml >/dev/null 2>&1 || true
-            for i in 1 2 3; do
-              case $i in
-                1) X=$((W-60));  Y=$((H*24/100));;
-                2) X=$((W-60));  Y=$((H*28/100));;
-                3) X=$((W-60));  Y=$((H*20/100));;
-              esac
-              adb shell input tap $X $Y
-              sleep 6
-              adb exec-out screencap -p > /tmp/shots/0$((i+1))-fullscreen-try$i.png
-              adb shell input keyevent 4
-              sleep 3
-            done
-            adb logcat -d -t 300 > /tmp/shots/logcat.txt || true
+            adb shell uiautomator dump /sdcard/ui.xml || true
+            adb pull /sdcard/ui.xml /tmp/shots/ui.xml || true
+            adb shell input tap $((W-60)) $((H*20/100))
+            sleep 6
+            adb exec-out screencap -p > /tmp/shots/02-fullscreen-a.png
+            adb shell input keyevent 4
+            sleep 4
+            adb shell input tap $((W-60)) $((H*24/100))
+            sleep 6
+            adb exec-out screencap -p > /tmp/shots/03-fullscreen-b.png
+            adb shell input keyevent 4
+            sleep 4
+            adb shell input tap $((W-60)) $((H*16/100))
+            sleep 6
+            adb exec-out screencap -p > /tmp/shots/04-fullscreen-c.png
+            adb logcat -d -t 200 > /tmp/shots/logcat.txt || true
             ls -la /tmp/shots
       - uses: actions/upload-artifact@v4
         if: always()
