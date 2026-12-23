@@ -1,10 +1,10 @@
 name: Sona 1.2.61 captures
 on:
   push:
-    branches: [capture/1.2.61]
+    branches: [capture/1.2.61e]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build-x64:
     runs-on: ubuntu-latest
@@ -35,7 +35,7 @@ jobs:
       - run: cp build/app/outputs/flutter-apk/app-release.apk /tmp/sona-x64.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: sona-x64-1261
+          name: sona-x64-1261e
           path: /tmp/sona-x64.apk
           retention-days: 2
   capture:
@@ -45,16 +45,17 @@ jobs:
     env:
       TZ: Asia/Kolkata
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: sona-x64-1261
+          name: sona-x64-1261e
           path: /tmp/apk
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Boot emulator, open Trade, capture the Trade screen
+      - name: Boot emulator, open Trade, pick 1m, post a notification, capture
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -67,13 +68,40 @@ jobs:
             adb shell pm grant com.ambi.gold_paper_trading android.permission.POST_NOTIFICATIONS
             adb shell am start -n com.ambi.gold_paper_trading/.MainActivity
             sleep 30
-            adb shell uiautomator dump /sdcard/ui0.xml
-            adb pull /sdcard/ui0.xml /tmp/shots/ui0.xml
-            adb exec-out screencap -p > /tmp/shots/01-start.png
-            adb logcat -d -t 400 > /tmp/shots/logcat.txt
+            adb shell input tap 540 2208
+            sleep 25
+            adb shell uiautomator dump /sdcard/ui1.xml
+            adb pull /sdcard/ui1.xml /tmp/shots/ui1.xml
+            adb exec-out screencap -p > /tmp/shots/01-trade.png
+            python3 ci/tap_bounds.py /tmp/shots/ui1.xml 1m > /tmp/tap.txt || true
+            echo "1m chip: $(cat /tmp/tap.txt || true)"
+            adb shell input tap 111 1791 || true
+            sleep 30 || true
+            adb exec-out screencap -p > /tmp/shots/02-one-minute.png
+            adb shell am start-foreground-service -n com.ambi.gold_paper_trading/.OroWatchService --es text "Watching open positions" || true
+            sleep 8
+            adb exec-out screencap -p > /tmp/shots/03-statusbar.png || true
+            adb shell cmd statusbar expand-notifications || true
+            sleep 5
+            adb exec-out screencap -p > /tmp/shots/04-notification.png || true
+            adb logcat -d -t 300 > /tmp/shots/logcat.txt
             ls -la /tmp/shots
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: captures-1261
+          name: captures-1261e
           path: /tmp/shots/
+          retention-days: 3
+      - name: Publish the captures to a branch so they can be read back
+        if: always()
+        run: |
+          set -uo pipefail
+          git config user.email "actions@github.com"
+          git config user.name "github-actions[bot]"
+          git checkout -B captures/1.2.61
+          mkdir -p ci/captures
+          cp /tmp/shots/*.png ci/captures/ || true
+          cp /tmp/shots/ui1.xml ci/captures/ || true
+          git add -A
+          git commit -m "Sona 1.2.61 emulator captures [skip ci]" || true
+          git push -f origin HEAD:captures/1.2.61 || true
