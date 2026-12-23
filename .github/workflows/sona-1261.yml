@@ -1,0 +1,58 @@
+name: Sona 1.2.61
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TZ: Asia/Kolkata
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.47.6"
+      - name: Restore signing keystore
+        run: |
+          echo "${{ secrets.ORO_KEYSTORE_BASE64 }}" | base64 -d > $RUNNER_TEMP/oro-release.jks
+          cat >> android/gradle.properties <<GP
+          ORO_KEYSTORE_FILE=$RUNNER_TEMP/oro-release.jks
+          ORO_KEYSTORE_PASSWORD=${{ secrets.ORO_KEYSTORE_PASSWORD }}
+          ORO_KEY_ALIAS=${{ secrets.ORO_KEY_ALIAS }}
+          ORO_KEY_PASSWORD=${{ secrets.ORO_KEY_PASSWORD }}
+          GP
+      - run: flutter pub get
+      - name: Full test suite
+        run: flutter test
+      - run: flutter build apk --release --target-platform android-arm64
+      - run: mv build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/Sona.apk
+      - name: Verify APK identity, certificate and version
+        run: |
+          APK="build/app/outputs/flutter-apk/Sona.apk"
+          SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)"
+          "$SIGNER" verify --verbose --print-certs "$APK" | tee /tmp/certificate.txt
+          grep -Fx "Number of signers: 1" /tmp/certificate.txt
+          CERT_SHA="$(awk "/certificate SHA-256 digest:/ {print \$NF}" /tmp/certificate.txt | sort -u)"
+          test "$CERT_SHA" = "54cfa6b82110b0d377f1f93fd767e08bb93a97362996637cecdb9208858f24e0"
+          "$AAPT" dump badging "$APK" | tee /tmp/badging.txt
+          grep -F "versionName=" /tmp/badging.txt | head -1
+          grep -F "1.2.61" /tmp/badging.txt
+          grep -F "application-label:" /tmp/badging.txt
+          unzip -l "$APK" | grep -E "ic_stat_sona" || (echo "status icon missing" && exit 1)
+          sha256sum "$APK"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sona-apk-1261
+          path: build/app/outputs/flutter-apk/Sona.apk
+          retention-days: 3
+      - name: Relay to a no-sign-in host
+        run: |
+          set -uo pipefail
+          cp build/app/outputs/flutter-apk/Sona.apk /tmp/Sona.apk
+          curl -sS --max-time 300 -F "file=@/tmp/Sona.apk" https://upload.gofile.io/uploadfile | tee /tmp/gofile.json

@@ -54,7 +54,9 @@ class OroWatchService : Service() {
         return builder
             .setContentTitle("Sona device checks")
             .setContentText(text)
-            .setSmallIcon(applicationInfo.icon)
+            // Monochrome status-bar icon; applicationInfo.icon is the
+            // coloured launcher icon and renders as a white blob.
+            .setSmallIcon(R.drawable.ic_stat_sona)
             .setContentIntent(openApp)
             .setOngoing(true)
             .build()

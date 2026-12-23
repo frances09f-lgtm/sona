@@ -201,6 +201,20 @@ Widget card(Widget child, {EdgeInsets? padding}) => Container(
   child: child,
 );
 
+/// Timeframes offered under the TradingView (OANDA) box: TradingView's own
+/// interval code, the chip label, and the long label shown in the symbol
+/// row. Public so a test can hold the row to its contract.
+const oandaIntervals = <(String, String, String)>[
+  // 1 minute alongside the other timeframes (his ask, 23 Dec 2026).
+  // TradingView's interval code for one minute is '1'.
+  ('1', '1m', '1 min'),
+  ('5', '5m', '5 min'),
+  ('15', '15m', '15 min'),
+  ('60', '1H', '1 Hour'),
+  ('240', '4H', '4 Hours'),
+  ('D', '1D', '1 Day'),
+];
+
 class TradeTab extends StatefulWidget {
   final AppState app;
 
@@ -325,18 +339,11 @@ class _TradeTabState extends State<TradeTab> {
   /// tick-built). False for the keyless gold-token proxy, whose bars must
   /// not be mixed with the spot quote.
   bool _candleFeedIsSpot = true;
-  static const _oandaIntervals = <(String, String, String)>[
-    ('5', '5m', '5 min'),
-    ('15', '15m', '15 min'),
-    ('60', '1H', '1 Hour'),
-    ('240', '4H', '4 Hours'),
-    ('D', '1D', '1 Day'),
-  ];
 
-  String get _oandaIntervalLabel => _oandaIntervals
+  String get _oandaIntervalLabel => oandaIntervals
       .firstWhere(
         (e) => e.$1 == oandaInterval,
-        orElse: () => _oandaIntervals.first,
+        orElse: () => oandaIntervals.first,
       )
       .$3;
 
@@ -392,7 +399,7 @@ class _TradeTabState extends State<TradeTab> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          for (final (code, label, _) in _oandaIntervals)
+          for (final (code, label, _) in oandaIntervals)
             InkWell(
               key: ValueKey('oanda-tf-$code'),
               onTap: () => setState(() => oandaInterval = code),

@@ -1653,14 +1653,19 @@ class XmTopBar extends StatelessWidget {
                       color: O.on,
                     ),
                   ),
-                  Text(
-                    'Gold paper trading · journal',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      color: O.onDim,
+                  // Narrow phones and large text sizes were cutting this
+                  // line at "· journa". Scale it down instead of clipping.
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Gold paper trading · journal',
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: O.onDim,
+                      ),
                     ),
                   ),
                 ],
@@ -1936,7 +1941,10 @@ class XmTile extends StatelessWidget {
               borderRadius: BorderRadius.circular(O.rL),
               border: Border.all(color: O.outline),
             ),
-            child: Column(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
                   width: 54,
@@ -1958,6 +1966,7 @@ class XmTile extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
             ),
           ),
           if (isNew)
@@ -2138,12 +2147,18 @@ class HomeTab extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 13),
-                      Text(
-                        money(app.balance),
-                        style: const TextStyle(
-                          fontSize: 50,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -1.5,
+                      // Shrink to fit so a large balance (1,234,567.89) shows
+                      // in full on a narrow phone instead of being clipped.
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          money(app.balance),
+                          style: const TextStyle(
+                            fontSize: 50,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -1.5,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 9),

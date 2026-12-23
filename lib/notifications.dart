@@ -68,7 +68,11 @@ Future<void> notifiedAdd(SharedPreferences prefs, String key) async {
 
 Future<void> _initPlugin() async {
   const init = InitializationSettings(
-    android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+    // Status-bar small icon: the monochrome candlestick silhouette
+    // (drawable/ic_stat_sona). The launcher icon is a coloured square and
+    // looks like a white blob in the status bar - that was the bad icon he
+    // reported on v1.2.60.
+    android: AndroidInitializationSettings('ic_stat_sona'),
   );
   await _fln.initialize(init);
   final android = _fln
@@ -118,6 +122,9 @@ Future<void> _notify(int id, String title, String body) async {
         channelDescription: 'TP/SL hits and price alerts',
         importance: Importance.high,
         priority: Priority.high,
+        // Same monochrome glyph for every notification on this channel, so
+        // the status bar never falls back to the launcher icon.
+        icon: 'ic_stat_sona',
       ),
     ),
   );

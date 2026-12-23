@@ -1242,7 +1242,7 @@ class _AddTabState extends State<AddTab> {
                         decimal: true,
                       ),
                       decoration: const InputDecoration(
-                        labelText: 'Quantity (lots · 1 lot = 100 oz)',
+                        labelText: 'Quantity (lots)',
                       ),
                     ),
                   ),
@@ -1262,7 +1262,7 @@ class _AddTabState extends State<AddTab> {
                 ],
               ),
               const Text(
-                'Use actual fill prices. Do not subtract spread twice. Costs cover commission and financing charges.',
+                '1 lot = 100 oz. Use actual fill prices. Do not subtract spread twice. Costs cover commission and financing charges.',
                 style: TextStyle(color: cDim, fontSize: 11),
               ),
               if (legacySizeUnknown)
@@ -1293,7 +1293,7 @@ class _AddTabState extends State<AddTab> {
                 ),
                 onChanged: (v) => setState(() => pnlManual = v.isNotEmpty),
                 decoration: const InputDecoration(
-                  labelText: 'Net PnL USD (auto; editable override)',
+                  labelText: 'Net PnL USD (auto)',
                 ),
               ),
               const SizedBox(height: 10),
