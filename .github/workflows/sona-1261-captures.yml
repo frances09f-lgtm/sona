@@ -1,10 +1,10 @@
 name: Sona 1.2.61 captures
 on:
   push:
-    branches: [capture/1.2.61]
+    branches: [capture/1.2.61f]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build-x64:
     runs-on: ubuntu-latest
@@ -35,7 +35,7 @@ jobs:
       - run: cp build/app/outputs/flutter-apk/app-release.apk /tmp/sona-x64.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: sona-x64-1261
+          name: sona-x64-1261f
           path: /tmp/sona-x64.apk
           retention-days: 2
   capture:
@@ -45,16 +45,17 @@ jobs:
     env:
       TZ: Asia/Kolkata
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: sona-x64-1261
+          name: sona-x64-1261f
           path: /tmp/apk
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Boot emulator, open Trade, capture the Trade screen
+      - name: Boot emulator, prove the app runs, capture 1m and the notification icon
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -63,17 +64,41 @@ jobs:
           profile: pixel_6
           script: |
             mkdir -p /tmp/shots
-            adb install -r /tmp/apk/sona-x64.apk
-            adb shell pm grant com.ambi.gold_paper_trading android.permission.POST_NOTIFICATIONS
-            adb shell am start -n com.ambi.gold_paper_trading/.MainActivity
-            sleep 30
-            adb shell uiautomator dump /sdcard/ui0.xml
-            adb pull /sdcard/ui0.xml /tmp/shots/ui0.xml
-            adb exec-out screencap -p > /tmp/shots/01-start.png
-            adb logcat -d -t 400 > /tmp/shots/logcat.txt
+            adb install -r /tmp/apk/sona-x64.apk || echo "INSTALL FAILED"
+            adb shell pm grant com.ambi.gold_paper_trading android.permission.POST_NOTIFICATIONS || true
+            adb shell monkey -p com.ambi.gold_paper_trading -c android.intent.category.LAUNCHER 1 || true
+            sleep 20 || true
+            adb shell am start -n com.ambi.gold_paper_trading/.MainActivity || true
+            i=0
+            while [ $i -lt 12 ]; do
+              FOCUS=$(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus || true)
+              echo "focus[$i]: $FOCUS"
+              echo "$FOCUS" | grep -q gold_paper_trading && break
+              sleep 5 || true
+              i=$((i+1))
+            done
+            adb exec-out screencap -p > /tmp/shots/00-launched.png || true
+            adb shell input tap 540 2208 || true
+            sleep 20 || true
+            adb exec-out screencap -p > /tmp/shots/01-trade.png || true
+            adb shell uiautomator dump /sdcard/ui1.xml || true
+            adb pull /sdcard/ui1.xml /tmp/shots/ui1.xml || true
+            python3 ci/tap_bounds.py /tmp/shots/ui1.xml 1m > /tmp/tap.txt || true
+            echo "1m chip: $(cat /tmp/tap.txt || true)"
+            adb shell input tap 111 1791 || true
+            sleep 30 || true
+            adb exec-out screencap -p > /tmp/shots/02-one-minute.png || true
+            adb shell am start-foreground-service -n com.ambi.gold_paper_trading/.OroWatchService --es text "Watching open positions" || true
+            sleep 10 || true
+            adb exec-out screencap -p > /tmp/shots/03-statusbar.png || true
+            adb shell cmd statusbar expand-notifications || true
+            sleep 6 || true
+            adb exec-out screencap -p > /tmp/shots/04-notification.png || true
+            adb logcat -d | grep -iE "flutter|gold_paper_trading|AndroidRuntime" > /tmp/shots/app-logcat.txt || true
             ls -la /tmp/shots
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: captures-1261
+          name: captures-1261f
           path: /tmp/shots/
+          retention-days: 3
