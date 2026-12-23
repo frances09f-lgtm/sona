@@ -61,17 +61,7 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          script: |
-            mkdir -p /tmp/shots
-            adb install -r /tmp/apk/sona-x64.apk
-            adb shell pm grant com.ambi.gold_paper_trading android.permission.POST_NOTIFICATIONS
-            adb shell am start -n com.ambi.gold_paper_trading/.MainActivity
-            sleep 30
-            adb shell uiautomator dump /sdcard/ui0.xml
-            adb pull /sdcard/ui0.xml /tmp/shots/ui0.xml
-            adb exec-out screencap -p > /tmp/shots/01-start.png
-            adb logcat -d -t 400 > /tmp/shots/logcat.txt
-            ls -la /tmp/shots
+          script: bash ci/capture_1261.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
