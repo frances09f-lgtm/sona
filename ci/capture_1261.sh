@@ -4,6 +4,9 @@
 # One file because the emulator runner executes each YAML script line in its
 # own shell, which breaks multi-line constructs.
 set -x
+cd "${GITHUB_WORKSPACE:-/home/runner/work/sona/sona}" || true
+pwd
+ls ci | head
 mkdir -p /tmp/shots
 
 adb install -r /tmp/apk/sona-x64.apk || echo "INSTALL FAILED"
@@ -29,7 +32,7 @@ sleep 20
 adb exec-out screencap -p > /tmp/shots/01-trade.png || true
 adb shell uiautomator dump /sdcard/ui1.xml || true
 adb pull /sdcard/ui1.xml /tmp/shots/ui1.xml || true
-python3 ci/tap_bounds.py /tmp/shots/ui1.xml 1m > /tmp/tap.txt || true
+python3 "${GITHUB_WORKSPACE:-.}/ci/tap_bounds.py" /tmp/shots/ui1.xml 1m > /tmp/tap.txt || true
 echo "1m chip: $(cat /tmp/tap.txt || true)"
 
 if [ -s /tmp/tap.txt ]; then

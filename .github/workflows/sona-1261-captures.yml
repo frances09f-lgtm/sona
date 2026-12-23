@@ -1,7 +1,7 @@
 name: Sona 1.2.61 captures
 on:
   push:
-    branches: [capture/1.2.61g]
+    branches: [capture/1.2.61h]
   workflow_dispatch:
 permissions:
   contents: write
@@ -35,7 +35,7 @@ jobs:
       - run: cp build/app/outputs/flutter-apk/app-release.apk /tmp/sona-x64.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: sona-x64-1261
+          name: sona-x64-1261h
           path: /tmp/sona-x64.apk
           retention-days: 2
   capture:
@@ -47,7 +47,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: sona-x64-1261
+          name: sona-x64-1261h
           path: /tmp/apk
       - name: Enable KVM
         run: |
@@ -61,9 +61,9 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          script: bash ci/capture_1261.sh
+          script: bash "$GITHUB_WORKSPACE/ci/capture_1261.sh"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: captures-1261g
+          name: captures-1261hg
           path: /tmp/shots/
