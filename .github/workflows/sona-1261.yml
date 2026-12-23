@@ -69,3 +69,20 @@ jobs:
           name: sona-apk-1261
           path: build/app/outputs/flutter-apk/Sona.apk
           retention-days: 3
+
+  relay:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sona-apk-1261
+          path: apk
+      - name: Hash and hand over to a no-sign-in host
+        run: |
+          set -uo pipefail
+          ls -la apk
+          sha256sum apk/Sona.apk || true
+          cp apk/Sona.apk /tmp/Sona.apk
+          curl -sS --max-time 300 -F "file=@/tmp/Sona.apk" https://upload.gofile.io/uploadfile | tee /tmp/gofile.json
+          echo
