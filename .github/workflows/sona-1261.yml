@@ -69,8 +69,3 @@ jobs:
           name: sona-apk-1261
           path: build/app/outputs/flutter-apk/Sona.apk
           retention-days: 3
-      - name: Relay to a no-sign-in host
-        run: |
-          set -uo pipefail
-          cp build/app/outputs/flutter-apk/Sona.apk /tmp/Sona.apk
-          curl -sS --max-time 300 -F "file=@/tmp/Sona.apk" https://upload.gofile.io/uploadfile | tee /tmp/gofile.json
