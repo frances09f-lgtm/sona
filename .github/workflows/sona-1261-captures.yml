@@ -1,7 +1,7 @@
 name: Sona 1.2.61 captures
 on:
   push:
-    branches: [capture/1.2.61h]
+    branches: [capture/1.2.61i]
   workflow_dispatch:
 permissions:
   contents: write
@@ -35,7 +35,7 @@ jobs:
       - run: cp build/app/outputs/flutter-apk/app-release.apk /tmp/sona-x64.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: sona-x64-1261h
+          name: sona-x64-1261i
           path: /tmp/sona-x64.apk
           retention-days: 2
   capture:
@@ -45,9 +45,10 @@ jobs:
     env:
       TZ: Asia/Kolkata
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: sona-x64-1261h
+          name: sona-x64-1261i
           path: /tmp/apk
       - name: Enable KVM
         run: |
@@ -65,5 +66,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: captures-1261hg
+          name: captures-1261ig
           path: /tmp/shots/
