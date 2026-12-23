@@ -1,6 +1,8 @@
 name: Sona 1.2.61
 on:
   workflow_dispatch:
+  push:
+    branches: [relay/1.2.61]
 jobs:
   build:
     runs-on: ubuntu-latest
