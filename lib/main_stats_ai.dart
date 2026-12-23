@@ -394,18 +394,31 @@ class _StatsTabState extends State<StatsTab> {
     }
   }
 
+  // Label and value were both unbounded, so a long label plus a large number
+  // (a seven-figure balance) pushed the row past the screen: 6.3px over at
+  // 360dp, 46px at 320dp. The label takes the free space and wraps; the value
+  // keeps its natural width and only shrinks if it truly cannot fit.
   Widget _stat(String label, String value, Color color) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 5),
     child: Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(color: cDim, fontSize: 13)),
-        Text(
-          value,
-          style: TextStyle(
-            fontWeight: FontWeight.w700,
-            fontSize: 15,
-            color: color,
+        Expanded(
+          child: Text(label, style: const TextStyle(color: cDim, fontSize: 13)),
+        ),
+        const SizedBox(width: 10),
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Text(
+              value,
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 15,
+                color: color,
+              ),
+            ),
           ),
         ),
       ],

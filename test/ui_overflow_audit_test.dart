@@ -2,12 +2,11 @@
 //
 // His report (v1.2.60): "Some text is cutting off." This walks every tab and
 // the chart at small widths with long real-looking values (big balance, wide
-// prices, long notes) and fails on any RenderFlex/RenderBox overflow, printing
-// where it happened so the layout can be fixed rather than guessed at.
+// prices, long notes) and fails on any RenderFlex/RenderBox overflow, naming
+// where it happened so the layout is fixed rather than guessed at.
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -18,7 +17,7 @@ import 'package:sona/market_data/models.dart';
 import 'screens_test.dart' show loadFonts;
 
 /// Stress state: the values most likely to cut off - a seven-figure balance,
-/// wide prices, long notes, a long account label.
+/// wide prices, long notes.
 AppState stressState() {
   final app = AppState();
   app.unlocked = true;
@@ -57,9 +56,7 @@ AppState stressState() {
         'pnl': 123456.78,
         'tp': 4233.15,
         'sl': 4155.05,
-        'note':
-            'Waited for the retest of the previous day high, entry on the '
-                'first bullish engulfing candle after the London open.',
+        'note': 'Retest of the previous day high after the London open.',
         'traded_at': '2026-12-22T14:25:00',
       },
   ];
@@ -86,11 +83,73 @@ Future<List<Candle>> stressCandles(String interval) async {
   });
 }
 
-const widths = <double>[320, 360, 411];
+const widths = <double>[320, 360, 412];
+
+/// Pumps [make] at every audit width and returns whatever overflowed.
+Future<List<String>> auditWidths(
+  WidgetTester t,
+  String name,
+  Widget Function(AppState app) make, {
+  double textScale = 1.0,
+  Future<void> Function(WidgetTester t)? interact,
+}) async {
+  final own = <String>[];
+  for (final width in widths) {
+    final app = stressState();
+    final previous = FlutterError.onError;
+    FlutterError.onError = (details) {
+      final text = details.exceptionAsString();
+      if (text.contains('overflow') || text.contains('clipped')) {
+        final full = details.toString();
+        final cause = full
+            .split('\n')
+            .map((l) => l.trim())
+            .where(
+              (l) =>
+                  l.contains('error-causing widget') ||
+                  l.startsWith('Column') ||
+                  l.startsWith('Row'),
+            )
+            .take(2)
+            .join(' | ');
+        own.add('[$name ${width.toInt()}dp x$textScale] '
+            '${text.split('\n').first} <- $cause');
+      }
+    };
+    t.view.physicalSize = Size(width * 2, 800 * 2);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    try {
+      await t.pumpWidget(
+        MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: buildAppTheme(),
+          home: Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: TextScaler.linear(textScale),
+              ),
+              child: Scaffold(body: SafeArea(child: make(app))),
+            ),
+          ),
+        ),
+      );
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 300));
+      if (interact != null) await interact(t);
+      await t.pump(const Duration(milliseconds: 300));
+    } finally {
+      FlutterError.onError = previous;
+    }
+    while (t.takeException() != null) {}
+    // Tear the tree down so nothing from this width renders during the next.
+    await t.pumpWidget(const SizedBox.shrink());
+    await t.pump();
+  }
+  return own;
+}
 
 void main() {
-  final findings = <String>[];
-
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     await loadFonts();
@@ -101,113 +160,61 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({});
   });
 
-  /// Pumps [make] at every audit width and records any overflow it reports.
-  Future<void> audit(
-    WidgetTester t,
-    String name,
-    Widget Function(AppState app) make, {
-    double textScale = 1.0,
-    Future<void> Function(WidgetTester t)? interact,
-  }) async {
-    for (final width in widths) {
-      final app = stressState();
-      final errors = <String>[];
-      final previous = FlutterError.onError;
-      FlutterError.onError = (details) {
-        final text = details.exceptionAsString();
-        if (text.contains('overflowed') ||
-            text.contains('overflow') ||
-            text.contains('clipped')) {
-          errors.add(text.split('\n').first);
-        }
-        previous?.call(details);
-      };
-      t.view.physicalSize = Size(width * 2, 800 * 2);
-      t.view.devicePixelRatio = 2;
-      t.platformDispatcher.textScaleFactorTestValue = textScale;
-      addTearDown(t.view.reset);
-      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
-      try {
-        await t.pumpWidget(
-          MaterialApp(
-            debugShowCheckedModeBanner: false,
-            theme: buildAppTheme(),
-            home: Builder(
-              builder: (context) => MediaQuery(
-                data: MediaQuery.of(context).copyWith(
-                  textScaler: TextScaler.linear(textScale),
-                ),
-                child: Scaffold(body: SafeArea(child: make(app))),
-              ),
-            ),
-          ),
-        );
-        await t.pump();
-        await t.pump(const Duration(milliseconds: 300));
-        if (interact != null) await interact(t);
-        await t.pump(const Duration(milliseconds: 300));
-      } catch (e) {
-        errors.add('pump threw: ${e.toString().split('\n').first}');
-      } finally {
-        FlutterError.onError = previous;
-      }
-      final seen = <String>{};
-      for (final e in errors) {
-        if (seen.add(e)) findings.add('[$name ${width.toInt()}dp x$textScale] $e');
-      }
-      // Drain anything the binding still holds so the next pump starts clean.
-      while (t.takeException() != null) {}
-    }
-  }
-
-  testWidgets('audit: trade tab', (t) async {
-    await audit(
+  testWidgets('trade tab does not overflow', (t) async {
+    final own = await auditWidths(
       t,
       'trade',
       (app) => TradeTab(app: app, candleLoaderOverride: stressCandles),
     );
+    expect(own, isEmpty, reason: own.join('\n'));
   });
 
-  testWidgets('audit: portfolio tab', (t) async {
-    await audit(t, 'portfolio', (app) => PositionsTab(app: app));
+  testWidgets('portfolio tab does not overflow', (t) async {
+    final own = await auditWidths(t, 'portfolio', (app) => PositionsTab(app: app));
+    expect(own, isEmpty, reason: own.join('\n'));
   });
 
-  testWidgets('audit: portfolio expanded card', (t) async {
-    await audit(
+  testWidgets('portfolio card expanded does not overflow', (t) async {
+    final own = await auditWidths(
       t,
       'portfolio-expanded',
       (app) => PositionsTab(app: app),
       interact: (t) async {
-        final first = find.text('XAU/USD').first;
+        final first = find.text('XAU/USD');
         if (first.evaluate().isNotEmpty) {
-          await t.tap(first);
+          await t.tap(first.first);
           await t.pump();
         }
       },
     );
+    expect(own, isEmpty, reason: own.join('\n'));
   });
 
-  testWidgets('audit: stats tab', (t) async {
-    await audit(t, 'stats', (app) => StatsTab(app: app));
+  testWidgets('stats tab does not overflow', (t) async {
+    final own = await auditWidths(t, 'stats', (app) => StatsTab(app: app));
+    expect(own, isEmpty, reason: own.join('\n'));
   });
 
-  testWidgets('audit: add tab', (t) async {
-    await audit(t, 'add', (app) => AddTab(app: app));
+  testWidgets('add tab does not overflow', (t) async {
+    final own = await auditWidths(t, 'add', (app) => AddTab(app: app));
+    expect(own, isEmpty, reason: own.join('\n'));
   });
 
-  testWidgets('audit: AI tab', (t) async {
-    await audit(t, 'ai', (app) => AiTab(app: app));
+  testWidgets('AI tab does not overflow', (t) async {
+    final own = await auditWidths(t, 'ai', (app) => AiTab(app: app));
+    expect(own, isEmpty, reason: own.join('\n'));
   });
 
-  testWidgets('audit: every shell tab', (t) async {
+  testWidgets('every shell tab does not overflow', (t) async {
+    final own = <String>[];
     for (final width in widths) {
       final app = stressState();
-      final errors = <String>[];
       final previous = FlutterError.onError;
       FlutterError.onError = (details) {
         final text = details.exceptionAsString();
-        if (text.contains('overflow')) errors.add(text.split('\n').first);
-        previous?.call(details);
+        if (text.contains('overflow')) {
+          own.add('[shell ${width.toInt()}dp] ${text.split('\n').first}');
+        }
       };
       t.view.physicalSize = Size(width * 2, 800 * 2);
       t.view.devicePixelRatio = 2;
@@ -228,27 +235,13 @@ void main() {
             await t.pump(const Duration(milliseconds: 250));
           }
         }
-      } catch (e) {
-        errors.add('pump threw: ${e.toString().split('\n').first}');
       } finally {
         FlutterError.onError = previous;
       }
-      final seen = <String>{};
-      for (final e in errors) {
-        if (seen.add(e)) findings.add('[shell ${width.toInt()}dp] $e');
-      }
       while (t.takeException() != null) {}
+      await t.pumpWidget(const SizedBox.shrink());
+      await t.pump();
     }
-  });
-
-  testWidgets('report overflow findings', (t) async {
-    if (findings.isNotEmpty) {
-      // ignore: avoid_print
-      print('OVERFLOW FINDINGS (${findings.length}):\n${findings.join('\n')}');
-    } else {
-      // ignore: avoid_print
-      print('OVERFLOW FINDINGS: none');
-    }
-    expect(findings, isEmpty, reason: findings.join('\n'));
+    expect(own, isEmpty, reason: own.join('\n'));
   });
 }

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<style>
+  html, body { margin:0; padding:0; height:100%; background:#0E0F15; overflow:hidden; }
+  .tradingview-widget-container { height:100%; width:100%; position:relative; }
+  .tradingview-widget-container__widget { height:100%; width:100%; }
+  .tradingview-widget-copyright { position:absolute; left:10px; bottom:4px; font-size:10px; font-family:sans-serif; color:#5b6b87; }
+  .tradingview-widget-copyright a { color:#5b6b87; text-decoration:none; }
+</style>
+</head>
+<body>
+<div class="tradingview-widget-container">
+  <div class="tradingview-widget-container__widget"></div>
+  <div class="tradingview-widget-copyright"><a href="https://www.tradingview.com/symbols/XAUUSD/?exchange=OANDA" rel="noopener nofollow" target="_blank"><span class="blue-text">XAUUSD chart</span></a><span class="trademark"> by TradingView</span></div>
+  <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js" async>
+  {
+  "autosize": true,
+  "symbol": "OANDA:XAUUSD",
+  "interval": "5",
+  "timezone": "Asia/Kolkata",
+  "theme": "dark",
+  "style": "1",
+  "locale": "en",
+  "backgroundColor": "rgba(14, 15, 21, 1)",
+  "gridColor": "rgba(147, 163, 189, 0.05)",
+  "allow_symbol_change": false,
+  "hide_side_toolbar": true,
+  "hide_top_toolbar": true,
+  "hide_legend": true,
+  "save_image": false,
+  "calendar": false,
+  "hotlist": false,
+  "details": false,
+  "withdateranges": false,
+  "studies": [],
+  "hide_volume": true,
+  "support_host": "https://www.tradingview.com"
+}
+  </script>
+</div>
+</body>
+</html>
