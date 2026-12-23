@@ -89,6 +89,25 @@ Future<void> _initPlugin() async {
   );
 }
 
+
+/// One line for a close that was not a TP or SL hit: the actual reason, the
+/// fill price and the P/L. He asked (23 Dec 2026) for one notification per
+/// close that names the reason instead of the old placeholder wording.
+String closeNotificationText({
+  required String direction,
+  required String qty,
+  required double fill,
+  double? pnl,
+  String? reason,
+}) {
+  final pnlTxt = pnl != null
+      ? ' · P/L ${pnl >= 0 ? '+' : ''}${pnl.toStringAsFixed(2)}'
+      : '';
+  final why = (reason ?? '').trim();
+  final whyTxt = why.isEmpty ? '' : ' · $why';
+  return '$direction XAU/USD $qty at ${fill.toStringAsFixed(2)}$pnlTxt$whyTxt';
+}
+
 /// Call once from main() before runApp.
 Future<void> initNotifications() async {
   await _initPlugin();
@@ -350,19 +369,41 @@ Future<void> _bgCheck() async {
           .map((p) => p['id'].toString())
           .toSet();
       var nid = 1;
+      final closedById = {
+        for (final p in positions)
+          if (p['status'] == 'closed') p['id'].toString(): p,
+      };
       for (final p in prev) {
         final id = p['id'].toString();
         if (openIds.contains(id)) continue;
         if (closedIds.contains(id)) continue; // already notified above
-        final dir = p['direction'] == 'buy' ? 'Buy' : 'Sell';
-        const why = 'closed; refresh history for the recorded fill and reason';
         final closeKey = 'close:$id';
         if (notifiedHas(prefs, closeKey)) continue; // app already told him
+        final dir = p['direction'] == 'buy' ? 'Buy' : 'Sell';
+        final closed = closedById[id];
+        final fill = (closed?['exit'] as num?)?.toDouble();
+        if (fill == null) {
+          // No fill price to report yet: keep the in-app history entry so the
+          // close is not lost, but post no system notification. The old
+          // old placeholder notification said nothing useful.
+          await NotificationLog.add(
+            'Position closed',
+            '$dir XAU/USD ${_qty(p)} closed',
+          );
+          continue;
+        }
+        final reason = (closed?['reason'] as String?)?.trim();
         pending.add((
           closeKey,
           nid++,
-          'Sona: position closed',
-          '$dir XAU/USD ${_qty(p)} - $why',
+          'Position closed',
+          closeNotificationText(
+            direction: dir,
+            qty: _qty(p),
+            fill: fill,
+            pnl: (closed?['pnl'] as num?)?.toDouble(),
+            reason: reason,
+          ),
         ));
       }
     } catch (_) {}

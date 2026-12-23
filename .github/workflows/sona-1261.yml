@@ -79,7 +79,10 @@ jobs:
           grep -F "versionName=" /tmp/badging.txt | head -1
           grep -F "1.2.61" /tmp/badging.txt
           grep -F "application-label:" /tmp/badging.txt
-          unzip -l "$APK" | grep -E "ic_stat_sona" || (echo "status icon missing" && exit 1)
+          # Release builds shorten drawable paths, so look the resource up by
+          # name in the resource table instead of the zip listing.
+          "$AAPT" dump resources "$APK" | grep -i "ic_stat_sona" | head -3
+          "$AAPT" dump resources "$APK" | grep -qi "ic_stat_sona" || (echo "status icon missing from resources" && exit 1)
           sha256sum "$APK"
       - uses: actions/upload-artifact@v4
         with:
