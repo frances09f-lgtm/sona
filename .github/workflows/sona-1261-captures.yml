@@ -1,10 +1,10 @@
 name: Sona 1.2.61 captures
 on:
   push:
-    branches: [capture/1.2.61]
+    branches: [capture/1.2.61g]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build-x64:
     runs-on: ubuntu-latest
@@ -65,5 +65,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: captures-1261
+          name: captures-1261g
           path: /tmp/shots/
