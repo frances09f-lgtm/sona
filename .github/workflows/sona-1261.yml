@@ -1,6 +1,8 @@
 name: Sona 1.2.61
 on:
   workflow_dispatch:
+permissions:
+  contents: write
   push:
     branches: [relay/1.2.61]
 jobs:
@@ -30,7 +32,21 @@ jobs:
           GP
       - run: flutter pub get
       - name: Full test suite
-        run: flutter test
+        run: |
+          set -o pipefail
+          flutter test 2>&1 | tee /tmp/test.log
+      - name: Publish the test log so failures can be read
+        if: always()
+        run: |
+          set -uo pipefail
+          git config user.email "actions@github.com"
+          git config user.name "github-actions[bot]"
+          git checkout -B ci/testlog-1261
+          mkdir -p ci
+          cp /tmp/test.log ci/test-1261.log || true
+          git add -A
+          git commit -m "Sona 1.2.61 test log" || true
+          git push -f origin HEAD:ci/testlog-1261 || true
       - run: flutter build apk --release --target-platform android-arm64
       - run: mv build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/Sona.apk
       - name: Verify APK identity, certificate and version
