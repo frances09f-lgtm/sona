@@ -48,6 +48,8 @@ void main() {
     // 24 Dec 2026: only SL/TP hits notify. A close with no fill price, or a
     // non-TP/SL reason, is marked notified and never posts.
     expect(source, isNot(contains("'Position closed'")));
-    expect(source, contains('if (hitTitle == null) {'));
+    expect(source, contains('if (fill == null || hitTitle == null) {'));
+    // One close, one notification: the claim gate runs before the post.
+    expect(source, contains('claimCloseNotification(prefs, id, reason)'));
   });
 }
