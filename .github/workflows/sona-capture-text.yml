@@ -160,13 +160,17 @@ jobs:
           BEF
       - name: Capture before (v1.2.63 text sizes)
         run: |
-          set -euo pipefail
-          CAPTURE=1 flutter test test/zz_scale_capture.dart --update-goldens 2>&1 | tail -25
           mkdir -p /tmp/caps
+          echo "before test file: $(wc -l < test/zz_scale_capture.dart) lines" >> /tmp/caps/status.txt
+          head -3 test/zz_scale_capture.dart >> /tmp/caps/status.txt
+          CAPTURE=1 flutter test test/zz_scale_capture.dart --update-goldens > /tmp/caps/before-test.log 2>&1
+          echo "before exit=$?" >> /tmp/caps/status.txt
+          tail -40 /tmp/caps/before-test.log
           for f in test/goldens/hist-*.png test/goldens/pos-*.png; do
-            cp "$f" "/tmp/caps/before-$(basename "$f")"
+            [ -e "$f" ] && cp "$f" "/tmp/caps/before-$(basename "$f")"
           done
           ls -l /tmp/caps
+          exit 0
       - name: Apply the 1.2.65 smaller-text patch
         run: |
           set -euo pipefail
@@ -433,21 +437,23 @@ jobs:
           AFT
       - name: Capture after (v1.2.65 text sizes)
         run: |
-          set -euo pipefail
-          CAPTURE=1 flutter test test/zz_scale_capture.dart --update-goldens 2>&1 | tail -25
+          CAPTURE=1 flutter test test/zz_scale_capture.dart --update-goldens > /tmp/caps/after-test.log 2>&1
+          echo "after exit=$?" >> /tmp/caps/status.txt
+          tail -40 /tmp/caps/after-test.log
           for f in test/goldens/hist-*.png test/goldens/pos-*.png; do
-            cp "$f" "/tmp/caps/after-$(basename "$f")"
+            [ -e "$f" ] && cp "$f" "/tmp/caps/after-$(basename "$f")"
           done
           ls -l /tmp/caps
+          exit 0
       - name: Publish the captures to a branch
         if: always()
         run: |
-          set -euo pipefail
           cd /tmp
           rm -rf pub && mkdir pub && cd pub
           git init -q
-          cp /tmp/caps/*.png . 2>/dev/null || true
+          cp /tmp/caps/* . 2>/dev/null || true
+          echo "captured at $(date -u)" > run.txt
           ls -l
           git add -A
           git -c user.email=actions@github.com -c user.name=github-actions commit -qm "text scale captures" || true
-          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" HEAD:refs/heads/captures/text-1265
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" HEAD:refs/heads/captures/text-1265 || true
