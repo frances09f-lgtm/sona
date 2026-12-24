@@ -50,8 +50,9 @@ jobs:
           import 'screens_test.dart' show loadFonts;
 
           // Before/after captures for his 24 Dec 2026 asks: the text scale up a little,
-          // and Settings restyled to the app's look. Not a release gate: every test is a
-          // no-op unless CAPTURE=1, so the normal suite never depends on it.
+          // the animated bottom bar, and Settings restyled to the app's look. Not a
+          // release gate: every test is a no-op unless CAPTURE=1, so the normal suite
+          // never depends on it.
           //
           //   CAPTURE=1 CAPTURE_TAG=before CAPTURE_SMALL=0.84 CAPTURE_BODY=0.70 \
           //     CAPTURE_LARGE=0.70 flutter test test/zz_scale_capture.dart --update-goldens
@@ -88,6 +89,18 @@ jobs:
               'nonlinear text scaling support.',
             )
             double get textScaleFactor => factorFor(14) * base.textScaleFactor;
+          }
+
+          /// The app theme, with the app-bar title pinned to Roboto so the capture shows
+          /// real letters instead of the test font's blocks.
+          ThemeData capTheme() {
+            final base = buildAppTheme();
+            final title = base.appBarTheme.titleTextStyle ?? const TextStyle();
+            return base.copyWith(
+              appBarTheme: base.appBarTheme.copyWith(
+                titleTextStyle: title.copyWith(fontFamily: 'Roboto'),
+              ),
+            );
           }
 
           AppState captureState() {
@@ -135,7 +148,7 @@ jobs:
                 'reason': null,
                 'note': '',
               },
-              for (var i = 0; i < 3; i++)
+              for (var i = 0; i < 5; i++)
                 {
                   'id': 'closed-$i',
                   'instrument': 'XAU/USD',
@@ -160,8 +173,9 @@ jobs:
             WidgetTester t,
             String name,
             Widget screen,
-            TextScaler scaler,
-          ) async {
+            TextScaler scaler, {
+            bool history = false,
+          }) async {
             t.view.physicalSize = const Size(412 * 2, 900 * 2);
             t.view.devicePixelRatio = 2.0;
             addTearDown(t.view.reset);
@@ -176,7 +190,7 @@ jobs:
             await t.pumpWidget(
               MaterialApp(
                 debugShowCheckedModeBanner: false,
-                theme: buildAppTheme(),
+                theme: capTheme(),
                 builder: (context, child) => MediaQuery(
                   data: MediaQuery.of(context).copyWith(textScaler: scaler),
                   child: child!,
@@ -186,6 +200,11 @@ jobs:
             );
             await t.pump();
             await t.pump(const Duration(milliseconds: 400));
+            if (history) {
+              await t.ensureVisible(find.text('History').first);
+              await t.tap(find.text('History').first);
+              await t.pump(const Duration(milliseconds: 400));
+            }
             await expectLater(
               find.byType(MaterialApp),
               matchesGoldenFile('goldens/$name.png'),
@@ -219,6 +238,7 @@ jobs:
                   body: SafeArea(child: PositionsTab(app: app)),
                 ),
                 _CaptureScale(TextScaler.noScaling, small, body, large),
+                history: true,
               );
             });
 
@@ -229,6 +249,41 @@ jobs:
                 '$tag-settings',
                 SonaSettingsScreen(app: captureState()),
                 _CaptureScale(TextScaler.noScaling, small, body, large),
+              );
+            });
+
+            testWidgets('dock', (t) async {
+              if (!capture) return;
+              t.view.physicalSize = const Size(412 * 2, 140 * 2);
+              t.view.devicePixelRatio = 2.0;
+              addTearDown(t.view.reset);
+              await t.pumpWidget(
+                MaterialApp(
+                  debugShowCheckedModeBanner: false,
+                  theme: capTheme(),
+                  home: Scaffold(
+                    backgroundColor: O.bg,
+                    body: const SizedBox(),
+                    bottomNavigationBar: OrionDock(
+                      items: const <(IconData, String)>[
+                        (Icons.home_outlined, 'Home'),
+                        (Icons.insert_chart_outlined, 'Markets'),
+                        (Icons.candlestick_chart_outlined, 'Trade'),
+                        (Icons.work_outline, 'Portfolio'),
+                        (Icons.grid_view, 'More'),
+                      ],
+                      selected: 2,
+                      badges: const {3: 1},
+                      onTap: (_) {},
+                    ),
+                  ),
+                ),
+              );
+              await t.pump();
+              await t.pump(const Duration(milliseconds: 400));
+              await expectLater(
+                find.byType(OrionDock),
+                matchesGoldenFile('goldens/$tag-dock.png'),
               );
             });
           }
@@ -796,27 +851,27 @@ jobs:
               await t.pump();
               await t.pump(const Duration(milliseconds: 240));
 
-              AnimatedScale scaleOf(String label) => t.widget<AnimatedScale>(
+              AnimatedScale scaleOf(IconData icon) => t.widget<AnimatedScale>(
                     find
                         .ancestor(
-                          of: find.text(label),
+                          of: find.byIcon(icon),
                           matching: find.byType(AnimatedScale),
                         )
                         .first,
                   );
-              AnimatedSlide liftOf(String label) => t.widget<AnimatedSlide>(
+              AnimatedSlide liftOf(IconData icon) => t.widget<AnimatedSlide>(
                     find
                         .ancestor(
-                          of: find.text(label),
+                          of: find.byIcon(icon),
                           matching: find.byType(AnimatedSlide),
                         )
                         .first,
                   );
 
-              expect(scaleOf('Trade').scale, greaterThan(1.0));
-              expect(scaleOf('Home').scale, 1.0);
-              expect(liftOf('Trade').offset.dy, lessThan(0));
-              expect(liftOf('Home').offset.dy, 0);
+              expect(scaleOf(Icons.candlestick_chart_outlined).scale, greaterThan(1.0));
+              expect(scaleOf(Icons.home_outlined).scale, 1.0);
+              expect(liftOf(Icons.candlestick_chart_outlined).offset.dy, lessThan(0));
+              expect(liftOf(Icons.home_outlined).offset.dy, 0);
             });
 
             testWidgets('the label of the selected tab is fully faded in', (t) async {
@@ -1130,6 +1185,7 @@ jobs:
           import 'package:flutter/material.dart';
           import 'package:flutter_test/flutter_test.dart';
           import 'package:shared_preferences/shared_preferences.dart';
+          import 'package:sona/chart/candle_chart.dart';
           import 'package:sona/main.dart';
           import 'package:sona/orion.dart';
 
