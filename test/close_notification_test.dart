@@ -5,8 +5,9 @@ import 'package:sona/notifications.dart';
 
 // His report on v1.2.60 (23 Dec 2026): a generic "Sona: position closed -
 // closed; refresh history for the recorded fill and reason" notification fired
-// alongside the real TP/SL ones and said nothing useful. One notification per
-// close, naming the actual reason with the fill price and the P/L.
+// alongside the real TP/SL ones and said nothing useful. The close line now
+// names the actual reason with the fill price and the P/L - and since 1.2.62
+// (24 Dec 2026) only a TP or SL hit posts one at all.
 void main() {
   test('a non-TP/SL close names the reason, the fill and the P/L', () {
     expect(
@@ -40,12 +41,13 @@ void main() {
     );
   });
 
-  test('the useless fallback notification is gone', () {
+  test('a close with no TP/SL reason posts nothing', () {
     final source = File('lib/notifications.dart').readAsStringSync();
     expect(source, isNot(contains('refresh history')));
     expect(source, isNot(contains('Sona: position closed')));
-    // The in-app history entry for a close is kept even when there is no
-    // fill price to report.
-    expect(source, contains("NotificationLog.add(\n            'Position closed',"));
+    // 24 Dec 2026: only SL/TP hits notify. A close with no fill price, or a
+    // non-TP/SL reason, is marked notified and never posts.
+    expect(source, isNot(contains("'Position closed'")));
+    expect(source, contains('if (hitTitle == null) {'));
   });
 }

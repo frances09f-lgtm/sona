@@ -19,7 +19,6 @@ import 'protection.dart';
 import 'market_data/market_data_config.dart';
 import 'market_data/models.dart';
 import 'market_data/twelve_data_candles.dart';
-import 'notifications.dart';
 import 'paper_margin.dart';
 
 import 'sessions.dart';
@@ -447,7 +446,7 @@ class AutoTrade {
           'Skipped: balance cannot cover the 0.01 lot (1 oz) minimum trade size (free margin \$${free?.toStringAsFixed(2) ?? 'unknown'})';
       await AiLog.add('error', msg);
       UsageReporter.report('auto_skip', {'why': 'min_size_margin'});
-      await showForegroundNotification('Sona AI skipped a trade', msg);
+      // In-app only: an AI skip is not a SL/TP hit (24 Dec 2026).
       return msg;
     }
     if (qty > maxQty) qty = maxQty;
@@ -463,14 +462,15 @@ class AutoTrade {
     final msg =
         '${d.action == 'buy' ? 'Bought' : 'Sold'} ${lotsStr(qty)} @ ${ref.toStringAsFixed(2)} - TP ${d.tp!.toStringAsFixed(2)}, SL ${d.sl!.toStringAsFixed(2)}. ${d.reason}';
     await AiLog.add('trade', msg);
-    await showForegroundNotification('Sona AI traded', msg);
+    // In-app only: the AiLog entry above carries it; the tray carries
+    // SL/TP hits only (24 Dec 2026).
     return msg;
   }
 
   static Future<void> _pause(SharedPreferences prefs, String reason) async {
     await prefs.setString(_pauseKey, reason);
     await AiLog.add('pause', reason);
-    await showForegroundNotification('Sona AI paused', reason);
+    // In-app only: a pause is a status message, not a SL/TP hit.
   }
 
   // --- network helpers (mirrors of notifications.dart workers) ---

@@ -294,13 +294,8 @@ class AppState extends ChangeNotifier {
           alertBanner = null;
           notifyListeners();
         });
-        // Also post a real system notification: otherwise an alert that
-        // fires while the app is open is banner-only AND marked triggered,
-        // so the background worker never notifies for it either.
-        showForegroundNotification(
-          'Sona: price alert',
-          'XAU/USD ${a.above ? "rose above" : "fell below"} ${a.level} (now ${price!.toStringAsFixed(2)})',
-        );
+        // In-app only since 24 Dec 2026: a price alert is not a TP or SL
+        // hit, so it shows the banner and posts no system notification.
       }
     }
     if (alertBanner != null) notifyListeners();

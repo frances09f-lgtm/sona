@@ -3,8 +3,13 @@ import 'trade_safety.dart';
 import 'market_data/swissquote_provider.dart';
 import 'market_data/models.dart';
 
-/// Local push notifications (Oro request): TP/SL hits and price alerts
-/// while the app is closed.
+/// Local push notifications: TP/SL hits only.
+///
+/// His ask, 24 Dec 2026: too many notifications. From 1.2.62 the tray
+/// carries exactly two events - a Stop Loss hit and a Take Profit hit.
+/// Signal alerts, entry suggestions, AI trade/skip/pause messages, daily
+/// counts, price alerts, catch-up summaries and every other status notice
+/// stay out of the tray (they keep their in-app banner, log or history).
 ///
 /// Design: no FCM/server. Android WorkManager runs a periodic background
 /// check (platform minimum ~15 minutes, OEM battery savers can delay it
@@ -83,7 +88,7 @@ Future<void> _initPlugin() async {
     const AndroidNotificationChannel(
       _channelId,
       'Sona alerts',
-      description: 'TP/SL hits and price alerts',
+      description: 'Stop Loss and Take Profit hits',
       importance: Importance.high,
     ),
   );
@@ -126,7 +131,23 @@ Future<void> initNotifications() async {
   );
 }
 
+/// The only two events allowed to post a system notification (his ask,
+/// 24 Dec 2026: "only two kinds from now on: stop-loss hit and take-profit
+/// hit"). Signal alerts, entry suggestions, AI trade/skip/pause messages,
+/// daily counts, price alerts, catch-up summaries and every other status
+/// notice stay out of the tray.
+const Set<String> kTrayNotificationTitles = {'Stop Loss Hit', 'Take Profit'};
+
+/// True only for the two events that may post a system notification.
+bool isTrayNotification(String title) =>
+    kTrayNotificationTitles.contains(title);
+
 Future<void> _notify(int id, String title, String body) async {
+  // Tray gate: nothing except a Stop Loss Hit or a Take Profit reaches the
+  // system tray. This is the single funnel both the running app and the
+  // background worker post through, so a new call site cannot leak another
+  // notification either.
+  if (!isTrayNotification(title)) return;
   // Record every posted notification for the in-app history (bell icon).
   // Also runs in the background worker isolate; SharedPreferences is shared.
   await NotificationLog.add(title, body);
@@ -138,7 +159,7 @@ Future<void> _notify(int id, String title, String body) async {
       android: AndroidNotificationDetails(
         _channelId,
         'Sona alerts',
-        channelDescription: 'TP/SL hits and price alerts',
+        channelDescription: 'Stop Loss and Take Profit hits',
         importance: Importance.high,
         priority: Priority.high,
         // Same monochrome glyph for every notification on this channel, so
@@ -151,10 +172,10 @@ Future<void> _notify(int id, String title, String body) async {
 
 bool _foregroundInitDone = false;
 
-/// Post a system notification from the RUNNING app (price alert triggered
-/// while the user is watching, TP/SL seen on refresh, ...). Without this,
-/// an alert that fires in the foreground only shows the in-app banner AND
-/// gets marked triggered, so the background worker never notifies either.
+/// Post a system notification from the RUNNING app (a TP or SL hit seen on
+/// refresh). Without this, a hit that fires in the foreground only shows the
+/// in-app banner AND gets marked notified, so the background worker never
+/// notifies either. Anything that is not a TP/SL hit is dropped by [_notify].
 Future<void> showForegroundNotification(String title, String body) async {
   try {
     if (!_foregroundInitDone) {
@@ -274,14 +295,8 @@ Future<void> _bgCheck() async {
   // No PIN gate (7 Dec 2026): the paper account is device-local, so the
   // worker runs whether or not an old PIN was ever stored.
 
-  // Catch-up detection: if the last real check was long ago (worker was
-  // killed/asleep), detected events may be ancient - post ONE summary
-  // instead of a burst of stale notifications.
-  final lastRunRaw = prefs.getString('tj_bg_last_run');
-  final lastRun = lastRunRaw == null ? null : DateTime.tryParse(lastRunRaw);
-  final catchUp =
-      lastRun == null ||
-      DateTime.now().difference(lastRun) > const Duration(minutes: 45);
+  // Only SL/TP hits are queued for the tray; nothing here builds a summary
+  // or a status line (24 Dec 2026).
   final pending =
       <(String, int, String, String)>[]; // (dedupeKey, id, title, body)
 
@@ -383,20 +398,27 @@ Future<void> _bgCheck() async {
         final closed = closedById[id];
         final fill = (closed?['exit'] as num?)?.toDouble();
         if (fill == null) {
-          // No fill price to report yet: keep the in-app history entry so the
-          // close is not lost, but post no system notification. The old
-          // old placeholder notification said nothing useful.
-          await NotificationLog.add(
-            'Position closed',
-            '$dir XAU/USD ${_qty(p)} closed',
-          );
+          // No fill price to report, so there is nothing worth a tray
+          // notification. Mark it so it never repeats.
+          await notifiedAdd(prefs, closeKey);
           continue;
         }
         final reason = (closed?['reason'] as String?)?.trim();
+        // Only a TP or SL hit may post. A manual close, an AI exit or any
+        // other reason is silent (24 Dec 2026).
+        final hitTitle = reason == 'TP hit'
+            ? 'Take Profit'
+            : reason == 'SL hit'
+            ? 'Stop Loss Hit'
+            : null;
+        if (hitTitle == null) {
+          await notifiedAdd(prefs, closeKey);
+          continue;
+        }
         pending.add((
           closeKey,
           nid++,
-          'Position closed',
+          hitTitle,
           closeNotificationText(
             direction: dir,
             qty: _qty(p),
@@ -425,7 +447,10 @@ Future<void> _bgCheck() async {
     ),
   );
 
-  // --- Price alerts ---
+  // --- Price alerts: still marked triggered, but silent ---
+  // A price alert is not a TP or SL hit, so it posts no tray notification
+  // any more (24 Dec 2026). The in-app banner and the alert history keep
+  // working; only the system notification is gone.
   final alertPrice = quote?.mid;
   if (alertPrice != null) {
     final price = alertPrice;
@@ -434,7 +459,6 @@ Future<void> _bgCheck() async {
       try {
         final alerts = List<Map<String, dynamic>>.from(jsonDecode(raw));
         var changed = false;
-        var nid = 100;
         for (final a in alerts) {
           if (a['triggered'] == true) continue;
           final level = (a['level'] as num?)?.toDouble();
@@ -445,14 +469,6 @@ Future<void> _bgCheck() async {
           a['triggered'] = true;
           a['triggeredAt'] = DateTime.now().toIso8601String();
           changed = true;
-          final alertKey = 'alert:${a['id'] ?? '$level:$above'}';
-          if (notifiedHas(prefs, alertKey)) continue; // app already told him
-          pending.add((
-            alertKey,
-            nid++,
-            'Sona: price alert',
-            'XAU/USD ${above ? "rose above" : "fell below"} $level (now ${price.toStringAsFixed(2)})',
-          ));
         }
         if (changed) {
           await prefs.setString('tj_price_alerts', jsonEncode(alerts));
@@ -461,31 +477,12 @@ Future<void> _bgCheck() async {
     }
   }
 
-  // Flush queued notifications: individually when the last check was
-  // recent; as ONE summary when this run is a catch-up after the worker
-  // was killed/asleep (no stale-notification bursts). Every event is still
-  // marked notified so nothing repeats.
-  if (pending.isNotEmpty) {
-    if (catchUp && pending.length > 1) {
-      final closes = pending.where((e) => e.$1.startsWith('close:')).length;
-      final alertsN = pending.length - closes;
-      final parts = <String>[
-        if (closes > 0) '$closes position${closes == 1 ? '' : 's'} closed',
-        if (alertsN > 0) '$alertsN price alert${alertsN == 1 ? '' : 's'}',
-      ];
-      await _notify(
-        900,
-        'Sona: while you were away',
-        '${parts.join(' · ')} - tap to view',
-      );
-    } else {
-      for (final e in pending) {
-        await _notify(e.$2, e.$3, e.$4);
-      }
-    }
-    for (final e in pending) {
-      await notifiedAdd(prefs, e.$1);
-    }
+  // Flush the queued SL/TP hits one by one - there is no summary form any
+  // more, because a summary is not one of the two allowed events. Every
+  // event is marked notified so nothing repeats.
+  for (final e in pending) {
+    await _notify(e.$2, e.$3, e.$4);
+    await notifiedAdd(prefs, e.$1);
   }
   if (quote != null) {
     await prefs.setString('tj_bg_last_run', DateTime.now().toIso8601String());

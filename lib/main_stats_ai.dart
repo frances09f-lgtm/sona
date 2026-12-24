@@ -705,7 +705,7 @@ class _AiTabState extends State<AiTab> {
     final msg =
         'AI sure - ${dir == 'buy' ? 'bought' : 'sold'} ${lotsStr(qty)} @ ${fmt(px)} - TP ${fmt(r.tp)}, SL ${fmt(r.sl)}';
     await AiLog.add('trade', msg);
-    await showForegroundNotification('Sona AI traded', msg);
+    // In-app only: the tray carries SL/TP hits only (24 Dec 2026).
     UsageReporter.report('trade_opened', {'src': 'advice'});
     return msg;
   }
