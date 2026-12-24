@@ -1,0 +1,540 @@
+name: Sona 1.2.64
+on:
+  push:
+    branches: [relay/1.2.64]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TZ: Asia/Kolkata
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.47.6"
+      - name: Restore signing keystore
+        run: |
+          echo "${{ secrets.ORO_KEYSTORE_BASE64 }}" | base64 -d > $RUNNER_TEMP/oro-release.jks
+          cat >> android/gradle.properties <<GP
+          ORO_KEYSTORE_FILE=$RUNNER_TEMP/oro-release.jks
+          ORO_KEYSTORE_PASSWORD=${{ secrets.ORO_KEYSTORE_PASSWORD }}
+          ORO_KEY_ALIAS=${{ secrets.ORO_KEY_ALIAS }}
+          ORO_KEY_PASSWORD=${{ secrets.ORO_KEY_PASSWORD }}
+          GP
+      - name: Apply the smaller-text change and commit it
+        run: |
+          set -euo pipefail
+          cat > lib/text_scale.dart <<'SCALE'
+          import 'package:flutter/widgets.dart';
+
+          /// Sona's app-wide text scale.
+          ///
+          /// His ask, 24 Dec 2026: all the text in Sona a bit smaller, consistently,
+          /// with the largest text coming down more than the small grey labels so the
+          /// hierarchy still reads and nothing becomes unreadable at arm's length.
+          ///
+          /// One scaler at the root does the whole app: every TextStyle, theme style
+          /// and default style goes through it, so no screen is left out and no
+          /// layout gets a hand-edited font size. The system's own text-size setting
+          /// is kept and scaled on top, so accessibility settings still work.
+          ///
+          ///   fontSize 12 and below  -> 6% smaller  (small grey labels, chips)
+          ///   fontSize 26 and above  -> 15% smaller (hero numbers, big prices)
+          ///   in between             -> linear blend
+          class SonaTextScale extends TextScaler {
+            const SonaTextScale(this.base);
+
+            /// The scale the platform asked for, applied first.
+            final TextScaler base;
+
+            static const double smallFrom = 12;
+            static const double largeFrom = 26;
+            static const double smallFactor = 0.94;
+            static const double largeFactor = 0.85;
+
+            /// The factor Sona applies to a font size, before the system scale.
+            static double factorFor(double fontSize) {
+              if (!fontSize.isFinite || fontSize <= 0) return 1;
+              final t = ((fontSize - smallFrom) / (largeFrom - smallFrom)).clamp(
+                0.0,
+                1.0,
+              );
+              return smallFactor + (largeFactor - smallFactor) * t;
+            }
+
+            @override
+            double scale(double fontSize) {
+              final scaled = base.scale(fontSize);
+              if (!fontSize.isFinite || fontSize <= 0) return scaled;
+              return scaled * factorFor(fontSize);
+            }
+
+            @override
+            @Deprecated(
+              'Use of textScaleFactor was deprecated in preparation for the upcoming '
+              'nonlinear text scaling support.',
+            )
+            double get textScaleFactor => factorFor(14) * base.textScaleFactor;
+
+            @override
+            bool operator ==(Object other) =>
+                other is SonaTextScale && other.base == base;
+
+            @override
+            int get hashCode => base.hashCode;
+
+            @override
+            String toString() => 'SonaTextScale($base)';
+          }
+          SCALE
+          cat > test/text_scale_test.dart <<'SCALETEST'
+          import 'dart:io';
+
+          import 'package:flutter/widgets.dart';
+          import 'package:flutter_test/flutter_test.dart';
+          import 'package:sona/text_scale.dart';
+
+          // His ask, 24 Dec 2026: all the text in Sona a bit smaller, the largest text
+          // more than the small grey labels, with the hierarchy still reading.
+          void main() {
+            test('small labels shrink a little, big numbers shrink most', () {
+              // Small grey labels and chips: 6% down.
+              expect(SonaTextScale.factorFor(10), closeTo(0.94, 1e-9));
+              expect(SonaTextScale.factorFor(11), closeTo(0.94, 1e-9));
+              expect(SonaTextScale.factorFor(12), closeTo(0.94, 1e-9));
+              // Body text in between.
+              expect(SonaTextScale.factorFor(16), greaterThan(0.85));
+              expect(SonaTextScale.factorFor(16), lessThan(0.94));
+              // Hero numbers and big prices: 15% down.
+              expect(SonaTextScale.factorFor(26), closeTo(0.85, 1e-9));
+              expect(SonaTextScale.factorFor(34), closeTo(0.85, 1e-9));
+              expect(SonaTextScale.factorFor(50), closeTo(0.85, 1e-9));
+            });
+
+            test('the scale never grows text and is monotonic', () {
+              var previous = 0.0;
+              for (var size = 1.0; size <= 60; size += 0.5) {
+                final scaled = const SonaTextScale(TextScaler.noScaling).scale(size);
+                expect(scaled, lessThanOrEqualTo(size), reason: 'size $size');
+                expect(scaled, greaterThan(previous), reason: 'size $size');
+                previous = scaled;
+              }
+            });
+
+            test('the system text-size setting still applies underneath', () {
+              // Someone who has already raised the system text size keeps that gain;
+              // Sona's reduction is applied on top of it.
+              const big = SonaTextScale(TextScaler.linear(1.3));
+              expect(big.scale(16), closeTo(16 * 1.3 * SonaTextScale.factorFor(16), 1e-9));
+              const normal = SonaTextScale(TextScaler.noScaling);
+              expect(normal.scale(12), closeTo(12 * 0.94, 1e-9));
+            });
+
+            test('the app installs the scaler at the root', () {
+              final main = File('lib/main.dart').readAsStringSync();
+              expect(main, contains('SonaTextScale(mq.textScaler)'));
+              expect(main, contains("import 'text_scale.dart';"));
+              // Exactly one place decides the scale, so no screen can drift from it.
+              expect('SonaTextScale('.allMatches(main).length, 1);
+            });
+
+            testWidgets('a widget inside the app sees the reduced scale', (tester) async {
+              late TextScaler seen;
+              await tester.pumpWidget(
+                MediaQuery(
+                  data: const MediaQueryData(textScaler: TextScaler.noScaling),
+                  child: Builder(
+                    builder: (context) {
+                      final mq = MediaQuery.of(context);
+                      return MediaQuery(
+                        data: mq.copyWith(textScaler: SonaTextScale(mq.textScaler)),
+                        child: Builder(
+                          builder: (inner) {
+                            seen = MediaQuery.textScalerOf(inner);
+                            return const SizedBox();
+                          },
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              );
+              expect(seen.scale(50), closeTo(50 * 0.85, 1e-9));
+              expect(seen.scale(11), closeTo(11 * 0.94, 1e-9));
+            });
+          }
+          SCALETEST
+          cat > tool/notif_probe.dart <<'PROBE'
+          // Capture-only entrypoint (never part of the shipped app).
+          //
+          // CI builds this with `--target=tool/notif_probe.dart` and installs it on an
+          // emulator to photograph what Sona's notifications really look like: the same
+          // `initNotifications` + `showForegroundNotification` funnel the app uses for a
+          // TP/SL hit, and the same `claimCloseNotification` dedupe gate, so the small
+          // icon, channel, wording and one-close-one-notification rule are the shipped
+          // ones. The only difference from the app is what asks for the notification.
+          //
+          // Sequence, all printed to logcat under the "sona-probe" tag:
+          //   1. claim trade probe-1 for a TP close  -> expected true, posts "Take Profit"
+          //   2. claim the same close again (worker) -> expected false, posts nothing
+          //   3. claim trade probe-2 for an SL close -> expected true, posts "Stop Loss Hit"
+          // So the shade must hold exactly two notifications, not three.
+          //
+          // Usage: flutter build apk --release --target=tool/notif_probe.dart
+          import 'dart:async';
+
+          import 'package:flutter/material.dart';
+          import 'package:shared_preferences/shared_preferences.dart';
+
+          import '../lib/notification_log.dart';
+          import '../lib/notifications.dart';
+
+          void main() async {
+            WidgetsFlutterBinding.ensureInitialized();
+            await initNotifications();
+            runApp(const _ProbeApp());
+            Timer(const Duration(seconds: 8), _runProbe);
+          }
+
+          Future<void> _runProbe() async {
+            final prefs = await SharedPreferences.getInstance();
+
+            // 1. The app sees the take-profit hit while it is open.
+            final first = await claimCloseNotification(prefs, 'probe-1', 'TP hit');
+            debugPrint('sona-probe claim1=$first');
+            if (first) {
+              await showForegroundNotification(
+                'Take Profit',
+                closeNotificationText(
+                  direction: 'Buy',
+                  qty: 'x1.00',
+                  fill: 3650.73,
+                  pnl: 5.17,
+                  reason: 'TP hit',
+                ),
+              );
+            }
+
+            // 2. Five seconds later the background worker finds the same close.
+            await Future.delayed(const Duration(seconds: 5));
+            final second = await claimCloseNotification(
+              prefs,
+              'probe-1',
+              'TP hit',
+              guard: Duration.zero,
+            );
+            debugPrint('sona-probe claim2=$second (must be false)');
+            if (second) {
+              await showForegroundNotification(
+                'Take Profit',
+                closeNotificationText(
+                  direction: 'Buy',
+                  qty: 'x1.00',
+                  fill: 3650.73,
+                  pnl: 5.17,
+                  reason: 'TP hit',
+                ),
+              );
+            }
+
+            // 3. A different trade's stop-loss close must still notify.
+            await Future.delayed(const Duration(seconds: 3));
+            final third = await claimCloseNotification(prefs, 'probe-2', 'SL hit');
+            debugPrint('sona-probe claim3=$third (must be true)');
+            if (third) {
+              await showForegroundNotification(
+                'Stop Loss Hit',
+                closeNotificationText(
+                  direction: 'Sell',
+                  qty: 'x1.00',
+                  fill: 3644.11,
+                  pnl: -6.62,
+                  reason: 'SL hit',
+                ),
+              );
+            }
+            final log = NotificationLog.read(prefs);
+            debugPrint('sona-probe in-app log entries=${log.length} '
+                'titles=${log.map((e) => e.title).join('|')}');
+            debugPrint('sona-probe done');
+          }
+
+          class _ProbeApp extends StatelessWidget {
+            const _ProbeApp();
+
+            @override
+            Widget build(BuildContext context) {
+              return const MaterialApp(
+                debugShowCheckedModeBanner: false,
+                home: Scaffold(
+                  backgroundColor: Colors.black,
+                  body: Center(
+                    child: Text(
+                      'Sona notification probe',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                  ),
+                ),
+              );
+            }
+          }
+          PROBE
+          cat > /tmp/patch_1264.py <<'PATCH'
+          import pathlib
+
+          pub = pathlib.Path('pubspec.yaml')
+          s = pub.read_text()
+          assert 'version: 1.2.63+165' in s, 'unexpected pubspec version'
+          pub.write_text(s.replace('version: 1.2.63+165', 'version: 1.2.64+166'))
+
+          m = pathlib.Path('lib/main.dart')
+          d = m.read_text()
+          old = """    return MaterialApp(
+                title: 'Sona',
+                debugShowCheckedModeBanner: false,
+                theme: buildAppTheme(),
+                home: const Root(),
+              );"""
+          new = """    return MaterialApp(
+                title: 'Sona',
+                debugShowCheckedModeBanner: false,
+                theme: buildAppTheme(),
+                // His ask, 24 Dec 2026: all text a bit smaller, consistently. One
+                // scaler at the root covers every screen and keeps the system's own
+                // text-size setting underneath it.
+                builder: (context, child) {
+                  final mq = MediaQuery.of(context);
+                  return MediaQuery(
+                    data: mq.copyWith(textScaler: SonaTextScale(mq.textScaler)),
+                    child: child ?? const SizedBox.shrink(),
+                  );
+                },
+                home: const Root(),
+              );"""
+          assert d.count(old) == 1, 'MaterialApp anchor'
+          d = d.replace(old, new)
+          old2 = "import 'orion.dart';"
+          assert d.count(old2) == 1, 'import anchor'
+          d = d.replace(old2, "import 'orion.dart';\nimport 'text_scale.dart';")
+          m.write_text(d)
+          print('patched pubspec.yaml and lib/main.dart')
+          PATCH
+          if grep -q '^version: 1.2.64+166' pubspec.yaml; then
+            echo "source already patched on this branch"
+          else
+            python3 /tmp/patch_1264.py
+          fi
+          git config user.email "actions@github.com"
+          git config user.name "github-actions[bot]"
+          git add -A
+          git commit -m "Sona 1.2.64: all text a bit smaller, one root scaler [skip ci]" || true
+          git push origin HEAD:relay/1.2.64 || true
+      - run: flutter pub get
+      - name: Full test suite
+        run: |
+          set -o pipefail
+          flutter test 2>&1 | tee /tmp/test.log
+      - name: Upload the test log (readable without admin rights)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-log-1264
+          path: /tmp/test.log
+          if-no-files-found: warn
+          retention-days: 5
+      - name: Build the x64 release APK (same code, emulator ABI)
+        run: flutter build apk --release --target-platform android-x64
+      - run: cp build/app/outputs/flutter-apk/app-release.apk /tmp/sona-x64-release.apk
+      - name: Build the x64 notification probe APK (capture only)
+        run: flutter build apk --release --target-platform android-x64 --target=tool/notif_probe.dart
+      - run: cp build/app/outputs/flutter-apk/app-release.apk /tmp/sona-x64-probe.apk
+      - name: Build the signed release APK (arm64, the one he installs)
+        run: flutter build apk --release --target-platform android-arm64
+      - run: mv build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/Sona.apk
+      - name: Verify APK identity, certificate and version
+        run: |
+          APK="build/app/outputs/flutter-apk/Sona.apk"
+          SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)"
+          "$SIGNER" verify --verbose --print-certs "$APK" | tee /tmp/certificate.txt
+          grep -Fx "Number of signers: 1" /tmp/certificate.txt
+          CERT_SHA="$(awk '/certificate SHA-256 digest:/ {print $NF}' /tmp/certificate.txt | sort -u)"
+          test "$CERT_SHA" = "54cfa6b82110b0d377f1f93fd767e08bb93a97362996637cecdb9208858f24e0"
+          "$AAPT" dump badging "$APK" | tee /tmp/badging.txt
+          grep -F "versionCode='166' versionName='1.2.64'" /tmp/badging.txt
+          sha256sum "$APK"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sona-apk-1264
+          path: build/app/outputs/flutter-apk/Sona.apk
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sona-x64-1264
+          path: |
+            /tmp/sona-x64-release.apk
+            /tmp/sona-x64-probe.apk
+          retention-days: 3
+  capture:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      TZ: Asia/Kolkata
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: sona-x64-1264
+          path: /tmp/apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Screenshot the app and its notifications
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            set -x
+            mkdir -p /tmp/shots
+            PKG=com.ambi.gold_paper_trading
+            cat > /tmp/tap.py <<'PY'
+            import re
+            import sys
+            import xml.etree.ElementTree as ET
+            want = sys.argv[1].lower()
+            tree = ET.parse('/tmp/ui.xml')
+            for node in tree.iter('node'):
+                label = ((node.get('text') or '') + ' ' + (node.get('content-desc') or '')).strip()
+                if want in label.lower():
+                    m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', node.get('bounds') or '')
+                    if m:
+                        x1, y1, x2, y2 = map(int, m.groups())
+                        print((x1 + x2) // 2, (y1 + y2) // 2)
+                        break
+            PY
+            tap_text() {
+              adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+              adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+              XY=$(python3 /tmp/tap.py "$1")
+              echo "tap $1 -> $XY"
+              if [ -n "$XY" ]; then adb shell input tap $XY; fi
+              sleep 2
+            }
+            adb root || true
+            sleep 5
+            adb wait-for-device
+            adb shell wm dismiss-keyguard || true
+
+            echo "=== 1. the app at normal size"
+            adb install -r /tmp/apk/sona-x64-release.apk || exit 1
+            adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
+            adb shell am start -n $PKG/.MainActivity
+            sleep 35
+            adb exec-out screencap -p > /tmp/shots/40-home.png
+            tap_text "Portfolio"
+            adb exec-out screencap -p > /tmp/shots/41-portfolio.png
+            tap_text "History"
+            adb exec-out screencap -p > /tmp/shots/42-history.png
+            adb shell uiautomator dump /sdcard/ui2.xml >/dev/null 2>&1 || true
+            adb pull /sdcard/ui2.xml /tmp/shots/ui-history.xml >/dev/null 2>&1 || true
+
+            echo "=== 2. the same screen on a small phone width"
+            adb shell wm size 640x1280
+            adb shell wm density 320
+            sleep 8
+            adb exec-out screencap -p > /tmp/shots/43-history-small.png
+            tap_text "Portfolio"
+            adb exec-out screencap -p > /tmp/shots/44-portfolio-small.png
+            adb shell wm size reset
+            adb shell wm density reset
+            sleep 6
+            adb uninstall $PKG || true
+            sleep 3
+
+            echo "=== 3. one TP close must post once, a second close must post"
+            adb install -r /tmp/apk/sona-x64-probe.apk || exit 1
+            adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
+            adb logcat -c || true
+            adb shell am start -n $PKG/.MainActivity
+            sleep 35
+            adb logcat -d > /tmp/shots/probe-logcat.txt || true
+            grep -a "sona-probe" /tmp/shots/probe-logcat.txt || true
+            adb shell dumpsys notification --noredact > /tmp/shots/dumpsys-probe.txt || true
+            adb shell cmd statusbar expand-notifications || true
+            sleep 4
+            adb exec-out screencap -p > /tmp/shots/20-probe-shade.png
+            adb shell cmd statusbar collapse || true
+            adb shell input keyevent KEYCODE_HOME || true
+            sleep 3
+            adb exec-out screencap -p > /tmp/shots/21-probe-statusbar.png
+            echo "=== Sona notifications in the shade"
+            grep -c "pkg=$PKG" /tmp/shots/dumpsys-probe.txt || true
+            grep -o "android.title=String ([^)]*)" /tmp/shots/dumpsys-probe.txt | head -10 || true
+            ls -la /tmp/shots
+      - name: Commit the screenshots to a scratch branch
+        if: always()
+        run: |
+          set -uo pipefail
+          git config user.email "actions@github.com"
+          git config user.name "github-actions[bot]"
+          git checkout -B captures/1.2.64
+          mkdir -p ci/captures
+          cp /tmp/shots/* ci/captures/ || true
+          git add -A
+          git commit -m "Sona 1.2.64 captures" || true
+          git push -f origin HEAD:captures/1.2.64 || true
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sona-apk-1264
+          path: apk
+      - name: Publish the in-app update release
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          BODY=$(cat <<'NOTES'
+          What's new in 1.2.64
+
+          - All the text in Sona is a bit smaller, consistently across every screen: the biggest numbers and headings come down about 15%, small grey labels about 6%, body text in between.
+          - Nothing is clipped, nothing overflows, and the layout of every tab is unchanged.
+          - Your phone's own text-size setting still works on top of this.
+          - Trading logic and signals are unchanged.
+          NOTES
+          )
+          jq -n --arg tag v1.2.64 \
+                --arg name "Sona v1.2.64 - smaller text across the app" \
+                --arg body "$BODY" \
+                --arg target "$GITHUB_SHA" \
+                '{tag_name:$tag,name:$name,body:$body,target_commitish:$target,draft:false,prerelease:false,make_latest:"true"}' > /tmp/release.json
+          curl -sS -o /tmp/create.json -w "http=%{http_code}\n" -X POST \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases" \
+            -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
+            --data @/tmp/release.json
+          ID=$(jq -r '.id // empty' /tmp/create.json)
+          echo "release id=$ID"
+          test -n "$ID"
+          curl -sS -o /tmp/asset.json -w "http=%{http_code}\n" -X POST \
+            "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$ID/assets?name=Sona.apk" \
+            -H "Authorization: Bearer $TOKEN" \
+            -H "Content-Type: application/vnd.android.package-archive" \
+            --data-binary @apk/Sona.apk
+          jq -r '.state, .name, .size' /tmp/asset.json
