@@ -1,4 +1,4 @@
-name: Sona 1.2.69 start and dock
+name: Sona 1.2.69 dock v2
 on:
   push:
     branches: [shots/1.2.69c]
@@ -8,17 +8,15 @@ permissions:
 jobs:
   diag:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     env:
       TZ: Asia/Kolkata
     steps:
-      - name: Fetch the release APK and the x64 build
+      - name: Fetch the x64 build
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          curl -sSL -o /tmp/release.apk https://github.com/frances09f-lgtm/sona/releases/download/v1.2.69/Sona.apk
-          ls -l /tmp/release.apk
           AID=$(curl -s -H "Authorization: Bearer $TOKEN" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/runs/51629731288/artifacts" | jq -r '.artifacts[] | select(.name=="sona-x64-1269") | .id')
           echo "artifact=$AID"
           curl -sSL -H "Authorization: Bearer $TOKEN" -o /tmp/x64.zip "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$AID/zip"
@@ -34,42 +32,65 @@ jobs:
           #!/usr/bin/env bash
           set -x
           mkdir -p /tmp/shots
+          adb wait-for-device
+          adb shell settings put global hide_error_dialogs 1 || true
+          adb shell settings put secure immersive_mode_confirmations confirmed || true
+          adb shell svc power stayon true || true
+          adb shell input keyevent KEYCODE_WAKEUP || true
           adb shell wm dismiss-keyguard || true
-          echo "=== release APK ==="
-          adb install -r /tmp/release.apk
-          adb logcat -c || true
-          adb shell am start -n com.ambi.gold_paper_trading/.MainActivity || true
-          sleep 8
-          adb exec-out screencap -p > /tmp/shots/r1-release-start.png || true
-          adb logcat -d -t 600 > /tmp/shots/r1-release-logcat.txt || true
-          adb shell am force-stop com.ambi.gold_paper_trading || true
-          adb uninstall com.ambi.gold_paper_trading || true
-          sleep 2
-          echo "=== x64 build ==="
+          sleep 6
+          adb exec-out screencap -p > /tmp/shots/r0-home.png || true
           adb install -r /tmp/x64/Sona-x64.apk
+          adb shell pm grant com.ambi.gold_paper_trading android.permission.POST_NOTIFICATIONS || true
           adb logcat -c || true
           adb shell am start -n com.ambi.gold_paper_trading/.MainActivity || true
-          sleep 10
-          adb exec-out screencap -p > /tmp/shots/r2-x64-start.png || true
-          adb logcat -d -t 600 > /tmp/shots/r2-x64-logcat.txt || true
+          sleep 14
+          adb exec-out screencap -p > /tmp/shots/r1-launch.png || true
+          adb shell input keyevent KEYCODE_BACK || true
+          sleep 2
+          adb exec-out screencap -p > /tmp/shots/r2-afterback.png || true
+          adb shell input tap 378 1620 || true
+          sleep 2
+          adb exec-out screencap -p > /tmp/shots/r3-afterlater.png || true
           SIZE=$(adb shell wm size | tr -d '\r' | awk '/Physical size/ {print $3}')
           if [ -z "$SIZE" ]; then SIZE=1080x2400; fi
           W=${SIZE%x*}
           H=${SIZE#*x}
-          Y=$((H-170))
+          Y=$((H-200))
           echo "screen $W x $H tap-y $Y"
-          adb shell screenrecord --bit-rate 8000000 --time-limit 20 /sdcard/dock.mp4 &
+          adb shell screenrecord --bit-rate 12000000 --time-limit 24 /sdcard/dock1.mp4 &
           REC=$!
-          sleep 2
+          sleep 3
           for i in 1 2 3 4 0; do
             X=$(( W/10 * (2*i+1) ))
+            echo "tap $X $Y"
             adb shell input tap $X $Y || true
-            sleep 1.6
+            sleep 2
           done
-          sleep 2
+          sleep 3
           wait $REC || true
-          adb pull /sdcard/dock.mp4 /tmp/shots/dock.mp4 || true
-          adb exec-out screencap -p > /tmp/shots/r3-end.png || true
+          adb pull /sdcard/dock1.mp4 /tmp/shots/dock1.mp4 || true
+          adb exec-out screencap -p > /tmp/shots/r4-end.png || true
+          echo "=== pass 2 ==="
+          adb shell am force-stop com.ambi.gold_paper_trading || true
+          sleep 3
+          adb shell am start -n com.ambi.gold_paper_trading/.MainActivity || true
+          sleep 12
+          adb exec-out screencap -p > /tmp/shots/r5-relaunch.png || true
+          adb shell screenrecord --bit-rate 12000000 --time-limit 24 /sdcard/dock2.mp4 &
+          REC2=$!
+          sleep 3
+          for i in 0 1 2 3 4; do
+            X=$(( W/10 * (2*i+1) ))
+            echo "tap2 $X $Y"
+            adb shell input tap $X $Y || true
+            sleep 2
+          done
+          sleep 3
+          wait $REC2 || true
+          adb pull /sdcard/dock2.mp4 /tmp/shots/dock2.mp4 || true
+          adb exec-out screencap -p > /tmp/shots/r6-end2.png || true
+          adb logcat -d -t 400 > /tmp/shots/logcat.txt || true
           ls -la /tmp/shots
           SH
           chmod +x /tmp/capture.sh
@@ -90,5 +111,5 @@ jobs:
           cp -r /tmp/shots/. . 2>/dev/null || true
           ls -l
           git add -A
-          git -c user.email=actions@github.com -c user.name=github-actions commit -qm "1.2.69 start diag" || true
-          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" HEAD:refs/heads/captures/1.2.69-start || true
+          git -c user.email=actions@github.com -c user.name=github-actions commit -qm "1.2.69 dock v2" || true
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" HEAD:refs/heads/captures/1.2.69-dock2 || true
