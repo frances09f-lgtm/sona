@@ -1,0 +1,151 @@
+name: Sona 1.2.69 FVG strategy
+# His own FVG strategy in Sona: 1H direction, 15m level, 1m entry, 1:2 target,
+# with a correct/failed counter. The source rides in sona-fvg-1.2.69.tar.gz.b64
+# on this branch (GitHub caps a workflow file at 500 KB), so the build
+# materialises the branch from it and the commit is a normal reviewable diff.
+on:
+  push:
+    branches: [frances09f-lgtm-patch-2]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TZ: Asia/Kolkata
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: relay/1.2.63
+          fetch-depth: 0
+      - name: Materialise the 1.2.69 branch
+        run: |
+          set -euo pipefail
+          git config user.email actions@github.com
+          git config user.name github-actions
+          git checkout -b fvg/1.2.69
+          git fetch -q origin frances09f-lgtm-patch-2
+          git show origin/frances09f-lgtm-patch-2:sona-fvg-1.2.69.tar.gz.b64 > /tmp/p.b64
+          base64 -d /tmp/p.b64 > /tmp/p.tar.gz
+          tar xzf /tmp/p.tar.gz
+          grep -m1 '^version:' pubspec.yaml
+          git add -A
+          git status --short
+          git commit -m "Sona 1.2.69: his FVG strategy as a live signal engine (1H direction, 15m level, 1m entry, 1:2 target, correct/failed counter)"
+          git push origin fvg/1.2.69
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.47.6"
+      - name: Restore signing keystore
+        run: |
+          echo "${{ secrets.ORO_KEYSTORE_BASE64 }}" | base64 -d > $RUNNER_TEMP/oro-release.jks
+          cat >> android/gradle.properties <<GP
+          ORO_KEYSTORE_FILE=$RUNNER_TEMP/oro-release.jks
+          ORO_KEYSTORE_PASSWORD=${{ secrets.ORO_KEYSTORE_PASSWORD }}
+          ORO_KEY_ALIAS=${{ secrets.ORO_KEY_ALIAS }}
+          ORO_KEY_PASSWORD=${{ secrets.ORO_KEY_PASSWORD }}
+          GP
+      - run: flutter pub get
+      - name: Full test suite
+        run: |
+          set -o pipefail
+          mkdir -p /tmp/caps
+          flutter test 2>&1 | tee /tmp/caps/suite.log
+      - name: Render the FVG chart capture (visual check, not a gate)
+        continue-on-error: true
+        run: |
+          set +e
+          FVG_CAPTURE=1 flutter test test/fvg_capture_test.dart --update-goldens > /tmp/caps/capture.log 2>&1
+          echo "capture exit=$?" >> /tmp/caps/capture.log
+          tail -30 /tmp/caps/capture.log
+          mkdir -p /tmp/caps/png
+          cp test/goldens/fvg-*.png /tmp/caps/png/ 2>/dev/null || true
+          ls -l /tmp/caps/png || true
+          exit 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fvg-captures
+          path: /tmp/caps
+          retention-days: 3
+      - name: Build the signed release APK
+        run: flutter build apk --release --target-platform android-arm64
+      - run: mv build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/Sona.apk
+      - name: Verify APK identity, certificate and version
+        run: |
+          set -euo pipefail
+          APK="build/app/outputs/flutter-apk/Sona.apk"
+          SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)"
+          "$SIGNER" verify --verbose --print-certs "$APK" | tee /tmp/certificate.txt
+          grep -Fx "Number of signers: 1" /tmp/certificate.txt
+          CERT_SHA="$(awk '/certificate SHA-256 digest:/ {print $NF}' /tmp/certificate.txt | sort -u)"
+          test "$CERT_SHA" = "54cfa6b82110b0d377f1f93fd767e08bb93a97362996637cecdb9208858f24e0"
+          "$AAPT" dump badging "$APK" | tee /tmp/badging.txt
+          grep -F "versionCode='171' versionName='1.2.69'" /tmp/badging.txt
+          sha256sum "$APK"
+          cp /tmp/certificate.txt /tmp/badging.txt /tmp/caps/ 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sona-apk-1269
+          path: build/app/outputs/flutter-apk/Sona.apk
+          retention-days: 3
+      - name: Publish the captures and logs to a branch
+        if: always()
+        run: |
+          cd /tmp
+          rm -rf pub && mkdir pub && cd pub
+          git init -q
+          cp -r /tmp/caps/* . 2>/dev/null || true
+          echo "captured at $(date -u)" > run.txt
+          git add -A
+          git -c user.email=actions@github.com -c user.name=github-actions commit -qm "1.2.69 FVG captures" || true
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" HEAD:refs/heads/captures/1.2.69 || true
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sona-apk-1269
+          path: apk
+      - name: Publish the in-app update release
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          BODY=$(cat <<'NOTES'
+          What's new in 1.2.69
+
+          - Your own FVG strategy now runs in Sona: 1H direction, 15m level, 1m entry.
+          - A signal appears only when all three agree: a 1H change of character, then a 15m fair value gap in that direction, then a 1m change of character and the tap back into the gap.
+          - Each signal shows entry, stop and target on the chart, and the target is always 1:2 from that signal's own stop.
+          - New FVG counter under the existing one: correct = target hit before stop, failed = stop hit first. A candle that reaches both, or nothing within 4 hours, is recorded but not counted.
+          - Refresh signals (fullscreen chart, the sigma menu) clears the FVG signals too and looks again.
+          NOTES
+          )
+          jq -n --arg tag v1.2.69 \
+                --arg name "Sona 1.2.69 - your FVG strategy as live signals" \
+                --arg body "$BODY" \
+                --arg target "$GITHUB_SHA" \
+                '{tag_name:$tag,name:$name,body:$body,target_commitish:$target,draft:false,prerelease:false,make_latest:"true"}' > /tmp/release.json
+          curl -sS -o /tmp/create.json -w "http=%{http_code}\n" -X POST \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases" \
+            -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
+            --data @/tmp/release.json
+          ID=$(jq -r '.id // empty' /tmp/create.json)
+          echo "release id=$ID"
+          test -n "$ID"
+          curl -sS -o /tmp/asset.json -w "http=%{http_code}\n" -X POST \
+            "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$ID/assets?name=Sona.apk" \
+            -H "Authorization: Bearer $TOKEN" \
+            -H "Content-Type: application/vnd.android.package-archive" \
+            --data-binary @apk/Sona.apk
+          jq -r '.state, .name, .size' /tmp/asset.json
