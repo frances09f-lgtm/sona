@@ -573,12 +573,14 @@ jobs:
             testWidgets('the count rides the ring, up and right of the bell', (t) async {
               await pumpBar(t, 3);
               final icon = t.getCenter(find.byIcon(Icons.notifications_none));
-              final pill = t.getRect(find.text('3'));
+              final pill = t.getRect(
+                find.ancestor(of: find.text('3'), matching: find.byType(Container)).first,
+              );
               expect(pill.center.dy, lessThan(icon.dy), reason: 'count must sit above');
               expect(pill.center.dx, greaterThan(icon.dx), reason: 'count must sit right');
               // Clear of the bell: the pill's box must not cover the glyph.
               expect(pill.left, greaterThan(icon.dx), reason: 'count overlaps the bell');
-              expect(pill.height, lessThan(20), reason: 'count should be small');
+              expect(pill.height, 16, reason: 'count should be small');
             });
 
             testWidgets('no count when nothing is unread', (t) async {
@@ -588,9 +590,11 @@ jobs:
 
             testWidgets('two digits stay a pill, not a circle', (t) async {
               await pumpBar(t, 12);
-              final pill = t.getRect(find.text('12'));
-              expect(pill.width, greaterThan(18));
-              expect(pill.height, lessThan(20));
+              final pill = t.getRect(
+                find.ancestor(of: find.text('12'), matching: find.byType(Container)).first,
+              );
+              expect(pill.width, greaterThan(18), reason: 'two digits must widen the pill');
+              expect(pill.height, 16);
             });
           }
           BELLT
