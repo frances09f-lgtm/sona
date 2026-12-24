@@ -103,7 +103,9 @@ void main() {
       // 1. White only: a coloured pixel would be drawn as its own colour on
       //    some OEM status bars instead of being tinted.
       // 2. Alpha coverage in a readable band: too little disappears, too much
-      //    turns into the square blob he reported.
+      //    turns into the square blob he reported. The approved coin glyph is a
+      //    filled disc with the chevron knocked out, so it sits near 0.48; a
+      //    coloured square drawn as a blob is still ~1.0.
       var lit = 0;
       var litPixels = 0;
       for (var y = 0; y < size; y++) {
@@ -114,7 +116,7 @@ void main() {
       }
       final coverage = lit / 255 / (size * size);
       expect(coverage, greaterThan(0.15), reason: '$path too empty');
-      expect(coverage, lessThan(0.35), reason: '$path too solid');
+      expect(coverage, lessThan(0.65), reason: '$path too solid');
 
       // 3. The glyph must not touch the edge: Android clips a status icon to
       //    its 24dp box, so any bleed loses the wick tips.
@@ -127,17 +129,27 @@ void main() {
         expect(alpha[y][size - 1], 0, reason: '$path right edge must be empty');
       }
 
-      // 4. Symmetric about the vertical centre: an off-centre glyph sits
-      //    crooked next to the clock on every device.
+      // 4. Centred: an off-centre glyph sits crooked next to the clock on every
+      //    device. The approved mark is a coin in perspective, so it is not
+      //    mirror-symmetric; weigh the alpha and hold the centroid to the
+      //    middle of the box instead.
+      var weight = 0.0;
+      var cx = 0.0;
+      var cy = 0.0;
       for (var y = 0; y < size; y++) {
         for (var x = 0; x < size; x++) {
-          expect(
-            alpha[y][x],
-            alpha[y][size - 1 - x],
-            reason: '$path is not mirror-symmetric at ($x,$y)',
-          );
+          final a = alpha[y][x].toDouble();
+          weight += a;
+          cx += a * x;
+          cy += a * y;
         }
       }
+      expect(weight, greaterThan(0), reason: '$path is blank');
+      final mid = (size - 1) / 2;
+      expect((cx / weight - mid).abs(), lessThan(size * 0.06),
+          reason: '$path is off-centre horizontally');
+      expect((cy / weight - mid).abs(), lessThan(size * 0.06),
+          reason: '$path is off-centre vertically');
       expect(litPixels, greaterThan(0), reason: '$path is blank');
     }
   });

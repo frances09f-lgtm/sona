@@ -21,11 +21,29 @@ class SignalZone {
   final bool isBuy;
   final double low;
   final double high;
+
+  /// FVG signals carry the trade the strategy took: entry, stop and the
+  /// 1:2 target. Null for the plain support/resistance boxes, which have
+  /// no trade attached.
+  final double? entry;
+  final double? stop;
+  final double? target;
+
+  /// Small prefix on the box label, e.g. 'FVG'. Null keeps the existing
+  /// BUY/SELL wording.
+  final String? tag;
+
   const SignalZone({
     required this.isBuy,
     required this.low,
     required this.high,
+    this.entry,
+    this.stop,
+    this.target,
+    this.tag,
   });
+
+  bool get hasTrade => entry != null && stop != null && target != null;
 }
 
 class CandlePainter extends CustomPainter {
@@ -72,6 +90,9 @@ class CandlePainter extends CustomPainter {
   final (double, double)? prevWeekHL;
   final List<SignalZone> signalZones;
   final (int, int)? signalStats;
+
+  /// FVG strategy counter: (correct, failed) decided today. Null hides it.
+  final (int, int)? fvgStats;
   final double priceScale;
 
   /// Wall clock for the candle-close countdown; null hides the countdown.
@@ -86,6 +107,7 @@ class CandlePainter extends CustomPainter {
     this.prevWeekHL,
     this.signalZones = const [],
     this.signalStats,
+    this.fvgStats,
     this.now,
     this.showCountdown = false,
     this.priceScale = 1.0,
@@ -188,6 +210,20 @@ class CandlePainter extends CustomPainter {
     for (final z in signalZones) {
       hi = math.max(hi, z.high);
       lo = math.min(lo, z.low);
+      // The trade levels have to be on screen too, or the target line would
+      // be drawn outside the plot.
+      if (z.entry != null) {
+        hi = math.max(hi, z.entry!);
+        lo = math.min(lo, z.entry!);
+      }
+      if (z.stop != null) {
+        hi = math.max(hi, z.stop!);
+        lo = math.min(lo, z.stop!);
+      }
+      if (z.target != null) {
+        hi = math.max(hi, z.target!);
+        lo = math.min(lo, z.target!);
+      }
     }
     final pad = math.max((hi - lo) * 0.05, 0.01);
     hi += pad;
@@ -325,7 +361,8 @@ class CandlePainter extends CustomPainter {
       final zLabel = TextPainter(
         text: TextSpan(
           text:
-              '${z.isBuy ? 'BUY' : 'SELL'} ${fmtAxisPrice(z.low)} - ${fmtAxisPrice(z.high)}',
+              '${z.tag == null ? '' : '${z.tag} '}${z.isBuy ? 'BUY' : 'SELL'} '
+              '${fmtAxisPrice(z.low)} - ${fmtAxisPrice(z.high)}',
           style: TextStyle(
             color: zc,
             fontSize: 10,
@@ -345,6 +382,53 @@ class CandlePainter extends CustomPainter {
         Paint()..color = Colors.black.withValues(alpha: 0.75),
       );
       zLabel.paint(canvas, Offset(8, zMidY));
+      if (!z.hasTrade) continue;
+      // The trade the signal took: entry, stop and the 1:2 target, each a
+      // dashed full-width line with a small price label at the left edge.
+      void tradeLine(double v, Color c, String name) {
+        final yy = y(v);
+        if (yy < -1 || yy > plotH + 1) return;
+        final paint = Paint()
+          ..color = c.withValues(alpha: 0.85)
+          ..strokeWidth = 1.1;
+        const dashW = 6.0, gapW = 4.0;
+        var x = 0.0;
+        while (x < plotW) {
+          final end = math.min(x + dashW, plotW);
+          canvas.drawLine(Offset(x, yy), Offset(end, yy), paint);
+          x += dashW + gapW;
+        }
+        final lp = TextPainter(
+          text: TextSpan(
+            text: '$name ${fmtAxisPrice(v)}',
+            style: TextStyle(
+              color: c,
+              fontSize: 9,
+              fontFamily: 'Roboto',
+              fontWeight: FontWeight.w700,
+              height: 1,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        // Never hide a level behind the zone label: when the line sits next
+        // to it, the label moves to the right of it instead of disappearing.
+        final collides = (yy - zMidY).abs() < 14;
+        final lx = collides ? zLabel.width + 22.0 : 4.0;
+        final ly = yy - lp.height - 1;
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(lx, ly - 1, lp.width + 6, lp.height + 2),
+            const Radius.circular(2),
+          ),
+          Paint()..color = Colors.black.withValues(alpha: 0.72),
+        );
+        lp.paint(canvas, Offset(lx + 3, ly));
+      }
+
+      tradeLine(z.entry!, const Color(0xFFE8EDF6), 'E');
+      tradeLine(z.stop!, bear, 'SL');
+      tradeLine(z.target!, bull, 'TP');
     }
 
     for (int i = fv0; i < iEnd; i++) {
@@ -439,6 +523,49 @@ class CandlePainter extends CustomPainter {
         Paint()..color = Colors.black.withValues(alpha: 0.75),
       );
       ok.paint(canvas, const Offset(14, 9));
+    }
+    // FVG strategy counter: its own chip, so its numbers are never mixed
+    // with the support/resistance boxes' count.
+    if (fvgStats != null) {
+      final fs = fvgStats!;
+      final baseY = signalStats != null ? 6.0 + 22.0 : 6.0;
+      const chipStyle = TextStyle(
+        color: axis,
+        fontSize: 10,
+        fontFamily: 'Roboto',
+        height: 1,
+      );
+      final fvg = TextPainter(
+        text: TextSpan(
+          children: [
+            const TextSpan(text: 'FVG: ', style: chipStyle),
+            TextSpan(
+              text: '${fs.$1} correct',
+              style: chipStyle.copyWith(
+                color: bull,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const TextSpan(text: '  ·  ', style: chipStyle),
+            TextSpan(
+              text: '${fs.$2} failed',
+              style: chipStyle.copyWith(
+                color: bear,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(8, baseY, fvg.width + 12, fvg.height + 6),
+          const Radius.circular(4),
+        ),
+        Paint()..color = Colors.black.withValues(alpha: 0.75),
+      );
+      fvg.paint(canvas, Offset(14, baseY + 3));
     }
     // Previous day/week high-low reference lines (NY-close sessions,
     // TradingView/OANDA style). Dashed, subtle, labeled at the left edge.

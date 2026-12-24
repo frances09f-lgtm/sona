@@ -14,6 +14,9 @@ class FullscreenChartPage extends StatefulWidget {
   final bool replayOn;
   final List<SignalZone> signalZones;
   final (int, int)? signalStats;
+
+  /// FVG strategy counter (correct, failed) decided today.
+  final (int, int)? fvgStats;
   final Future<String> Function()? onRefreshSignals;
 
   /// Floating SELL/BUY pills over the chart (broker reference): the page
@@ -28,6 +31,7 @@ class FullscreenChartPage extends StatefulWidget {
     this.onTradeSide,
     this.signalZones = const [],
     this.signalStats,
+    this.fvgStats,
     this.onRefreshSignals,
     this.livePrice,
     this.rangeMode = false,
@@ -543,6 +547,7 @@ class _FullscreenChartPageState extends State<FullscreenChartPage> {
                                   rangeMode: widget.rangeMode,
                                   signalZones: widget.signalZones,
                                   signalStats: widget.signalStats,
+                                  fvgStats: widget.fvgStats,
                                   onRefreshSignals:
                                       widget.onRefreshSignals,
                                 ),

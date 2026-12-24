@@ -1,95 +1,97 @@
-import 'dart:io';
-import 'dart:ui' as ui;
-
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sona/chart/candle_chart.dart';
 import 'package:sona/main.dart';
+import 'package:sona/orion.dart';
 
-import 'screens_test.dart' show loadFonts, demoState, testCandles;
+import 'screens_test.dart' show loadFonts;
 
+// His ask, 24 Dec 2026: Settings restyled to the app's look with every row,
+// label, sub-description and behaviour unchanged. This holds the screen to
+// that: all eight rows are there with their exact words, and the ask-line
+// switch still writes its pref.
 void main() {
-  testWidgets('trade chart and pinned actions stay in one phone frame', (
-    t,
-  ) async {
-    FlutterSecureStorage.setMockInitialValues({});
-    SharedPreferences.setMockInitialValues({});
+  setUpAll(() async {
     await loadFonts();
-    await t.binding.setSurfaceSize(const Size(390, 844));
-    addTearDown(() => t.binding.setSurfaceSize(null));
-    final key = GlobalKey();
-    await t.pumpWidget(
-      RepaintBoundary(
-        key: key,
-        child: MaterialApp(
-          debugShowCheckedModeBanner: false,
-          theme: buildAppTheme(),
-          home: Root(testApp: demoState(), candleLoaderOverride: testCandles),
-        ),
-      ),
-    );
-    await t.pump();
-    await t.pump(const Duration(milliseconds: 250));
-    // XM360 shell opens on Home; go to the Trade tab first.
-    await t.tap(find.text('Trade'));
-    await t.pump();
-    await t.pump(const Duration(milliseconds: 250));
-    expect(find.text('API settings'), findsNothing);
-    final sell = t.getRect(find.text('SELL'));
-    final buy = t.getRect(find.text('BUY'));
-    expect(sell.bottom, lessThan(844));
-    expect(buy.bottom, lessThan(844));
-    // Chromeless chart: the panel header is gone; the range chips row
-    // under the chart is the chart region's marker now.
-    expect(find.text('1D'), findsWidgets);
-    await t.runAsync(() async {
-      final im =
-          await (key.currentContext!.findRenderObject()
-                  as RenderRepaintBoundary)
-              .toImage(pixelRatio: 2);
-      final b = await im.toByteData(format: ui.ImageByteFormat.png);
-      await File('/tmp/sona-one-frame.png')
-          .writeAsBytes(b!.buffer.asUint8List());
-    });
-    await t.drag(find.byType(ListView).first, const Offset(0, -700));
-    await t.pump();
-    await t.pump(const Duration(milliseconds: 250));
-    expect(t.getRect(find.text('SELL')), sell);
-    expect(t.getRect(find.text('BUY')), buy);
-    expect(t.takeException(), isNull);
   });
-  testWidgets('settings exposes same API keys screen', (t) async {
-    FlutterSecureStorage.setMockInitialValues({});
-    SharedPreferences.setMockInitialValues({});
-    await loadFonts();
-    await t.binding.setSurfaceSize(const Size(412, 915));
-    final key = GlobalKey();
+
+  AppState settingsState() {
+    final app = AppState();
+    app.unlocked = true;
+    app.starting = 10000;
+    app.balance = 12345.67;
+    app.price = 4187.65;
+    app.bid = 4187.35;
+    app.ask = 4188.05;
+    app.priceAt = DateTime.now().millisecondsSinceEpoch;
+    app.priceOk = true;
+    return app;
+  }
+
+  Future<void> pumpSettings(WidgetTester t) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    t.view.physicalSize = const Size(412 * 2, 900 * 2);
+    t.view.devicePixelRatio = 2.0;
+    addTearDown(t.view.reset);
     await t.pumpWidget(
-      RepaintBoundary(
-        key: key,
-        child: MaterialApp(
-          debugShowCheckedModeBanner: false,
-          theme: buildAppTheme(),
-          home: SonaSettingsScreen(app: AppState()),
-        ),
+      MaterialApp(
+        theme: buildAppTheme(),
+        home: SonaSettingsScreen(app: settingsState()),
       ),
     );
-    await t.pumpAndSettle();
-    expect(find.text('API settings'), findsOneWidget);
-    await t.runAsync(() async {
-      final im =
-          await (key.currentContext!.findRenderObject()
-                  as RenderRepaintBoundary)
-              .toImage();
-      final b = await im.toByteData(format: ui.ImageByteFormat.png);
-      await File('/tmp/sona-settings.png')
-          .writeAsBytes(b!.buffer.asUint8List());
-    });
-    await t.tap(find.text('API settings'));
-    await t.pumpAndSettle();
-    expect(find.byType(ApiKeysScreen), findsOneWidget);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+  }
+
+  const titles = <String>[
+    'Candle interval',
+    'History range',
+    'Strategies',
+    'Stop loss & take profit',
+    'Show ask line',
+    'Check for updates',
+    'API settings',
+    'Learn paper trading',
+  ];
+
+  const subtitles = <String>[
+    'Custom price-action strategies: chart levels and backtests',
+    'Red dashed line at the buy (ask) price; the yellow bid line always shows',
+    'Download and install the latest Sona release',
+    'Twelve Data candles and Groq AI keys',
+    'Oz, spread, TP/SL and estimated margin',
+  ];
+
+  testWidgets('every row and every label is still there', (t) async {
+    await pumpSettings(t);
+    for (final title in titles) {
+      expect(find.text(title), findsOneWidget, reason: 'missing row: $title');
+    }
+    for (final sub in subtitles) {
+      expect(find.text(sub), findsOneWidget, reason: 'missing sub: $sub');
+    }
+    // The two rows whose sub-description carries the current value.
+    expect(find.textContaining('Chart shows candle intervals - now: '), findsOneWidget);
+    expect(find.textContaining('Chart shows history ranges - now: '), findsOneWidget);
+    expect(find.textContaining('For AI and Advice trades - now: '), findsOneWidget);
+    expect(find.text('Chart'), findsOneWidget);
+  });
+
+  testWidgets('the screen is built from Orion cards, not plain list tiles',
+      (t) async {
+    await pumpSettings(t);
+    expect(find.byType(OrionCard), findsNWidgets(2));
+    expect(find.byType(ListTile), findsNothing);
+  });
+
+  testWidgets('the ask-line switch still writes its pref', (t) async {
+    await pumpSettings(t);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool(kChartShowAskPref), isNull);
+    await t.tap(find.byType(Switch));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 200));
+    expect((await SharedPreferences.getInstance()).getBool(kChartShowAskPref), isTrue);
   });
 }

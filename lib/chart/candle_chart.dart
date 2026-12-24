@@ -151,6 +151,9 @@ class CandleChartPanel extends StatefulWidget {
   final List<SignalZone> signalZones;
   final (int, int)? signalStats;
 
+  /// FVG strategy counter (correct, failed) decided today.
+  final (int, int)? fvgStats;
+
   /// Manual "Refresh signals" (user request Nov 19: clear the current
   /// signal boxes and draw new ones for the current market). Shown in
   /// the Indicators menu; returns the message to show the user.
@@ -172,6 +175,7 @@ class CandleChartPanel extends StatefulWidget {
     this.marketSnapshot,
     this.signalZones = const [],
     this.signalStats,
+    this.fvgStats,
     this.onRefreshSignals,
   });
 
@@ -2559,6 +2563,7 @@ class CandleChartPanelState extends State<CandleChartPanel>
               emaPeriod: emaPeriod,
               signalZones: widget.signalZones,
               signalStats: widget.signalStats,
+              fvgStats: widget.fvgStats,
               rsi: rsiOn ? rsi(candles, rsiPeriod) : null,
               macdLine: macdOn
                   ? macd(

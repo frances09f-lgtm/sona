@@ -76,117 +76,161 @@ class _SonaSettingsScreenState extends State<SonaSettingsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Settings')),
-    body: ListView(
-      children: [
-        const Padding(
-          padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
-          child: Text(
-            'Chart',
-            style: TextStyle(
-              color: Color(0xFF93A3BD),
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-            ),
+  Widget build(BuildContext context) {
+    // Same behaviour as before: one toggle writes the pref, bumps the chart
+    // revision and refreshes the app.
+    Future<void> toggleAsk(bool v) async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(kChartShowAskPref, v);
+      await prefs.setInt(
+        kChartSelectionRevPref,
+        (prefs.getInt(kChartSelectionRevPref) ?? 0) + 1,
+      );
+      if (!mounted) return;
+      setState(() => _showAsk = v);
+      widget.app.refresh();
+    }
+
+    return Scaffold(
+      backgroundColor: O.bg,
+      appBar: AppBar(
+        backgroundColor: O.bg,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        iconTheme: const IconThemeData(color: O.on),
+        title: const Text(
+          'Settings',
+          style: TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            color: O.on,
           ),
         ),
-        ListTile(
-          leading: const Icon(Icons.candlestick_chart_outlined),
-          title: const Text('Candle interval'),
-          subtitle: Text(
-            'Chart shows candle intervals - now: ${_labelFor(false, _intervalCode)}${_mode == 'candles' ? ' (active)' : ''}',
-          ),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => _pick(false),
-        ),
-        ListTile(
-          leading: const Icon(Icons.date_range_outlined),
-          title: const Text('History range'),
-          subtitle: Text(
-            'Chart shows history ranges - now: ${_labelFor(true, _rangeCode)}${_mode == 'range' ? ' (active)' : ''}',
-          ),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => _pick(true),
-        ),
-        ListTile(
-          leading: const Icon(Icons.psychology_outlined),
-          title: const Text('Strategies'),
-          subtitle: const Text(
-            'Custom price-action strategies: chart levels and backtests',
-          ),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => StrategiesScreen(app: widget.app),
-            ),
-          ),
-        ),
-        ListTile(
-          leading: const Icon(Icons.shield_outlined),
-          title: const Text('Stop loss & take profit'),
-          subtitle: Text(
-            'For AI and Advice trades - now: ${_protection.describe()}',
-          ),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () async {
-            await Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) =>
-                    ProtectionSettingsScreen(examplePrice: widget.app.ask),
+      ),
+      // His ask, 24 Dec 2026: restyle Settings to the Orion look - same cards,
+      // spacing, section label and icon treatment as the rest of the app. Every
+      // row, label, sub-description and behaviour is unchanged.
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(4, 4, 4, 10),
+            child: Text(
+              'Chart',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.9,
+                color: O.onDim,
               ),
-            );
-            final p = await ProtectionSettings.load();
-            if (mounted) setState(() => _protection = p);
-          },
-        ),
-        SwitchListTile(
-          secondary: const Icon(Icons.show_chart),
-          title: const Text('Show ask line'),
-          subtitle: const Text(
-            'Red dashed line at the buy (ask) price; the yellow bid line always shows',
+            ),
           ),
-          value: _showAsk,
-          onChanged: (v) async {
-            final prefs = await SharedPreferences.getInstance();
-            await prefs.setBool(kChartShowAskPref, v);
-            await prefs.setInt(
-              kChartSelectionRevPref,
-              (prefs.getInt(kChartSelectionRevPref) ?? 0) + 1,
-            );
-            if (!mounted) return;
-            setState(() => _showAsk = v);
-            widget.app.refresh();
-          },
-        ),
-        const Divider(),
-        ListTile(
-          leading: const Icon(Icons.system_update_alt),
-          title: const Text('Check for updates'),
-          subtitle: const Text('Download and install the latest Sona release'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => checkUpdateManually(context),
-        ),
-        ListTile(
-          leading: const Icon(Icons.key_outlined),
-          title: const Text('API settings'),
-          subtitle: const Text('Twelve Data candles and Groq AI keys'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.of(context)
-              .push(MaterialPageRoute(builder: (_) => const ApiKeysScreen())),
-        ),
-        ListTile(
-          leading: const Icon(Icons.school_outlined),
-          title: const Text('Learn paper trading'),
-          subtitle: const Text('Oz, spread, TP/SL and estimated margin'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () =>
-              Navigator.of(context)
-                  .push(MaterialPageRoute(builder: (_) => const LearnScreen())),
-        ),
-      ],
-    ),
-  );
+          OrionCard(
+            padding: EdgeInsets.zero,
+            margin: const EdgeInsets.only(bottom: 16),
+            child: Column(
+              children: [
+                _OrionSettingRow(
+                  icon: Icons.candlestick_chart_outlined,
+                  title: 'Candle interval',
+                  subtitle:
+                      'Chart shows candle intervals - now: ${_labelFor(false, _intervalCode)}${_mode == 'candles' ? ' (active)' : ''}',
+                  onTap: () => _pick(false),
+                ),
+                const _OrionRowDivider(),
+                _OrionSettingRow(
+                  icon: Icons.date_range_outlined,
+                  title: 'History range',
+                  subtitle:
+                      'Chart shows history ranges - now: ${_labelFor(true, _rangeCode)}${_mode == 'range' ? ' (active)' : ''}',
+                  onTap: () => _pick(true),
+                ),
+                const _OrionRowDivider(),
+                _OrionSettingRow(
+                  icon: Icons.psychology_outlined,
+                  title: 'Strategies',
+                  subtitle:
+                      'Custom price-action strategies: chart levels and backtests',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => StrategiesScreen(app: widget.app),
+                    ),
+                  ),
+                ),
+                const _OrionRowDivider(),
+                _OrionSettingRow(
+                  icon: Icons.shield_outlined,
+                  title: 'Stop loss & take profit',
+                  subtitle:
+                      'For AI and Advice trades - now: ${_protection.describe()}',
+                  onTap: () async {
+                    await Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            ProtectionSettingsScreen(examplePrice: widget.app.ask),
+                      ),
+                    );
+                    final p = await ProtectionSettings.load();
+                    if (mounted) setState(() => _protection = p);
+                  },
+                ),
+                const _OrionRowDivider(),
+                _OrionSettingRow(
+                  icon: Icons.show_chart,
+                  title: 'Show ask line',
+                  subtitle:
+                      'Red dashed line at the buy (ask) price; the yellow bid line always shows',
+                  onTap: () => toggleAsk(!_showAsk),
+                  trailing: Switch(
+                    value: _showAsk,
+                    activeTrackColor: O.primary,
+                    onChanged: toggleAsk,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            height: 1,
+            margin: const EdgeInsets.fromLTRB(4, 0, 4, 16),
+            color: O.outline,
+          ),
+          OrionCard(
+            padding: EdgeInsets.zero,
+            margin: const EdgeInsets.only(bottom: 12),
+            child: Column(
+              children: [
+                _OrionSettingRow(
+                  icon: Icons.system_update_alt,
+                  title: 'Check for updates',
+                  subtitle: 'Download and install the latest Sona release',
+                  onTap: () => checkUpdateManually(context),
+                ),
+                const _OrionRowDivider(),
+                _OrionSettingRow(
+                  icon: Icons.key_outlined,
+                  title: 'API settings',
+                  subtitle: 'Twelve Data candles and Groq AI keys',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const ApiKeysScreen()),
+                  ),
+                ),
+                const _OrionRowDivider(),
+                _OrionSettingRow(
+                  icon: Icons.school_outlined,
+                  title: 'Learn paper trading',
+                  subtitle: 'Oz, spread, TP/SL and estimated margin',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const LearnScreen()),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 Widget card(Widget child, {EdgeInsets? padding}) => Container(
@@ -909,6 +953,7 @@ class _TradeTabState extends State<TradeTab> {
           marketSnapshot: st.widget.marketSnapshot,
           signalZones: app.signalChartZones,
           signalStats: app.signalChipStats,
+          fvgStats: app.fvgChipStats,
           onRefreshSignals: () => app.refreshSignals(),
         ),
       ),
@@ -1290,6 +1335,7 @@ class _TradeTabState extends State<TradeTab> {
                     marketUpdates: app,
                     signalZones: app.signalChartZones,
                     signalStats: app.signalChipStats,
+                    fvgStats: app.fvgChipStats,
                     onRefreshSignals: () => app.refreshSignals(),
                     onReplay: _toggleReplay,
                     replayOn: _replay != null || _pickingReplayStart,
@@ -2118,5 +2164,89 @@ class _TradeTabState extends State<TradeTab> {
             ),
           ),
         ),
+      );
+}
+
+/// One row of the Orion-style Settings list: a tinted icon tile, the title, the
+/// sub-description under it, and a chevron (or a switch) on the right. The row
+/// itself is the tap target, so a row with a switch still toggles on tap.
+class _OrionSettingRow extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  const _OrionSettingRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.trailing,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 13, 12, 13),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: O.surface2,
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(color: O.outline),
+              ),
+              child: Icon(icon, size: 18, color: O.on),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: O.on,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      height: 1.35,
+                      color: O.onDim,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            trailing ??
+                const Icon(Icons.chevron_right, size: 20, color: O.onDim),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The hairline between two rows in a Settings card, inset to the text column.
+class _OrionRowDivider extends StatelessWidget {
+  const _OrionRowDivider();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        height: 1,
+        margin: const EdgeInsets.only(left: 62, right: 14),
+        color: O.outline,
       );
 }

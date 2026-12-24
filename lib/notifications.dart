@@ -33,6 +33,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
 
 import 'auto_trade.dart';
+import 'fvg_pass.dart';
 import 'notification_log.dart';
 
 const String bgTaskName = 'oroBackgroundCheck';
@@ -640,6 +641,11 @@ Future<void> oroBackgroundAi(
       candleFetcher: candleFetcher,
       nowMs: nowMs,
     );
+  } catch (_) {}
+  // His FVG strategy (1H direction, 15m level, 1m entry) runs on the same
+  // background cadence, independent of the trading gates.
+  try {
+    await FvgPass.run(prefs);
   } catch (_) {}
   try {
     await AutoTrade.think(prefs);

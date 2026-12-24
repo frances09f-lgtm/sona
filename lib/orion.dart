@@ -120,13 +120,21 @@ class OrionChip extends StatelessWidget {
   }
 }
 
-/// The floating dock from the preview: translucent surface pill, active item
-/// a primary pill with a soft shadow, `pop` animation on tab change.
+/// The floating dock from the preview: translucent surface pill, one primary
+/// highlight that slides to the active item, the active icon a touch larger and
+/// lifted, and its label fading in. His ask, 24 Dec 2026: "Add animations to the
+/// bar at bottom" - quick, ease-out, no bounce, and nothing about the dock's
+/// size, colours or layout moves.
 class OrionDock extends StatelessWidget {
   final List<(IconData, String)> items;
   final int selected;
   final ValueChanged<int> onTap;
   final Map<int, int> badges;
+
+  /// Quick and native-feeling, ease-out, no bounce.
+  static const Duration motion = Duration(milliseconds: 190);
+  static const Curve motionCurve = Curves.easeOutCubic;
+
   const OrionDock({
     super.key,
     required this.items,
@@ -149,52 +157,94 @@ class OrionDock extends StatelessWidget {
             BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 8)),
           ],
         ),
-        child: Row(
-          children: [
-            for (var i = 0; i < items.length; i++)
-              Expanded(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => onTap(i),
-                  child: AnimatedScale(
-                    duration: const Duration(milliseconds: 220),
-                    curve: O.popCurve,
-                    scale: selected == i ? 1.0 : 0.96,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 7),
-                      decoration: BoxDecoration(
-                        color: selected == i ? O.primary : Colors.transparent,
-                        borderRadius: O.pill,
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Badge(
-                            isLabelVisible: (badges[i] ?? 0) > 0,
-                            backgroundColor: O.red,
-                            label: Text('${badges[i]}'),
-                            child: Icon(
-                              items[i].$1,
-                              size: 21,
-                              color: selected == i ? Colors.white : O.onDim,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            items[i].$2,
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              color: selected == i ? Colors.white : O.onDim,
-                            ),
-                          ),
-                        ],
-                      ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final itemWidth = constraints.maxWidth / items.length;
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+                // One highlight for the whole dock: it travels to the active item.
+                AnimatedPositioned(
+                  key: const ValueKey('dock-highlight'),
+                  duration: motion,
+                  curve: motionCurve,
+                  left: itemWidth * selected,
+                  top: 0,
+                  bottom: 0,
+                  width: itemWidth,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: O.primary,
+                      borderRadius: O.pill,
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x667478F8),
+                          blurRadius: 14,
+                          offset: Offset(0, 4),
+                        ),
+                      ],
                     ),
                   ),
                 ),
-              ),
-          ],
+                Row(
+                  children: [
+                    for (var i = 0; i < items.length; i++)
+                      Expanded(
+                        child: GestureDetector(
+                          key: ValueKey('dock-item-$i'),
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => onTap(i),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 7),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                AnimatedScale(
+                                  duration: motion,
+                                  curve: motionCurve,
+                                  scale: selected == i ? 1.10 : 1.0,
+                                  child: AnimatedSlide(
+                                    duration: motion,
+                                    curve: motionCurve,
+                                    offset: Offset(0, selected == i ? -0.10 : 0),
+                                    child: Badge(
+                                      isLabelVisible: (badges[i] ?? 0) > 0,
+                                      backgroundColor: O.red,
+                                      label: Text('${badges[i]}'),
+                                      child: Icon(
+                                        items[i].$1,
+                                        size: 21,
+                                        color: selected == i ? Colors.white : O.onDim,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                AnimatedOpacity(
+                                  duration: motion,
+                                  curve: motionCurve,
+                                  opacity: selected == i ? 1 : 0.72,
+                                  child: AnimatedDefaultTextStyle(
+                                    duration: motion,
+                                    curve: motionCurve,
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                      color: selected == i ? Colors.white : O.onDim,
+                                    ),
+                                    child: Text(items[i].$2),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            );
+          },
         ),
       ),
     );

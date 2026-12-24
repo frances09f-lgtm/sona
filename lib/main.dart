@@ -20,6 +20,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'orion.dart';
+import 'text_scale.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show MethodChannel;
@@ -49,6 +50,8 @@ import 'slippage.dart';
 import 'watch_service.dart';
 import 'bridge.dart';
 import 'friday_orders.dart';
+import 'fvg_pass.dart';
+import 'fvg_signals.dart';
 import 'notifications.dart';
 import 'usage_reporter.dart';
 
@@ -380,6 +383,7 @@ class AppState extends ChangeNotifier {
       } catch (_) {}
     }
     await signalBoxes.load(prefs!);
+    await fvgSignals.load(prefs!);
     final cache = prefs?.getString('tj_paper_cache');
     if (cache != null) {
       try {
@@ -616,11 +620,34 @@ class AppState extends ChangeNotifier {
   /// approved rule. Device-local history, no extra API calls.
   final SignalBoxManager signalBoxes = SignalBoxManager();
 
-  /// Signal boxes mapped for the chart painter.
+  /// His own FVG strategy (1H direction, 15m level, 1m entry, 1:2 target):
+  /// signals, scoring and the daily correct/failed count. Device-local, no
+  /// AI call - the conditions are price structure.
+  final FvgSignalManager fvgSignals = FvgSignalManager();
+
+  /// Signal boxes mapped for the chart painter: his FVG signals carry entry,
+  /// stop and target, the support/resistance boxes are plain zones.
   List<SignalZone> get signalChartZones => [
+    for (final r in fvgSignals.liveRecords)
+      SignalZone(
+        isBuy: r.signal.isBuy,
+        low: r.signal.zone.bottom,
+        high: r.signal.zone.top,
+        entry: r.signal.entry,
+        stop: r.signal.stopLoss,
+        target: r.signal.takeProfit,
+        tag: 'FVG',
+      ),
     for (final b in signalBoxes.displayBoxes)
       SignalZone(isBuy: b.isBuy, low: b.low, high: b.high),
   ];
+
+  /// FVG counter chip; null while there is nothing to report.
+  (int, int)? get fvgChipStats {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (!fvgSignals.hasAnythingToday(now)) return null;
+    return fvgSignals.todayStats(now);
+  }
 
   /// Daily correct/wrong chip; null while there is nothing to report.
   (int, int)? get signalChipStats {
@@ -635,8 +662,13 @@ class AppState extends ChangeNotifier {
     final p = bid ?? price;
     final store = prefs;
     if (p == null || store == null) return;
-    if (signalBoxes.onTick(DateTime.now().millisecondsSinceEpoch, p)) {
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    if (signalBoxes.onTick(nowMs, p)) {
       unawaited(signalBoxes.save(store));
+    }
+    if (fvgSignals.onTick(nowMs, p)) {
+      unawaited(fvgSignals.save(store));
+      notifyListeners();
     }
   }
 
@@ -684,6 +716,14 @@ class AppState extends ChangeNotifier {
         }
       }));
     }
+    // His FVG strategy runs on its own three timeframes (1H, 15m, 1m) and
+    // throttles itself to one pass every five minutes, so this is cheap to
+    // call on every chart refresh.
+    unawaited(Future(() async {
+      await FvgPass.run(store);
+      await fvgSignals.load(store);
+      notifyListeners();
+    }));
     notifyListeners();
   }
 
@@ -699,12 +739,18 @@ class AppState extends ChangeNotifier {
       return 'Chart data is not ready yet';
     }
     try {
+      // His FVG signals go with the rest: refresh means a clean chart.
+      if (fvgSignals.clearLive(DateTime.now().millisecondsSinceEpoch)) {
+        await fvgSignals.save(store);
+      }
       final r = await SignalPass.refresh(
         store,
         signalBoxes,
         _lastSignalCandles,
         basis,
       );
+      await FvgPass.run(store, force: true);
+      await fvgSignals.load(store);
       notifyListeners();
       return switch (r) {
         RefreshOutcome.busy => 'Refresh already running',
@@ -1405,6 +1451,16 @@ class SonaApp extends StatelessWidget {
       title: 'Sona',
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
+      // His ask, 24 Dec 2026: all text a bit smaller, consistently. One scaler
+      // at the root covers every screen and keeps the system's own text-size
+      // setting underneath it.
+      builder: (context, child) {
+        final mq = MediaQuery.of(context);
+        return MediaQuery(
+          data: mq.copyWith(textScaler: SonaTextScale(mq.textScaler)),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       home: const Root(),
     );
   }
@@ -1792,11 +1848,21 @@ class _OrionIconButton extends StatelessWidget {
               shape: BoxShape.circle,
               border: Border.all(color: O.outline),
             ),
-            child: Badge(
-              isLabelVisible: unread > 0,
-              backgroundColor: O.red,
-              label: Text('$unread'),
-              child: Icon(icon, size: 19, color: O.on),
+            // His ask, 24 Dec 2026: the bell sits in the middle of the circle,
+            // and the count rides the ring at the top right instead of sitting
+            // on top of the bell.
+            child: Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.center,
+              children: [
+                Icon(icon, size: 19, color: O.on),
+                if (unread > 0)
+                  Positioned(
+                    top: -2,
+                    right: -2,
+                    child: _UnreadPill(count: unread),
+                  ),
+              ],
             ),
           ),
         ),
@@ -1804,6 +1870,39 @@ class _OrionIconButton extends StatelessWidget {
     );
   }
 }
+
+/// The unread count on the bell button: small, round for one digit and a pill
+/// for two, sitting on the ring at the top right. The border is the button's
+/// own fill so the pill reads as riding the ring, not floating over the bell.
+class _UnreadPill extends StatelessWidget {
+  final int count;
+  const _UnreadPill({required this.count});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 16,
+      constraints: const BoxConstraints(minWidth: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: O.red,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: O.surface2, width: 1.5),
+      ),
+      child: Text(
+        count > 99 ? '99+' : '$count',
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 9.5,
+          height: 1.0,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+  }
+}
+
 
 /// White-selected XM pill row.
 class XmPills extends StatelessWidget {
