@@ -1,0 +1,860 @@
+Resolving dependencies...
+Downloading packages...
+  code_assets 1.2.1 (2.2.0 available)
+  crypto 3.0.7 (3.0.8 available)
+  cupertino_icons 1.0.9 (2.0.0 available)
+  dbus 0.7.15 (0.8.1 available)
+  flutter_local_notifications 19.5.0 (23.2.0 available)
+  flutter_local_notifications_linux 6.0.0 (9.0.0 available)
+  flutter_local_notifications_platform_interface 9.1.0 (13.0.0 available)
+  flutter_local_notifications_windows 1.0.3 (4.1.0 available)
+  hooks 2.0.2 (2.2.0 available)
+  http 1.6.0 (1.7.0 available)
+  http_parser 4.1.2 (4.1.3 available)
+  jni 1.1.0 (1.3.0 available)
+  jni_flutter 1.0.4+1 (1.1.1 available)
+  jni_util 1.0.0 (1.0.1 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  meta 1.18.3 (1.19.0 available)
+  native_toolchain_c 0.19.2 (0.19.7 available)
+  objective_c 9.5.0 (9.6.4 available)
+  path_provider 2.1.6 (2.1.7 available)
+  path_provider_android 2.3.1 (2.3.2 available)
+  path_provider_foundation 2.6.0 (2.6.1 available)
+  path_provider_linux 2.2.2 (2.2.3 available)
+  path_provider_windows 2.3.0 (2.3.1 available)
+  petitparser 7.0.2 (7.3.0 available)
+  record_use 0.6.0 (1.1.1 available)
+  shared_preferences_android 2.4.28 (2.5.5 available)
+  shared_preferences_foundation 2.5.7 (2.6.2 available)
+  sqflite 2.4.4+2 (2.4.8 available)
+  sqflite_android 2.4.4+1 (2.4.8 available)
+  sqflite_common 2.5.14 (2.5.19 available)
+  sqflite_common_ffi 2.4.4 (2.4.8 available)
+  sqflite_darwin 2.4.4+1 (2.4.6 available)
+  sqflite_platform_interface 2.4.2 (2.4.4+1 available)
+  sqlite3 3.5.2 (3.9.4 available)
+  synchronized 3.5.0 (3.6.1+3 available)
+  test_api 0.7.12 (0.7.16 available)
+  timezone 0.10.1 (0.11.2 available)
+  vector_math 2.4.0 (2.4.4 available)
+  vm_service 15.3.0 (15.4.0 available)
+  web 1.1.1 (1.1.2 available)
+  workmanager 0.10.10 (0.10.11 available)
+  workmanager_android 0.10.9 (0.10.10 available)
+  workmanager_apple 0.9.11 (0.9.12 available)
+  xml 6.6.1 (7.2.0 available)
+Got dependencies!
+44 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+
+::group::✅ Passing tests
+✅ /home/runner/work/sona/sona/test/chart_presets_test.dart: named presets save restore delete and reject duplicates
+✅ /home/runner/work/sona/sona/test/fullscreen_editor_test.dart: editor undo/redo restores drawings
+✅ /home/runner/work/sona/sona/test/alerts_test.dart: above alert fires at or over level, only once
+✅ /home/runner/work/sona/sona/test/alerts_test.dart: below alert fires at or under level
+✅ /home/runner/work/sona/sona/test/alerts_test.dart: json round-trip preserves state
+✅ /home/runner/work/sona/sona/test/fullscreen_editor_test.dart: editor templates save, list and apply
+✅ /home/runner/work/sona/sona/test/fullscreen_editor_test.dart: v1.2.3: open-trade levels stay, strategy markers gone (golden)
+✅ /home/runner/work/sona/sona/test/fullscreen_editor_test.dart: fullscreen editor renders like the broker reference (golden)
+✅ /home/runner/work/sona/sona/test/notification_tray_policy_test.dart: only the two allowed titles pass the tray gate
+✅ /home/runner/work/sona/sona/test/notification_tray_policy_test.dart: the gate sits in the single notify funnel
+✅ /home/runner/work/sona/sona/test/notification_tray_policy_test.dart: only the two TP/SL hit call sites post from the app
+✅ /home/runner/work/sona/sona/test/chart_zoom_gesture_test.dart: focal-anchored pinch keeps the focal candle stationary
+✅ /home/runner/work/sona/sona/test/startup_account_test.dart: startup opens Home with no PIN or connect UI, account writes fail honestly
+::endgroup::
+::group::✅ /home/runner/work/sona/sona/test/chart_zoom_gesture_test.dart: fling scrolls kinetically past the drag end, then settles
+SCROLL afterDrag=36.07843137254902 later=76.2220978895281
+::endgroup::
+::group::✅ /home/runner/work/sona/sona/test/chart_zoom_gesture_test.dart: price-axis drag scales the price range, double-tap resets
+PRICESCALE after drag: 1.4681454416819895
+::endgroup::
+::group::✅ Passing tests
+✅ /home/runner/work/sona/sona/test/chart_zoom_gesture_test.dart: press-and-hold shows the crosshair and drags it
+✅ /home/runner/work/sona/sona/test/chart_zoom_gesture_test.dart: right-edge margin allows ~5 bars past the newest
+✅ /home/runner/work/sona/sona/test/sona_v1080_interval_audit_test.dart: 1min preserves history and complete indicator inputs
+✅ /home/runner/work/sona/sona/test/sona_v1080_interval_audit_test.dart: 15min preserves history and complete indicator inputs
+✅ /home/runner/work/sona/sona/test/sona_v1080_interval_audit_test.dart: 1h preserves history and complete indicator inputs
+✅ /home/runner/work/sona/sona/test/sona_v1080_interval_audit_test.dart: 4h preserves history and complete indicator inputs
+✅ /home/runner/work/sona/sona/test/sona_v1080_interval_audit_test.dart: 1day preserves history and complete indicator inputs
+✅ /home/runner/work/sona/sona/test/sona_v1080_interval_audit_test.dart: range:1H retains inclusive range boundary and excludes older bar
+✅ /home/runner/work/sona/sona/test/sona_v1080_interval_audit_test.dart: range:1D retains inclusive range boundary and excludes older bar
+✅ /home/runner/work/sona/sona/test/sona_v1080_interval_audit_test.dart: range:1W retains inclusive range boundary and excludes older bar
+✅ /home/runner/work/sona/sona/test/sona_v1080_interval_audit_test.dart: range:1M retains inclusive range boundary and excludes older bar
+✅ /home/runner/work/sona/sona/test/sona_v1080_interval_audit_test.dart: range:3M retains inclusive range boundary and excludes older bar
+✅ /home/runner/work/sona/sona/test/sona_v1080_interval_audit_test.dart: range:1Y retains inclusive range boundary and excludes older bar
+✅ /home/runner/work/sona/sona/test/sona_v1080_interval_audit_test.dart: empty, short and sparse provider responses are not padded
+✅ /home/runner/work/sona/sona/test/compact_positions_test.dart: open cards start compact, expand independently and retain close confirmation
+✅ /home/runner/work/sona/sona/test/signal_worker_keys_test.dart: fresh worker isolate: SignalPass.run loads keys before any fetch
+✅ /home/runner/work/sona/sona/test/sona_v1080_interval_audit_test.dart: range-to-interval switching supplies restored history to painter
+✅ /home/runner/work/sona/sona/test/market_data_test.dart: SwissquoteQuoteProvider parses real bid/ask from the freshest platform entry
+✅ /home/runner/work/sona/sona/test/market_data_test.dart: SwissquoteQuoteProvider throws on HTTP error - no fabricated price
+✅ /home/runner/work/sona/sona/test/market_data_test.dart: SwissquoteQuoteProvider throws on empty payload
+✅ /home/runner/work/sona/sona/test/market_data_test.dart: SwissquoteQuoteProvider throws on malformed quote (zero prices)
+✅ /home/runner/work/sona/sona/test/market_data_test.dart: TwelveDataCandleService parses OHLC candles oldest-first
+✅ /home/runner/work/sona/sona/test/market_data_test.dart: TwelveDataCandleService requests UTC timezone and parses datetimes as UTC instants
+✅ /home/runner/work/sona/sona/test/market_data_test.dart: TwelveDataCandleService refuses to call without an API key
+✅ /home/runner/work/sona/sona/test/market_data_test.dart: TwelveDataCandleService surfaces provider error responses
+✅ /home/runner/work/sona/sona/test/market_data_test.dart: RealtimePriceStream connected -> keeps last real quote on error -> disconnects after maxFailures, never fabricates
+✅ /home/runner/work/sona/sona/test/market_data_test.dart: TwelveDataCandleService daily/weekly datetimes date-only daily bars parse anchored to UTC midnight
+✅ /home/runner/work/sona/sona/test/market_data_test.dart: Quote model spread/mid/staleness
+✅ /home/runner/work/sona/sona/test/paper_order_sheet_test.dart: sheet trades only on submit with user quantity and optional protection
+✅ /home/runner/work/sona/sona/test/chart_explanation_test.dart: snapshot excludes secrets and reports stale data
+✅ /home/runner/work/sona/sona/test/chart_explanation_test.dart: missing candles never invent chart
+✅ /home/runner/work/sona/sona/test/chart_explanation_test.dart: readonly provider sends exactly snapshot and has no trade tools
+✅ /home/runner/work/sona/sona/test/notification_branding_test.dart: watch notification uses Sona and retains update-safe identifiers
+✅ /home/runner/work/sona/sona/test/no_pin_gate_test.dart: there is no lock state and no PIN left on the device
+✅ /home/runner/work/sona/sona/test/trade_card_test.dart: buy risk in USD is stop distance times oz
+✅ /home/runner/work/sona/sona/test/trade_card_test.dart: sell uses inverse outcome
+✅ /home/runner/work/sona/sona/test/trade_card_test.dart: profit-locking stop not loss risk
+✅ /home/runner/work/sona/sona/test/trade_card_test.dart: no stop never guesses risk
+✅ /home/runner/work/sona/sona/test/trade_card_test.dart: loss-side target not called reward
+✅ /home/runner/work/sona/sona/test/no_pin_gate_test.dart: cold start shows the dashboard, no lock UI
+✅ /home/runner/work/sona/sona/test/no_pin_gate_test.dart: backgrounding and returning never locks the app
+✅ /home/runner/work/sona/sona/test/chart_alert_test.dart: chart Alert mode confirms editable price; cancel never saves
+✅ /home/runner/work/sona/sona/test/ui_overflow_audit_test.dart: trade tab does not overflow
+✅ /home/runner/work/sona/sona/test/technical_summary_test.dart: computeTechnicalSummary steady uptrend reads strong buy
+✅ /home/runner/work/sona/sona/test/technical_summary_test.dart: computeTechnicalSummary steady downtrend reads strong sell
+✅ /home/runner/work/sona/sona/test/technical_summary_test.dart: computeTechnicalSummary flat market reads neutral, never invents direction
+✅ /home/runner/work/sona/sona/test/technical_summary_test.dart: computeTechnicalSummary too few candles reports insufficiency instead of guessing
+✅ /home/runner/work/sona/sona/test/technical_summary_test.dart: computeTechnicalSummary is deterministic over the same candles
+✅ /home/runner/work/sona/sona/test/technical_summary_test.dart: techBucketForScore maps the five buckets at their boundaries
+✅ /home/runner/work/sona/sona/test/ui_overflow_audit_test.dart: portfolio tab does not overflow
+✅ /home/runner/work/sona/sona/test/ui_overflow_audit_test.dart: portfolio card expanded does not overflow
+✅ /home/runner/work/sona/sona/test/ui_overflow_audit_test.dart: stats tab does not overflow
+✅ /home/runner/work/sona/sona/test/ui_overflow_audit_test.dart: add tab does not overflow
+✅ /home/runner/work/sona/sona/test/ui_overflow_audit_test.dart: AI tab does not overflow
+✅ /home/runner/work/sona/sona/test/settings_screen_test.dart: trade chart and pinned actions stay in one phone frame
+✅ /home/runner/work/sona/sona/test/settings_screen_test.dart: settings exposes same API keys screen
+✅ /home/runner/work/sona/sona/test/ui_overflow_audit_test.dart: every shell tab does not overflow
+✅ /home/runner/work/sona/sona/test/oanda_one_minute_test.dart: one minute sits in the TradingView timeframe row
+✅ /home/runner/work/sona/sona/test/oanda_one_minute_test.dart: the widget is told interval 1 when one minute is picked
+✅ /home/runner/work/sona/sona/test/update/app_update_test.dart: compareVersions numeric compare with v prefix and build suffix
+✅ /home/runner/work/sona/sona/test/update/app_update_test.dart: fetchLatest returns info when the release is newer
+✅ /home/runner/work/sona/sona/test/update/app_update_test.dart: fetchLatest null when not newer, when the request fails, or no apk asset
+✅ /home/runner/work/sona/sona/test/update/app_update_test.dart: fetchLatestDetailed available on newer release
+✅ /home/runner/work/sona/sona/test/update/app_update_test.dart: fetchLatestDetailed upToDate when nothing newer
+✅ /home/runner/work/sona/sona/test/update/app_update_test.dart: fetchLatestDetailed failed on non-200, bad payload, missing apk, offline
+✅ /home/runner/work/sona/sona/test/update/app_update_test.dart: autoCheck interval skips within 6h, stamps even on failure
+✅ /home/runner/work/sona/sona/test/update/app_update_test.dart: download streams bytes with progress and returns the file
+✅ /home/runner/work/sona/sona/test/fvg_strategy_test.dart: findFvgZones finds a bullish FVG at least 2 wide
+✅ /home/runner/work/sona/sona/test/fvg_strategy_test.dart: findFvgZones ignores small gaps under 2 wide
+✅ /home/runner/work/sona/sona/test/fvg_strategy_test.dart: findFvgZones filled zones are dropped
+✅ /home/runner/work/sona/sona/test/fvg_strategy_test.dart: checkConfirmation confirmed when a candle closes back above zone top
+✅ /home/runner/work/sona/sona/test/fvg_strategy_test.dart: checkConfirmation not confirmed while close is inside the zone
+✅ /home/runner/work/sona/sona/test/fvg_strategy_test.dart: checkConfirmation not confirmed without a retest touch
+✅ /home/runner/work/sona/sona/test/update/app_update_test.dart: dialog available state shows version, notes, Update button
+✅ /home/runner/work/sona/sona/test/update/app_update_test.dart: dialog Update without install permission asks for it in-app
+✅ /home/runner/work/sona/sona/test/update/app_update_test.dart: dialog download progress then install intent, never a browser
+✅ /home/runner/work/sona/sona/test/paper_margin_test.dart: 1oz fits12 at assumed500 but over-size does not
+✅ /home/runner/work/sona/sona/test/paper_margin_test.dart: all open positions and live spread reduce availability
+✅ /home/runner/work/sona/sona/test/paper_margin_test.dart: malformed position refuses estimate
+✅ /home/runner/work/sona/sona/test/paper_margin_test.dart: open gate refreshes and blocks oversize before server
+✅ /home/runner/work/sona/sona/test/paper_margin_test.dart: failed refresh cannot rely on cached balance
+✅ /home/runner/work/sona/sona/test/paper_margin_test.dart: pending fills use same guarded open path
+✅ /home/runner/work/sona/sona/test/oanda_chart_test.dart: OANDA widget HTML is official TradingView OANDA:XAUUSD
+::endgroup::
+::group::⏭️ Skipped tests
+⏭️ /home/runner/work/sona/sona/test/live_chart_evidence_test.dart: LIVE: line, tag and forming candle agree across ticks, range switch and resume (skipped)
+::endgroup::
+::group::✅ Passing tests
+✅ /home/runner/work/sona/sona/test/oanda_chart_test.dart: Trade tab defaults to OANDA, toggle switches to Sona chart
+✅ /home/runner/work/sona/sona/test/ai_brain_test.dart: parseDecision parses a clean buy decision and clamps SL/TP
+✅ /home/runner/work/sona/sona/test/ai_brain_test.dart: parseDecision garbage becomes a safe hold
+✅ /home/runner/work/sona/sona/test/ai_brain_test.dart: parseDecision low confidence never trades
+✅ /home/runner/work/sona/sona/test/ai_brain_test.dart: parseDecision wild stop loss never widens the rule stop (v1.2.11)
+✅ /home/runner/work/sona/sona/test/ai_brain_test.dart: parseDecision missing SL/TP gets sane defaults for a sell
+✅ /home/runner/work/sona/sona/test/ai_brain_test.dart: parseDecision wrong-side TP is replaced
+✅ /home/runner/work/sona/sona/test/ai_brain_test.dart: medium confidence no longer trades (user: only when sure)
+✅ /home/runner/work/sona/sona/test/ai_brain_test.dart: AiDecision.hold never trades
+✅ /home/runner/work/sona/sona/test/ai_brain_test.dart: parseAdvice reads a clean verdict
+✅ /home/runner/work/sona/sona/test/ai_brain_test.dart: parseAdvice demotes unknown verdicts to wait
+✅ /home/runner/work/sona/sona/test/ai_brain_test.dart: parseAdvice survives garbage
+✅ /home/runner/work/sona/sona/test/ai_brain_test.dart: buildAdvicePrompt includes S/R and drawn levels
+✅ /home/runner/work/sona/sona/test/ai_brain_test.dart: Advice sure-trade (v37) sure directional advice carries clamped TP/SL and trades
+✅ /home/runner/work/sona/sona/test/ai_brain_test.dart: Advice sure-trade (v37) low-confidence direction stays read-only
+✅ /home/runner/work/sona/sona/test/ai_brain_test.dart: Advice sure-trade (v37) high-confidence wait never trades
+✅ /home/runner/work/sona/sona/test/ai_brain_test.dart: Advice sure-trade (v37) missing confidence defaults to low (no trade)
+✅ /home/runner/work/sona/sona/test/ai_brain_test.dart: Advice prediction percentages (v36) buy/sell percentages parse through
+✅ /home/runner/work/sona/sona/test/ai_brain_test.dart: Advice prediction percentages (v36) missing percentages stay null so the UI hides them
+✅ /home/runner/work/sona/sona/test/ai_brain_test.dart: Advice prediction percentages (v36) percentages clamp to 0-100 and must be numeric
+✅ /home/runner/work/sona/sona/test/ai_brain_test.dart: Advice prediction percentages (v36) malformed still degrades to wait with no percentages
+✅ /home/runner/work/sona/sona/test/ai_brain_test.dart: Advice prediction percentages (v36) double percentages round to whole numbers
+✅ /home/runner/work/sona/sona/test/ai_brain_test.dart: ATR-relative stops (user: SL/TP too far) - v1.2.13 rule defaults land at 1.2x ATR with TP at 1.5x risk
+✅ /home/runner/work/sona/sona/test/ai_brain_test.dart: ATR-relative stops (user: SL/TP too far) - v1.2.13 rule model stop closer than half an ATR is replaced by the rule
+✅ /home/runner/work/sona/sona/test/ai_brain_test.dart: ATR-relative stops (user: SL/TP too far) - v1.2.13 rule wild model stop never widens the trade
+✅ /home/runner/work/sona/sona/test/ai_brain_test.dart: ATR-relative stops (user: SL/TP too far) - v1.2.13 rule sell side mirrors: stop above entry, target below
+✅ /home/runner/work/sona/sona/test/ai_brain_test.dart: ATR-relative stops (user: SL/TP too far) - v1.2.13 rule invalid ATR (NaN, infinite, zero, negative) uses the % fallback
+✅ /home/runner/work/sona/sona/test/ai_brain_test.dart: ATR-relative stops (user: SL/TP too far) - v1.2.13 rule outlier ATR is capped at 0.5% of price
+✅ /home/runner/work/sona/sona/test/ai_brain_test.dart: ATR-relative stops (user: SL/TP too far) - v1.2.13 rule tiny ATR is floored at 0.02% of price (inside-spread guard)
+✅ /home/runner/work/sona/sona/test/ai_brain_test.dart: ATR-relative stops (user: SL/TP too far) - v1.2.13 rule advice sure-trade uses the same rule
+✅ /home/runner/work/sona/sona/test/oanda_chart_test.dart: seamless OANDA Trade layout screenshot
+✅ /home/runner/work/sona/sona/test/candle_chart_test.dart: CandleChartPanel renders candles from loader
+✅ /home/runner/work/sona/sona/test/candle_chart_test.dart: trend bias strip shows readout and expands to reasons
+✅ /home/runner/work/sona/sona/test/journal_record_test.dart: long and short net uses quantity and deducts costs once
+✅ /home/runner/work/sona/sona/test/journal_record_test.dart: journal envelope survives backend retaining only original fields
+✅ /home/runner/work/sona/sona/test/journal_record_test.dart: legacy records keep exact recorded pnl with unknown size
+✅ /home/runner/work/sona/sona/test/journal_record_test.dart: manual net override stays net, not charged twice
+✅ /home/runner/work/sona/sona/test/journal_record_test.dart: corrupt metadata is never stripped
+✅ /home/runner/work/sona/sona/test/journal_record_test.dart: separate sources date filters chronological drawdown and tags
+✅ /home/runner/work/sona/sona/test/journal_record_test.dart: new ids are unique version4 UUIDs
+::endgroup::
+::group::✅ /home/runner/work/sona/sona/test/candle_chart_test.dart: chart with indicators renders (golden)
+
+Warning: A call to tap() with finder "Found 1 widget with text "RSI 14": [
+  Text("RSI 14", dependencies: [DefaultSelectionStyle, DefaultTextStyle, MediaQuery]),
+]" derived an Offset (Offset(420.8, 444.0)) that would not hit test on the specified widget.
+Maybe the widget is actually off-screen, or another widget is obscuring it, or the widget cannot receive pointer events.
+The finder corresponds to this RenderBox: RenderParagraph#c2035 relayoutBoundary=up40
+The hit test result at that offset is: HitTestResult(RenderPointerListener#477ca@Offset(104.0, 28.0), RenderSemanticsAnnotations#dee33@Offset(104.0, 28.0), RenderMouseRegion#8a6a3@Offset(104.0, 28.0), RenderSemanticsAnnotations#0d52e@Offset(104.0, 28.0), RenderSemanticsAnnotations#2da38@Offset(104.0, 28.0), RenderMergeSemantics#55e3b@Offset(104.0, 28.0), RenderAnimatedOpacity#84095@Offset(104.0, 28.0), _RenderMenuItem#752f6@Offset(104.0, 28.0), RenderListBody#c37e8@Offset(104.0, 412.0), RenderPadding#64511@Offset(104.0, 420.0), _RenderSingleChildViewport#cb588@Offset(104.0, 420.0), RenderIgnorePointer#7bbb7@Offset(104.0, 420.0), RenderSemanticsAnnotations#bcffd@Offset(104.0, 420.0), RenderPointerListener#b1b9b@Offset(104.0, 420.0), RenderSemanticsGestureHandler#11686@Offset(104.0, 420.0), RenderPointerListener#9860c@Offset(104.0, 420.0), _RenderScrollSemantics#5d565@Offset(104.0, 420.0), RenderClipRect#ed1d1@Offset(104.0, 420.0), RenderSemanticsAnnotations#560de@Offset(104.0, 420.0), RenderIntrinsicWidth#4c4eb@Offset(104.0, 420.0), RenderConstrainedBox#0700e@Offset(104.0, 420.0), RenderPositionedBox#c7184@Offset(104.0, 420.0), _RenderInkFeatures#3275b@Offset(104.0, 420.0), RenderCustomPaint#61fe3@Offset(104.0, 420.0), RenderPhysicalShape#8a4c3@Offset(104.0, 420.0), RenderAnimatedOpacity#3c00c@Offset(104.0, 420.0), RenderCustomSingleChildLayoutBox#7b205@Offset(420.8, 444.0), _RenderLayoutBuilder#08734@Offset(420.8, 444.0), RenderRepaintBoundary#24d1c@Offset(420.8, 444.0), RenderIgnorePointer#42f25@Offset(420.8, 444.0), RenderRepaintBoundary#51cd5@Offset(420.8, 444.0), RenderSemanticsAnnotations#da81a@Offset(420.8, 444.0), RenderOffstage#6f438@Offset(420.8, 444.0), RenderSemanticsAnnotations#9b53a@Offset(420.8, 444.0), _RenderTheater#a8d67@Offset(420.8, 444.0), RenderAbsorbPointer#8f771@Offset(420.8, 444.0), RenderPointerListener#e43ca@Offset(420.8, 444.0), RenderSemanticsAnnotations#3d7f7@Offset(420.8, 444.0), RenderSemanticsAnnotations#0bd34@Offset(420.8, 444.0), RenderSemanticsAnnotations#50f02@Offset(420.8, 444.0), RenderSemanticsAnnotations#ddce9@Offset(420.8, 444.0), RenderTapRegionSurface#acf6a@Offset(420.8, 444.0), RenderSemanticsAnnotations#09331@Offset(420.8, 444.0), RenderSemanticsAnnotations#323c7@Offset(420.8, 444.0), HitTestEntry<HitTestTarget>#4fdb3(_ReusableRenderView#77101), HitTestEntry<HitTestTarget>#b9dc2(<AutomatedTestWidgetsFlutterBinding>))
+#0      WidgetController._getElementPoint (package:flutter_test/src/controller.dart:2165:25)
+#1      WidgetController.getCenter (package:flutter_test/src/controller.dart:1947:12)
+#2      WidgetController.tap (package:flutter_test/src/controller.dart:1080:7)
+#3      main.<anonymous closure> (file:///home/runner/work/sona/sona/test/candle_chart_test.dart:119:18)
+<asynchronous suspension>
+#4      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+<asynchronous suspension>
+#5      TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1953:5)
+<asynchronous suspension>
+#6      StackZoneSpecification._registerCallback.<anonymous closure> (package:stack_trace/src/stack_zone_specification.dart:114:42)
+<asynchronous suspension>
+To silence this warning, pass "warnIfMissed: false" to "tap()".
+To make this warning fatal, set WidgetController.hitTestWarningShouldBeFatal to true.
+
+::endgroup::
+::group::✅ Passing tests
+✅ /home/runner/work/sona/sona/test/indicators_test.dart: bollinger population bands and alignment
+✅ /home/runner/work/sona/sona/test/indicators_test.dart: EMA periods do not pad missing history
+✅ /home/runner/work/sona/sona/test/indicators_test.dart: sma computes and aligns
+✅ /home/runner/work/sona/sona/test/indicators_test.dart: ema seeds with sma then smooths
+✅ /home/runner/work/sona/sona/test/indicators_test.dart: rsi bounds and all-gains edge
+✅ /home/runner/work/sona/sona/test/indicators_test.dart: rsi mid value for symmetric series
+✅ /home/runner/work/sona/sona/test/chart_upgrade_test.dart: trade overlay labels avoid collisions at plot edges
+::endgroup::
+::group::✅ /home/runner/work/sona/sona/test/candle_chart_test.dart: indicator dropdown offers nine toggles without changing timeframe
+
+Warning: A call to tap() with finder "Found 1 widget with text "Bollinger 20 / 2": [
+  Text("Bollinger 20 / 2", dependencies: [DefaultSelectionStyle, DefaultTextStyle, MediaQuery]),
+]" derived an Offset (Offset(210.8, 544.0)) that would not hit test on the specified widget.
+Maybe the widget is actually off-screen, or another widget is obscuring it, or the widget cannot receive pointer events.
+The finder corresponds to this RenderBox: RenderParagraph#c08ec relayoutBoundary=up40
+The hit test result at that offset is: HitTestResult(RenderPointerListener#9c881@Offset(104.0, 28.0), RenderSemanticsAnnotations#d56b7@Offset(104.0, 28.0), RenderMouseRegion#8dbf6@Offset(104.0, 28.0), RenderSemanticsAnnotations#53f88@Offset(104.0, 28.0), RenderSemanticsAnnotations#1ae9e@Offset(104.0, 28.0), RenderMergeSemantics#f7122@Offset(104.0, 28.0), RenderAnimatedOpacity#a8484@Offset(104.0, 28.0), _RenderMenuItem#58170@Offset(104.0, 28.0), RenderListBody#c05d9@Offset(104.0, 524.0), RenderPadding#23e13@Offset(104.0, 532.0), _RenderSingleChildViewport#96052@Offset(104.0, 532.0), RenderIgnorePointer#0fea2@Offset(104.0, 532.0), RenderSemanticsAnnotations#4fb5b@Offset(104.0, 532.0), RenderPointerListener#cc3dc@Offset(104.0, 532.0), RenderSemanticsGestureHandler#9d54b@Offset(104.0, 532.0), RenderPointerListener#c1fa7@Offset(104.0, 532.0), _RenderScrollSemantics#a1c41@Offset(104.0, 532.0), RenderClipRect#9f63a@Offset(104.0, 532.0), RenderSemanticsAnnotations#cb040@Offset(104.0, 532.0), RenderIntrinsicWidth#70853@Offset(104.0, 532.0), RenderConstrainedBox#5bfe1@Offset(104.0, 532.0), RenderPositionedBox#4d923@Offset(104.0, 532.0), _RenderInkFeatures#ac262@Offset(104.0, 532.0), RenderCustomPaint#e49a5@Offset(104.0, 532.0), RenderPhysicalShape#ce673@Offset(104.0, 532.0), RenderAnimatedOpacity#8d428@Offset(104.0, 532.0), RenderCustomSingleChildLayoutBox#73147@Offset(210.8, 544.0), _RenderLayoutBuilder#94948@Offset(210.8, 544.0), RenderRepaintBoundary#70ca3@Offset(210.8, 544.0), RenderIgnorePointer#44737@Offset(210.8, 544.0), RenderRepaintBoundary#990d5@Offset(210.8, 544.0), RenderSemanticsAnnotations#0cd21@Offset(210.8, 544.0), RenderOffstage#a1360@Offset(210.8, 544.0), RenderSemanticsAnnotations#a85a6@Offset(210.8, 544.0), _RenderTheater#2693d@Offset(210.8, 544.0), RenderAbsorbPointer#3bb7a@Offset(210.8, 544.0), RenderPointerListener#ab70e@Offset(210.8, 544.0), RenderSemanticsAnnotations#86afb@Offset(210.8, 544.0), RenderSemanticsAnnotations#c3181@Offset(210.8, 544.0), RenderSemanticsAnnotations#b6ea8@Offset(210.8, 544.0), RenderSemanticsAnnotations#d38ac@Offset(210.8, 544.0), RenderTapRegionSurface#76b13@Offset(210.8, 544.0), RenderSemanticsAnnotations#42877@Offset(210.8, 544.0), RenderSemanticsAnnotations#e9357@Offset(210.8, 544.0), HitTestEntry<HitTestTarget>#50f04(_ReusableRenderView#77101), HitTestEntry<HitTestTarget>#ef8a2(<AutomatedTestWidgetsFlutterBinding>))
+#0      WidgetController._getElementPoint (package:flutter_test/src/controller.dart:2165:25)
+#1      WidgetController.getCenter (package:flutter_test/src/controller.dart:1947:12)
+#2      WidgetController.tap (package:flutter_test/src/controller.dart:1080:7)
+#3      main.<anonymous closure> (file:///home/runner/work/sona/sona/test/candle_chart_test.dart:169:15)
+<asynchronous suspension>
+#4      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+<asynchronous suspension>
+#5      TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1953:5)
+<asynchronous suspension>
+#6      StackZoneSpecification._registerCallback.<anonymous closure> (package:stack_trace/src/stack_zone_specification.dart:114:42)
+<asynchronous suspension>
+To silence this warning, pass "warnIfMissed: false" to "tap()".
+To make this warning fatal, set WidgetController.hitTestWarningShouldBeFatal to true.
+
+
+Warning: A call to tap() with finder "Found 1 widget with text "EMA 9": [
+  Text("EMA 9", dependencies: [DefaultSelectionStyle, DefaultTextStyle, MediaQuery]),
+]" derived an Offset (Offset(210.8, 208.0)) that would not hit test on the specified widget.
+Maybe the widget is actually off-screen, or another widget is obscuring it, or the widget cannot receive pointer events.
+The finder corresponds to this RenderBox: RenderParagraph#0c9c2 relayoutBoundary=up40
+The hit test result at that offset is: HitTestResult(RenderPointerListener#61bc6@Offset(104.0, 28.0), RenderSemanticsAnnotations#b9e30@Offset(104.0, 28.0), RenderMouseRegion#c5064@Offset(104.0, 28.0), RenderSemanticsAnnotations#6598f@Offset(104.0, 28.0), RenderSemanticsAnnotations#bfe8d@Offset(104.0, 28.0), RenderMergeSemantics#615d1@Offset(104.0, 28.0), RenderAnimatedOpacity#93c8f@Offset(104.0, 28.0), _RenderMenuItem#becc9@Offset(104.0, 28.0), RenderListBody#8f0ea@Offset(104.0, 188.0), RenderPadding#06b51@Offset(104.0, 196.0), _RenderSingleChildViewport#e6d2b@Offset(104.0, 196.0), RenderIgnorePointer#d7542@Offset(104.0, 196.0), RenderSemanticsAnnotations#ce682@Offset(104.0, 196.0), RenderPointerListener#75f47@Offset(104.0, 196.0), RenderSemanticsGestureHandler#b1cc5@Offset(104.0, 196.0), RenderPointerListener#6c7cc@Offset(104.0, 196.0), _RenderScrollSemantics#10f37@Offset(104.0, 196.0), RenderClipRect#fe716@Offset(104.0, 196.0), RenderSemanticsAnnotations#dc1c2@Offset(104.0, 196.0), RenderIntrinsicWidth#184ac@Offset(104.0, 196.0), RenderConstrainedBox#d5cee@Offset(104.0, 196.0), RenderPositionedBox#ca282@Offset(104.0, 196.0), _RenderInkFeatures#32ada@Offset(104.0, 196.0), RenderCustomPaint#6fb1c@Offset(104.0, 196.0), RenderPhysicalShape#36e0c@Offset(104.0, 196.0), RenderAnimatedOpacity#2ffb3@Offset(104.0, 196.0), RenderCustomSingleChildLayoutBox#c3e6a@Offset(210.8, 208.0), _RenderLayoutBuilder#c1daf@Offset(210.8, 208.0), RenderRepaintBoundary#d838c@Offset(210.8, 208.0), RenderIgnorePointer#437ec@Offset(210.8, 208.0), RenderRepaintBoundary#11172@Offset(210.8, 208.0), RenderSemanticsAnnotations#eceee@Offset(210.8, 208.0), RenderOffstage#bb72c@Offset(210.8, 208.0), RenderSemanticsAnnotations#409b0@Offset(210.8, 208.0), _RenderTheater#2693d@Offset(210.8, 208.0), RenderAbsorbPointer#3bb7a@Offset(210.8, 208.0), RenderPointerListener#ab70e@Offset(210.8, 208.0), RenderSemanticsAnnotations#86afb@Offset(210.8, 208.0), RenderSemanticsAnnotations#c3181@Offset(210.8, 208.0), RenderSemanticsAnnotations#b6ea8@Offset(210.8, 208.0), RenderSemanticsAnnotations#d38ac@Offset(210.8, 208.0), RenderTapRegionSurface#76b13@Offset(210.8, 208.0), RenderSemanticsAnnotations#42877@Offset(210.8, 208.0), RenderSemanticsAnnotations#e9357@Offset(210.8, 208.0), HitTestEntry<HitTestTarget>#f8d35(_ReusableRenderView#77101), HitTestEntry<HitTestTarget>#02e36(<AutomatedTestWidgetsFlutterBinding>))
+#0      WidgetController._getElementPoint (package:flutter_test/src/controller.dart:2165:25)
+#1      WidgetController.getCenter (package:flutter_test/src/controller.dart:1947:12)
+#2      WidgetController.tap (package:flutter_test/src/controller.dart:1080:7)
+#3      main.<anonymous closure> (file:///home/runner/work/sona/sona/test/candle_chart_test.dart:175:15)
+<asynchronous suspension>
+#4      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+<asynchronous suspension>
+#5      TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1953:5)
+<asynchronous suspension>
+#6      StackZoneSpecification._registerCallback.<anonymous closure> (package:stack_trace/src/stack_zone_specification.dart:114:42)
+<asynchronous suspension>
+To silence this warning, pass "warnIfMissed: false" to "tap()".
+To make this warning fatal, set WidgetController.hitTestWarningShouldBeFatal to true.
+
+::endgroup::
+::group::✅ Passing tests
+✅ /home/runner/work/sona/sona/test/candle_chart_test.dart: CandleChartPanel without loader shows loading, no config prompt
+✅ /home/runner/work/sona/sona/test/candle_chart_test.dart: CandleChartPanel surfaces loader errors honestly
+✅ /home/runner/work/sona/sona/test/candle_chart_test.dart: draw mode places and removes horizontal lines
+::endgroup::
+::group::✅ /home/runner/work/sona/sona/test/candle_chart_test.dart: SMA200 and MACD chips toggle without errors
+
+Warning: A call to tap() with finder "Found 1 widget with text "SMA 200": [
+  Text("SMA 200", dependencies: [DefaultSelectionStyle, DefaultTextStyle, MediaQuery]),
+]" derived an Offset (Offset(210.8, 152.0)) that would not hit test on the specified widget.
+Maybe the widget is actually off-screen, or another widget is obscuring it, or the widget cannot receive pointer events.
+The finder corresponds to this RenderBox: RenderParagraph#b3b13 relayoutBoundary=up40
+The hit test result at that offset is: HitTestResult(RenderPointerListener#b7cbf@Offset(104.0, 28.0), RenderSemanticsAnnotations#3dd65@Offset(104.0, 28.0), RenderMouseRegion#b3d6c@Offset(104.0, 28.0), RenderSemanticsAnnotations#3d331@Offset(104.0, 28.0), RenderSemanticsAnnotations#b5683@Offset(104.0, 28.0), RenderMergeSemantics#974af@Offset(104.0, 28.0), RenderAnimatedOpacity#23204@Offset(104.0, 28.0), _RenderMenuItem#2d18a@Offset(104.0, 28.0), RenderListBody#7130a@Offset(104.0, 132.0), RenderPadding#4c996@Offset(104.0, 140.0), _RenderSingleChildViewport#30946@Offset(104.0, 140.0), RenderIgnorePointer#ebaef@Offset(104.0, 140.0), RenderSemanticsAnnotations#dc9c1@Offset(104.0, 140.0), RenderPointerListener#bb9c4@Offset(104.0, 140.0), RenderSemanticsGestureHandler#9d1df@Offset(104.0, 140.0), RenderPointerListener#a4f95@Offset(104.0, 140.0), _RenderScrollSemantics#19dee@Offset(104.0, 140.0), RenderClipRect#f3521@Offset(104.0, 140.0), RenderSemanticsAnnotations#d1c30@Offset(104.0, 140.0), RenderIntrinsicWidth#dfdae@Offset(104.0, 140.0), RenderConstrainedBox#ac080@Offset(104.0, 140.0), RenderPositionedBox#e252e@Offset(104.0, 140.0), _RenderInkFeatures#39372@Offset(104.0, 140.0), RenderCustomPaint#ff33e@Offset(104.0, 140.0), RenderPhysicalShape#9d54d@Offset(104.0, 140.0), RenderAnimatedOpacity#a8e59@Offset(104.0, 140.0), RenderCustomSingleChildLayoutBox#23485@Offset(210.8, 152.0), _RenderLayoutBuilder#ccf52@Offset(210.8, 152.0), RenderRepaintBoundary#e6d19@Offset(210.8, 152.0), RenderIgnorePointer#e94d1@Offset(210.8, 152.0), RenderRepaintBoundary#c353d@Offset(210.8, 152.0), RenderSemanticsAnnotations#b9f52@Offset(210.8, 152.0), RenderOffstage#469a5@Offset(210.8, 152.0), RenderSemanticsAnnotations#45bdc@Offset(210.8, 152.0), _RenderTheater#6ff96@Offset(210.8, 152.0), RenderAbsorbPointer#9a9a5@Offset(210.8, 152.0), RenderPointerListener#e6f02@Offset(210.8, 152.0), RenderSemanticsAnnotations#1fad3@Offset(210.8, 152.0), RenderSemanticsAnnotations#1c9b4@Offset(210.8, 152.0), RenderSemanticsAnnotations#d876f@Offset(210.8, 152.0), RenderSemanticsAnnotations#b55ea@Offset(210.8, 152.0), RenderTapRegionSurface#8fce1@Offset(210.8, 152.0), RenderSemanticsAnnotations#760e1@Offset(210.8, 152.0), RenderSemanticsAnnotations#33568@Offset(210.8, 152.0), HitTestEntry<HitTestTarget>#13f6b(_ReusableRenderView#77101), HitTestEntry<HitTestTarget>#fce9c(<AutomatedTestWidgetsFlutterBinding>))
+#0      WidgetController._getElementPoint (package:flutter_test/src/controller.dart:2165:25)
+#1      WidgetController.getCenter (package:flutter_test/src/controller.dart:1947:12)
+#2      WidgetController.tap (package:flutter_test/src/controller.dart:1080:7)
+#3      main.<anonymous closure> (file:///home/runner/work/sona/sona/test/candle_chart_test.dart:263:18)
+<asynchronous suspension>
+#4      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+<asynchronous suspension>
+#5      TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1953:5)
+<asynchronous suspension>
+#6      StackZoneSpecification._registerCallback.<anonymous closure> (package:stack_trace/src/stack_zone_specification.dart:114:42)
+<asynchronous suspension>
+To silence this warning, pass "warnIfMissed: false" to "tap()".
+To make this warning fatal, set WidgetController.hitTestWarningShouldBeFatal to true.
+
+
+Warning: A call to tap() with finder "Found 1 widget with text "MACD 12/26/9": [
+  Text("MACD 12/26/9", dependencies: [DefaultSelectionStyle, DefaultTextStyle, MediaQuery]),
+]" derived an Offset (Offset(210.8, 488.0)) that would not hit test on the specified widget.
+Maybe the widget is actually off-screen, or another widget is obscuring it, or the widget cannot receive pointer events.
+The finder corresponds to this RenderBox: RenderParagraph#97ee9 relayoutBoundary=up40
+The hit test result at that offset is: HitTestResult(RenderPointerListener#b0765@Offset(104.0, 28.0), RenderSemanticsAnnotations#d1da0@Offset(104.0, 28.0), RenderMouseRegion#d7834@Offset(104.0, 28.0), RenderSemanticsAnnotations#eb18a@Offset(104.0, 28.0), RenderSemanticsAnnotations#5bcce@Offset(104.0, 28.0), RenderMergeSemantics#1b3df@Offset(104.0, 28.0), RenderAnimatedOpacity#9ad79@Offset(104.0, 28.0), _RenderMenuItem#5d609@Offset(104.0, 28.0), RenderListBody#b5d35@Offset(104.0, 468.0), RenderPadding#c6a3e@Offset(104.0, 476.0), _RenderSingleChildViewport#c6a34@Offset(104.0, 476.0), RenderIgnorePointer#bf949@Offset(104.0, 476.0), RenderSemanticsAnnotations#3e767@Offset(104.0, 476.0), RenderPointerListener#2d729@Offset(104.0, 476.0), RenderSemanticsGestureHandler#74288@Offset(104.0, 476.0), RenderPointerListener#2d3a9@Offset(104.0, 476.0), _RenderScrollSemantics#d9534@Offset(104.0, 476.0), RenderClipRect#9dc31@Offset(104.0, 476.0), RenderSemanticsAnnotations#57baf@Offset(104.0, 476.0), RenderIntrinsicWidth#686a6@Offset(104.0, 476.0), RenderConstrainedBox#5a11c@Offset(104.0, 476.0), RenderPositionedBox#eba5c@Offset(104.0, 476.0), _RenderInkFeatures#ac8c4@Offset(104.0, 476.0), RenderCustomPaint#afb03@Offset(104.0, 476.0), RenderPhysicalShape#4e134@Offset(104.0, 476.0), RenderAnimatedOpacity#2fe74@Offset(104.0, 476.0), RenderCustomSingleChildLayoutBox#4d34a@Offset(210.8, 488.0), _RenderLayoutBuilder#d1115@Offset(210.8, 488.0), RenderRepaintBoundary#481f3@Offset(210.8, 488.0), RenderIgnorePointer#ac94d@Offset(210.8, 488.0), RenderRepaintBoundary#c86b3@Offset(210.8, 488.0), RenderSemanticsAnnotations#84f9e@Offset(210.8, 488.0), RenderOffstage#75a33@Offset(210.8, 488.0), RenderSemanticsAnnotations#33212@Offset(210.8, 488.0), _RenderTheater#6ff96@Offset(210.8, 488.0), RenderAbsorbPointer#9a9a5@Offset(210.8, 488.0), RenderPointerListener#e6f02@Offset(210.8, 488.0), RenderSemanticsAnnotations#1fad3@Offset(210.8, 488.0), RenderSemanticsAnnotations#1c9b4@Offset(210.8, 488.0), RenderSemanticsAnnotations#d876f@Offset(210.8, 488.0), RenderSemanticsAnnotations#b55ea@Offset(210.8, 488.0), RenderTapRegionSurface#8fce1@Offset(210.8, 488.0), RenderSemanticsAnnotations#760e1@Offset(210.8, 488.0), RenderSemanticsAnnotations#33568@Offset(210.8, 488.0), HitTestEntry<HitTestTarget>#1e7f4(_ReusableRenderView#77101), HitTestEntry<HitTestTarget>#4b972(<AutomatedTestWidgetsFlutterBinding>))
+#0      WidgetController._getElementPoint (package:flutter_test/src/controller.dart:2165:25)
+#1      WidgetController.getCenter (package:flutter_test/src/controller.dart:1947:12)
+#2      WidgetController.tap (package:flutter_test/src/controller.dart:1080:7)
+#3      main.<anonymous closure> (file:///home/runner/work/sona/sona/test/candle_chart_test.dart:267:18)
+<asynchronous suspension>
+#4      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+<asynchronous suspension>
+#5      TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1953:5)
+<asynchronous suspension>
+#6      StackZoneSpecification._registerCallback.<anonymous closure> (package:stack_trace/src/stack_zone_specification.dart:114:42)
+<asynchronous suspension>
+To silence this warning, pass "warnIfMissed: false" to "tap()".
+To make this warning fatal, set WidgetController.hitTestWarningShouldBeFatal to true.
+
+::endgroup::
+::group::✅ Passing tests
+✅ /home/runner/work/sona/sona/test/candle_chart_test.dart: trend mode draws a line with two taps
+✅ /home/runner/work/sona/sona/test/chart_upgrade_test.dart: history ranges fullscreen and mode changes stay usable
+✅ /home/runner/work/sona/sona/test/chart_upgrade_test.dart: indicator math: custom MACD, warmup, invalid input, flat RSI
+✅ /home/runner/work/sona/sona/test/chart_upgrade_test.dart: paper overlays validate records, side/quantity PnL, stale marks
+✅ /home/runner/work/sona/sona/test/candle_chart_test.dart: interval switch reloads
+✅ /home/runner/work/sona/sona/test/session_levels_test.dart: US DST boundaries (2026: Mar 8 - Nov 1)
+✅ /home/runner/work/sona/sona/test/session_levels_test.dart: NY day key splits at 5pm ET (21:00 UTC in EDT)
+✅ /home/runner/work/sona/sona/test/session_levels_test.dart: NY week key opens Sunday 5pm ET
+✅ /home/runner/work/sona/sona/test/session_levels_test.dart: previousDayHL returns last complete NY day high/low
+✅ /home/runner/work/sona/sona/test/session_levels_test.dart: previousWeekHL returns last complete week high/low
+✅ /home/runner/work/sona/sona/test/session_levels_test.dart: sessionsAt maps UTC hours to sessions, weekends closed
+✅ /home/runner/work/sona/sona/test/session_levels_test.dart: chart renders session shading + PD/PW levels (golden)
+::endgroup::
+::group::✅ /home/runner/work/sona/sona/test/chart_upgrade_test.dart: compact chart styles, settings validation, saved layout and pinch/pan
+
+Warning: A call to tap() with finder "Found 1 widget with text "Line": [
+  Text("Line", dependencies: [DefaultSelectionStyle, DefaultTextStyle, MediaQuery]),
+]" derived an Offset (Offset(236.0, 107.0)) that would not hit test on the specified widget.
+Maybe the widget is actually off-screen, or another widget is obscuring it, or the widget cannot receive pointer events.
+The finder corresponds to this RenderBox: RenderParagraph#59d47 relayoutBoundary=up40
+The hit test result at that offset is: HitTestResult(RenderPointerListener#52c1f@Offset(104.0, 28.0), RenderSemanticsAnnotations#1b8e4@Offset(104.0, 28.0), RenderMouseRegion#2e2a2@Offset(104.0, 28.0), RenderSemanticsAnnotations#f9c2d@Offset(104.0, 28.0), RenderSemanticsAnnotations#9bbe4@Offset(104.0, 28.0), RenderMergeSemantics#f8566@Offset(104.0, 28.0), RenderAnimatedOpacity#d940c@Offset(104.0, 28.0), _RenderMenuItem#be29b@Offset(104.0, 28.0), RenderListBody#f2ff9@Offset(104.0, 84.0), RenderPadding#72797@Offset(104.0, 92.0), _RenderSingleChildViewport#9a8ba@Offset(104.0, 92.0), RenderIgnorePointer#9ee47@Offset(104.0, 92.0), RenderSemanticsAnnotations#4ee46@Offset(104.0, 92.0), RenderPointerListener#cb1cb@Offset(104.0, 92.0), RenderSemanticsGestureHandler#ee239@Offset(104.0, 92.0), RenderPointerListener#d70ba@Offset(104.0, 92.0), _RenderScrollSemantics#2b359@Offset(104.0, 92.0), RenderClipRect#49435@Offset(104.0, 92.0), RenderSemanticsAnnotations#ec493@Offset(104.0, 92.0), RenderIntrinsicWidth#d3012@Offset(104.0, 92.0), RenderConstrainedBox#64568@Offset(104.0, 92.0), RenderPositionedBox#a5bf2@Offset(104.0, 92.0), _RenderInkFeatures#f75ed@Offset(104.0, 92.0), RenderCustomPaint#e8c27@Offset(104.0, 92.0), RenderPhysicalShape#17471@Offset(104.0, 92.0), RenderAnimatedOpacity#dcc19@Offset(104.0, 92.0), RenderCustomSingleChildLayoutBox#3f97e@Offset(236.0, 107.0), _RenderLayoutBuilder#d3d48@Offset(236.0, 107.0), RenderRepaintBoundary#9776c@Offset(236.0, 107.0), RenderIgnorePointer#96e07@Offset(236.0, 107.0), RenderRepaintBoundary#c6fa1@Offset(236.0, 107.0), RenderSemanticsAnnotations#5fd32@Offset(236.0, 107.0), RenderOffstage#22450@Offset(236.0, 107.0), RenderSemanticsAnnotations#8f2ac@Offset(236.0, 107.0), _RenderTheater#e98f9@Offset(236.0, 107.0), RenderAbsorbPointer#7f6a2@Offset(236.0, 107.0), RenderPointerListener#4828c@Offset(236.0, 107.0), RenderSemanticsAnnotations#263c5@Offset(236.0, 107.0), RenderSemanticsAnnotations#05013@Offset(236.0, 107.0), RenderSemanticsAnnotations#2b64c@Offset(236.0, 107.0), RenderSemanticsAnnotations#05c17@Offset(236.0, 107.0), RenderTapRegionSurface#3407e@Offset(236.0, 107.0), RenderSemanticsAnnotations#0737c@Offset(236.0, 107.0), RenderSemanticsAnnotations#49f19@Offset(236.0, 107.0), RenderRepaintBoundary#e21c5@Offset(236.0, 107.0), HitTestEntry<HitTestTarget>#7f9fc(_ReusableRenderView#ae709), HitTestEntry<HitTestTarget>#e88b5(<AutomatedTestWidgetsFlutterBinding>))
+#0      WidgetController._getElementPoint (package:flutter_test/src/controller.dart:2165:25)
+#1      WidgetController.getCenter (package:flutter_test/src/controller.dart:1947:12)
+#2      WidgetController.tap (package:flutter_test/src/controller.dart:1080:7)
+#3      main.<anonymous closure> (file:///home/runner/work/sona/sona/test/chart_upgrade_test.dart:220:15)
+<asynchronous suspension>
+#4      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+<asynchronous suspension>
+#5      TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1953:5)
+<asynchronous suspension>
+#6      StackZoneSpecification._registerCallback.<anonymous closure> (package:stack_trace/src/stack_zone_specification.dart:114:42)
+<asynchronous suspension>
+To silence this warning, pass "warnIfMissed: false" to "tap()".
+To make this warning fatal, set WidgetController.hitTestWarningShouldBeFatal to true.
+
+
+Warning: A call to tap() with finder "Found 1 widget with text "Bars": [
+  Text("Bars", dependencies: [DefaultSelectionStyle, DefaultTextStyle, MediaQuery]),
+]" derived an Offset (Offset(236.0, 163.0)) that would not hit test on the specified widget.
+Maybe the widget is actually off-screen, or another widget is obscuring it, or the widget cannot receive pointer events.
+The finder corresponds to this RenderBox: RenderParagraph#2fe93 relayoutBoundary=up40
+The hit test result at that offset is: HitTestResult(RenderPointerListener#7b510@Offset(104.0, 28.0), RenderSemanticsAnnotations#9efe3@Offset(104.0, 28.0), RenderMouseRegion#70fd2@Offset(104.0, 28.0), RenderSemanticsAnnotations#3fcd5@Offset(104.0, 28.0), RenderSemanticsAnnotations#0c322@Offset(104.0, 28.0), RenderMergeSemantics#71453@Offset(104.0, 28.0), RenderAnimatedOpacity#d7db1@Offset(104.0, 28.0), _RenderMenuItem#953c0@Offset(104.0, 28.0), RenderListBody#00be8@Offset(104.0, 140.0), RenderPadding#657dc@Offset(104.0, 148.0), _RenderSingleChildViewport#38a50@Offset(104.0, 148.0), RenderIgnorePointer#6d483@Offset(104.0, 148.0), RenderSemanticsAnnotations#88cbe@Offset(104.0, 148.0), RenderPointerListener#c05c4@Offset(104.0, 148.0), RenderSemanticsGestureHandler#aadde@Offset(104.0, 148.0), RenderPointerListener#f18f1@Offset(104.0, 148.0), _RenderScrollSemantics#0bfbf@Offset(104.0, 148.0), RenderClipRect#cc521@Offset(104.0, 148.0), RenderSemanticsAnnotations#2d8a9@Offset(104.0, 148.0), RenderIntrinsicWidth#8556a@Offset(104.0, 148.0), RenderConstrainedBox#e5e28@Offset(104.0, 148.0), RenderPositionedBox#0a380@Offset(104.0, 148.0), _RenderInkFeatures#58a0b@Offset(104.0, 148.0), RenderCustomPaint#e0fb5@Offset(104.0, 148.0), RenderPhysicalShape#2521a@Offset(104.0, 148.0), RenderAnimatedOpacity#fe6a5@Offset(104.0, 148.0), RenderCustomSingleChildLayoutBox#44929@Offset(236.0, 163.0), _RenderLayoutBuilder#ae487@Offset(236.0, 163.0), RenderRepaintBoundary#4b02f@Offset(236.0, 163.0), RenderIgnorePointer#19607@Offset(236.0, 163.0), RenderRepaintBoundary#5b94d@Offset(236.0, 163.0), RenderSemanticsAnnotations#da7ab@Offset(236.0, 163.0), RenderOffstage#e3408@Offset(236.0, 163.0), RenderSemanticsAnnotations#74e4d@Offset(236.0, 163.0), _RenderTheater#e98f9@Offset(236.0, 163.0), RenderAbsorbPointer#7f6a2@Offset(236.0, 163.0), RenderPointerListener#4828c@Offset(236.0, 163.0), RenderSemanticsAnnotations#263c5@Offset(236.0, 163.0), RenderSemanticsAnnotations#05013@Offset(236.0, 163.0), RenderSemanticsAnnotations#2b64c@Offset(236.0, 163.0), RenderSemanticsAnnotations#05c17@Offset(236.0, 163.0), RenderTapRegionSurface#3407e@Offset(236.0, 163.0), RenderSemanticsAnnotations#0737c@Offset(236.0, 163.0), RenderSemanticsAnnotations#49f19@Offset(236.0, 163.0), RenderRepaintBoundary#e21c5@Offset(236.0, 163.0), HitTestEntry<HitTestTarget>#29830(_ReusableRenderView#ae709), HitTestEntry<HitTestTarget>#f2795(<AutomatedTestWidgetsFlutterBinding>))
+#0      WidgetController._getElementPoint (package:flutter_test/src/controller.dart:2165:25)
+#1      WidgetController.getCenter (package:flutter_test/src/controller.dart:1947:12)
+#2      WidgetController.tap (package:flutter_test/src/controller.dart:1080:7)
+#3      main.<anonymous closure> (file:///home/runner/work/sona/sona/test/chart_upgrade_test.dart:225:15)
+<asynchronous suspension>
+#4      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+<asynchronous suspension>
+#5      TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1953:5)
+<asynchronous suspension>
+#6      StackZoneSpecification._registerCallback.<anonymous closure> (package:stack_trace/src/stack_zone_specification.dart:114:42)
+<asynchronous suspension>
+To silence this warning, pass "warnIfMissed: false" to "tap()".
+To make this warning fatal, set WidgetController.hitTestWarningShouldBeFatal to true.
+
+::endgroup::
+::group::✅ Passing tests
+✅ /home/runner/work/sona/sona/test/chart_upgrade_test.dart: fullscreen preserves layout, listens to live updates, returns settings, restores orientation
+✅ /home/runner/work/sona/sona/test/chart_upgrade_test.dart: invalid history is refused; fresh quote marker never rewrites historic candles
+✅ /home/runner/work/sona/sona/test/chart_upgrade_test.dart: lagging candle feed with no ticks: no bar is invented
+✅ /home/runner/work/sona/sona/test/open_trades_chart_test.dart: XM360 pill text: size, PnL at level, stale unavailable
+✅ /home/runner/work/sona/sona/test/open_trades_chart_test.dart: pills: three levels, close segment, overlap bumps, off-screen out
+✅ /home/runner/work/sona/sona/test/chart_upgrade_test.dart: candle-feed outage: no bar is fabricated beyond 3 bars of lag
+✅ /home/runner/work/sona/sona/test/notification_log_test.dart: entry json round-trip
+✅ /home/runner/work/sona/sona/test/notification_log_test.dart: add prepends, caps at 100, unread counts after seen
+✅ /home/runner/work/sona/sona/test/open_trades_chart_test.dart: OANDA mode: open-trade chip, tap opens manage sheet
+✅ /home/runner/work/sona/sona/test/open_trades_chart_test.dart: no open trades: no chip in OANDA mode
+✅ /home/runner/work/sona/sona/test/close_notification_test.dart: a non-TP/SL close names the reason, the fill and the P/L
+✅ /home/runner/work/sona/sona/test/close_notification_test.dart: a close with no TP/SL reason posts nothing
+✅ /home/runner/work/sona/sona/test/open_trades_chart_test.dart: screenshots: native pills + OANDA chip (demo data)
+✅ /home/runner/work/sona/sona/test/signal_pass_test.dart: background worker path adds qualified boxes with AutoTrade OFF
+✅ /home/runner/work/sona/sona/test/signal_pass_test.dart: trading gates (pause + cooldown) do not block the signal pass
+✅ /home/runner/work/sona/sona/test/signal_pass_test.dart: dedupe: rejected setup costs one AI call per gap, then retries
+✅ /home/runner/work/sona/sona/test/signal_pass_test.dart: no candidate: no AI call
+✅ /home/runner/work/sona/sona/test/signal_pass_test.dart: no live quote: skipped without AI call
+✅ /home/runner/work/sona/sona/test/signal_pass_test.dart: standing boxes block new qualification (slots occupied)
+✅ /home/runner/work/sona/sona/test/protection_test.dart: gold XAU/USD (tick 0.01) tick
+✅ /home/runner/work/sona/sona/test/protection_test.dart: gold XAU/USD (tick 0.01) buy at 4,038.40 with 15m ATR $8: SL 9.60 below, TP 14.40 above
+✅ /home/runner/work/sona/sona/test/protection_test.dart: gold XAU/USD (tick 0.01) sell at 4,038.00 with 15m ATR $8: SL 9.60 above, TP 14.40 below
+✅ /home/runner/work/sona/sona/test/protection_test.dart: gold XAU/USD (tick 0.01) 5m ATR $4.30 (measured): stop 5.16, target 7.74
+✅ /home/runner/work/sona/sona/test/protection_test.dart: gold XAU/USD (tick 0.01) a huge ATR is capped at 0.5% of price
+✅ /home/runner/work/sona/sona/test/protection_test.dart: gold XAU/USD (tick 0.01) before vs after on the same gold trade
+✅ /home/runner/work/sona/sona/test/protection_test.dart: gold XAU/USD (tick 0.01) AI stop wider than the rule is cut to the rule
+✅ /home/runner/work/sona/sona/test/protection_test.dart: gold XAU/USD (tick 0.01) AI stop on the wrong side or under half an ATR is ignored
+✅ /home/runner/work/sona/sona/test/protection_test.dart: gold XAU/USD (tick 0.01) no candles (no ATR) falls back to 0.25% of price
+✅ /home/runner/work/sona/sona/test/protection_test.dart: forex EUR/USD (tick 0.00001) tick
+✅ /home/runner/work/sona/sona/test/protection_test.dart: forex EUR/USD (tick 0.00001) buy 1.08500, 15m ATR 0.00092 (9.2 pips)
+✅ /home/runner/work/sona/sona/test/protection_test.dart: forex EUR/USD (tick 0.00001) sell 1.08490
+✅ /home/runner/work/sona/sona/test/protection_test.dart: index NAS100 (tick 0.1) tick
+✅ /home/runner/work/sona/sona/test/protection_test.dart: index NAS100 (tick 0.1) buy 20,000, 15m ATR 40
+✅ /home/runner/work/sona/sona/test/protection_test.dart: index NAS100 (tick 0.1) sell 20,000, 15m ATR 40
+✅ /home/runner/work/sona/sona/test/protection_test.dart: settings percent mode and a 1:2 reward:risk
+✅ /home/runner/work/sona/sona/test/protection_test.dart: settings ATR multiple 1.5
+✅ /home/runner/work/sona/sona/test/protection_test.dart: settings AI stop switch off uses the rule only
+✅ /home/runner/work/sona/sona/test/protection_test.dart: settings out-of-range values are clamped
+✅ /home/runner/work/sona/sona/test/protection_test.dart: settings saved and read back through SharedPreferences
+✅ /home/runner/work/sona/sona/test/protection_test.dart: settings defaults describe
+✅ /home/runner/work/sona/sona/test/protection_test.dart: AI paths use the rule auto-trade decision: gold sell with ATR
+✅ /home/runner/work/sona/sona/test/protection_test.dart: AI paths use the rule advice sure trade: gold buy with ATR and saved 1:2
+✅ /home/runner/work/sona/sona/test/protection_test.dart: settings screen edits and shows the example
+✅ /home/runner/work/sona/sona/test/replay_ui_test.dart: Bar replay: pick start, step, paper BUY, golden
+✅ /home/runner/work/sona/sona/test/screens_test.dart: trade
+✅ /home/runner/work/sona/sona/test/replay_ui_test.dart: Bar replay: start snaps a scrolled-back view to the edge
+✅ /home/runner/work/sona/sona/test/screens_test.dart: compact sides keep half-height targets and select without trading
+✅ /home/runner/work/sona/sona/test/screens_test.dart: paper order sheet preview
+✅ /home/runner/work/sona/sona/test/history_summary_test.dart: summary sums actual displayed pnl and marks missing
+✅ /home/runner/work/sona/sona/test/history_summary_test.dart: negative and zero totals are not balance
+✅ /home/runner/work/sona/sona/test/screens_test.dart: Explain requires disclosure confirmation and cancels without trade
+✅ /home/runner/work/sona/sona/test/screens_test.dart: positions
+✅ /home/runner/work/sona/sona/test/screens_test.dart: stats
+✅ /home/runner/work/sona/sona/test/history_summary_test.dart: history summary and cards preserve filtered scope and details
+✅ /home/runner/work/sona/sona/test/gold_session_test.dart: gold session hours in UTC match TradingView OANDA
+✅ /home/runner/work/sona/sona/test/gold_session_test.dart: clip drops weekend and break bars, keeps the rest untouched
+✅ /home/runner/work/sona/sona/test/close_notification_dedup_test.dart: one close posts one notification, whichever path asks first
+✅ /home/runner/work/sona/sona/test/close_notification_dedup_test.dart: a repeated call within a few seconds cannot post twice
+✅ /home/runner/work/sona/sona/test/close_notification_dedup_test.dart: a close an older build already reported stays silent
+✅ /home/runner/work/sona/sona/test/close_notification_dedup_test.dart: the claim is written where the other isolate can read it
+✅ /home/runner/work/sona/sona/test/close_notification_dedup_test.dart: only a position that was open in the snapshot can close
+✅ /home/runner/work/sona/sona/test/close_notification_dedup_test.dart: the worker uses the snapshot guard
+✅ /home/runner/work/sona/sona/test/close_notification_dedup_test.dart: both app close paths claim before posting, with one wording
+✅ /home/runner/work/sona/sona/test/zz_gauge_capture_test.dart: capture card-buy-forming
+✅ /home/runner/work/sona/sona/test/zz_gauge_capture_test.dart: capture card-strong-sell-completed
+✅ /home/runner/work/sona/sona/test/zz_gauge_capture_test.dart: capture card-neutral-low-data
+✅ /home/runner/work/sona/sona/test/zz_gauge_capture_test.dart: capture card-market-quiet
+✅ /home/runner/work/sona/sona/test/zz_gauge_capture_test.dart: capture card-disconnected
+✅ /home/runner/work/sona/sona/test/zz_gauge_capture_test.dart: capture card-insufficient
+✅ /home/runner/work/sona/sona/test/zz_gauge_capture_test.dart: capture card-key-missing
+✅ /home/runner/work/sona/sona/test/zz_gauge_capture_test.dart: capture ai-section-context
+✅ /home/runner/work/sona/sona/test/zz_gauge_capture_test.dart: capture gauge-strong-sell
+✅ /home/runner/work/sona/sona/test/zz_gauge_capture_test.dart: capture gauge-sell
+✅ /home/runner/work/sona/sona/test/zz_gauge_capture_test.dart: capture gauge-neutral
+✅ /home/runner/work/sona/sona/test/zz_gauge_capture_test.dart: capture gauge-buy
+✅ /home/runner/work/sona/sona/test/zz_gauge_capture_test.dart: capture gauge-strong-buy
+✅ /home/runner/work/sona/sona/test/user_api_keys_test.dart: keys load and clear from user secure storage only
+✅ /home/runner/work/sona/sona/test/user_api_keys_test.dart: release workflow never embeds API credentials
+✅ /home/runner/work/sona/sona/test/notification_icon_test.dart: the status icon is a clean monochrome glyph at every density
+✅ /home/runner/work/sona/sona/test/notification_icon_test.dart: every notification path uses the monochrome drawable
+✅ /home/runner/work/sona/sona/test/notification_icon_test.dart: the launcher icon is not used as the small icon anywhere
+✅ /home/runner/work/sona/sona/test/pending_orders_test.dart: threshold uses executable side, freshness and foreground, fills once
+✅ /home/runner/work/sona/sona/test/pending_orders_test.dart: timeout and crash stay needs review, never retry
+✅ /home/runner/work/sona/sona/test/pending_orders_test.dart: expiry and cancel cannot fill
+✅ /home/runner/work/sona/sona/test/pending_orders_test.dart: filled, cancelled and expired records never come back on load
+✅ /home/runner/work/sona/sona/test/learn_screen_test.dart: lessons expose app math without broker claims
+✅ /home/runner/work/sona/sona/test/replay_test.dart: replay reveals bars one at a time and fills at bar close
+✅ /home/runner/work/sona/sona/test/replay_test.dart: short sells profit when price falls
+✅ /home/runner/work/sona/sona/test/replay_test.dart: SL and TP execute at their prices; SL wins when both in one bar
+✅ /home/runner/work/sona/sona/test/replay_test.dart: TP fills at target for shorts
+✅ /home/runner/work/sona/sona/test/replay_test.dart: cannot open after the last bar; equity tracks unrealized
+✅ /home/runner/work/sona/sona/test/replay_test.dart: default start reveals the full history
+✅ /home/runner/work/sona/sona/test/zz_tv_html_capture_test.dart: write OANDA widget html for visual capture
+✅ /home/runner/work/sona/sona/test/slippage_test.dart: off by default: no price change
+✅ /home/runner/work/sona/sona/test/slippage_test.dart: low and custom always worsen the fill
+✅ /home/runner/work/sona/sona/test/execution_ledger_test.dart: concurrent claims submit only once and preserve uncertain outcomes
+✅ /home/runner/work/sona/sona/test/execution_ledger_test.dart: only a definite rejection releases a claim
+✅ /home/runner/work/sona/sona/test/analytics_test.dart: riskQty sizes from stop distance
+✅ /home/runner/work/sona/sona/test/analytics_test.dart: profitFactor is gross wins over gross losses, null without losses
+✅ /home/runner/work/sona/sona/test/analytics_test.dart: maxDrawdown tracks peak-to-trough of running equity
+✅ /home/runner/work/sona/sona/test/analytics_test.dart: currentStreak signs wins positive, losses negative
+✅ /home/runner/work/sona/sona/test/analytics_test.dart: openRisk uses stop distance, notional when unprotected
+✅ /home/runner/work/sona/sona/test/chart_drawing_tools_test.dart: Rect mode: two taps place a rectangle
+✅ /home/runner/work/sona/sona/test/chart_drawing_tools_test.dart: Ruler mode: two taps place a measurement
+✅ /home/runner/work/sona/sona/test/analysis_test.dart: uptrend reads bullish with reasons
+✅ /home/runner/work/sona/sona/test/analysis_test.dart: downtrend reads bearish
+✅ /home/runner/work/sona/sona/test/analysis_test.dart: too few candles stays neutral, honestly
+✅ /home/runner/work/sona/sona/test/analysis_test.dart: drawn resistance above price adds a bearish factor when near
+::endgroup::
+::group::✅ /home/runner/work/sona/sona/test/chart_drawing_tools_test.dart: Channel mode: three taps place a channel
+CHAN stage=0 pending=null saved=1
+::endgroup::
+::group::✅ Passing tests
+✅ /home/runner/work/sona/sona/test/chart_drawing_tools_test.dart: magnet snaps anchors to candle high/low, toggle disables
+✅ /home/runner/work/sona/sona/test/chart_drawing_tools_test.dart: drawing tools render (golden)
+✅ /home/runner/work/sona/sona/test/trade_safety_test.dart: sizes dollars and percent risk without rounding above cap
+✅ /home/runner/work/sona/sona/test/trade_safety_test.dart: risk sizing floors to supported 1 oz lot steps
+✅ /home/runner/work/sona/sona/test/trade_safety_test.dart: unusable risk inputs fail closed
+✅ /home/runner/work/sona/sona/test/trade_safety_test.dart: directional limits finite and positive
+✅ /home/runner/work/sona/sona/test/trade_safety_test.dart: preview loss/gain/exposure are quantity aware
+✅ /home/runner/work/sona/sona/test/trade_safety_test.dart: quotes missing timestamp stale crossed non-finite future rejected
+✅ /home/runner/work/sona/sona/test/trade_safety_test.dart: exit side hit and adverse conflict choose stop
+✅ /home/runner/work/sona/sona/test/bridge_test.dart: OroBridge snapshot (Friday offline bridge) quote updates preserve account age and persisted quote survives notePaper
+✅ /home/runner/work/sona/sona/test/bridge_test.dart: OroBridge snapshot (Friday offline bridge) missing account remains unknown
+✅ /home/runner/work/sona/sona/test/bridge_test.dart: OroBridge snapshot (Friday offline bridge) quote + paper cache merge into one real snapshot
+✅ /home/runner/work/sona/sona/test/bridge_test.dart: OroBridge snapshot (Friday offline bridge) a bad quote update never overwrites the last good quote
+✅ /home/runner/work/sona/sona/test/bridge_test.dart: OroBridge snapshot (Friday offline bridge) no paper cache: snapshot still carries the quote, no crash
+✅ /home/runner/work/sona/sona/test/bridge_test.dart: OroBridge snapshot (Friday offline bridge) notePaper rewrites with fresh positions
+✅ /home/runner/work/sona/sona/test/execution_prices_test.dart: buy enters at ask, sell enters at bid
+✅ /home/runner/work/sona/sona/test/execution_prices_test.dart: buy exits at bid, sell exits at ask
+✅ /home/runner/work/sona/sona/test/execution_prices_test.dart: spread is a real cost inside floating PnL
+✅ /home/runner/work/sona/sona/test/execution_prices_test.dart: falls back to mid when the feed has no spread
+✅ /home/runner/work/sona/sona/test/execution_prices_test.dart: spread getter
+✅ /home/runner/work/sona/sona/test/backtest_test.dart: completedHourBars groups into closed wall-clock hours only
+✅ /home/runner/work/sona/sona/test/backtest_test.dart: strategySegments mark every closed hour and stop at the break
+✅ /home/runner/work/sona/sona/test/backtest_test.dart: backtest enters long on hour-high break, SL at hour low
+✅ /home/runner/work/sona/sona/test/backtest_test.dart: TP hits at rrMultiple x risk
+✅ /home/runner/work/sona/sona/test/backtest_test.dart: short side mirrors: close below hour low enters short
+✅ /home/runner/work/sona/sona/test/backtest_test.dart: one trade at a time and open trade closes at end of data
+✅ /home/runner/work/sona/sona/test/backtest_test.dart: BacktestResult stats profitFactor divides gross wins by gross losses
+✅ /home/runner/work/sona/sona/test/backtest_test.dart: BacktestResult stats profitFactor is null with no losing trades
+✅ /home/runner/work/sona/sona/test/backtest_test.dart: BacktestResult stats maxDrawdownPoints is the deepest peak-to-trough drop
+✅ /home/runner/work/sona/sona/test/backtest_test.dart: BacktestResult stats maxDrawdownPoints is 0 for a monotone winner and no trades
+✅ /home/runner/work/sona/sona/test/branding_test.dart: application title is Sona
+✅ /home/runner/work/sona/sona/test/zoom_reset_test.dart: double-tap resets zoom/scroll to auto-fit newest
+✅ /home/runner/work/sona/sona/test/zoom_reset_test.dart: pinch zoom clamp allows down to 8 visible bars
+✅ /home/runner/work/sona/sona/test/sessions_test.dart: mid-London afternoon: London and New York open, APAC closed
+✅ /home/runner/work/sona/sona/test/sessions_test.dart: sydney wraps midnight; weekend all closed
+✅ /home/runner/work/sona/sona/test/sessions_test.dart: daily settlement break 21:00-22:00 UTC on weekdays
+✅ /home/runner/work/sona/sona/test/sessions_test.dart: weekend close Friday 21:00 UTC to Sunday 21:00 UTC
+✅ /home/runner/work/sona/sona/test/sessions_test.dart: next session skips open ones
+✅ /home/runner/work/sona/sona/test/signal_status_test.dart: status records fixed codes only and describes next-call wait
+✅ /home/runner/work/sona/sona/test/signal_status_test.dart: AI call result survives a later cooldown or no-candidate check
+✅ /home/runner/work/sona/sona/test/signal_status_test.dart: no AI call yet shows none recorded
+✅ /home/runner/work/sona/sona/test/signal_status_test.dart: AI record sanitizes unknown outcomes like the check record
+✅ /home/runner/work/sona/sona/test/signal_status_test.dart: unknown outcome text is stored as other (no free text leaks)
+✅ /home/runner/work/sona/sona/test/improvements_ui_test.dart: risk calculator and preview at 390px, wrong-sided stop cannot submit
+✅ /home/runner/work/sona/sona/test/improvements_ui_test.dart: risk sizing floors to the 1 oz trade step and stays within budget
+✅ /home/runner/work/sona/sona/test/strategies_screen_test.dart: strategies screen: add, toggle, delete
+✅ /home/runner/work/sona/sona/test/strategies_screen_test.dart: strategy levels stay off the chart (v1.2.3 clean-chart directive, golden)
+✅ /home/runner/work/sona/sona/test/strategies_screen_test.dart: strategy levels outside the visible price range never draw
+✅ /home/runner/work/sona/sona/test/improvements_ui_test.dart: journal captures size/cost/tag and saves correctly sized net at 390px
+✅ /home/runner/work/sona/sona/test/strategies_screen_test.dart: backtest result screen renders stats and equity curve
+✅ /home/runner/work/sona/sona/test/improvements_ui_test.dart: manual source and simulated results stay separate, legacy is explicit
+✅ /home/runner/work/sona/sona/test/trade_ranges_test.dart: range spec maps durations to real provider intervals
+✅ /home/runner/work/sona/sona/test/friday_orders_test.dart: open order runs through openPaper once and reports the fill
+✅ /home/runner/work/sona/sona/test/friday_orders_test.dart: Sona's own rejection is passed back verbatim
+✅ /home/runner/work/sona/sona/test/friday_orders_test.dart: not connected: refuses, places nothing
+✅ /home/runner/work/sona/sona/test/friday_orders_test.dart: market closed / stale price: refuses, places nothing
+✅ /home/runner/work/sona/sona/test/friday_orders_test.dart: expired order is refused and does not hand the screen back
+✅ /home/runner/work/sona/sona/test/friday_orders_test.dart: close closes exactly the confirmed ids
+✅ /home/runner/work/sona/sona/test/friday_orders_test.dart: no order waiting: nothing happens
+✅ /home/runner/work/sona/sona/test/trade_ranges_test.dart: range selector reloads actual range and never calls interval alias
+✅ /home/runner/work/sona/sona/test/trade_ranges_test.dart: old failed range request cannot overwrite newer chart
+✅ /home/runner/work/sona/sona/test/chart_xm360_test.dart: chart card is clean: no interval or range chips
+✅ /home/runner/work/sona/sona/test/bell_badge_test.dart: the bell sits in the middle of its circle
+✅ /home/runner/work/sona/sona/test/bell_badge_test.dart: the count rides the ring, up and right of the bell
+✅ /home/runner/work/sona/sona/test/bell_badge_test.dart: no count when nothing is unread
+✅ /home/runner/work/sona/sona/test/bell_badge_test.dart: two digits stay a pill, not a circle
+✅ /home/runner/work/sona/sona/test/chart_xm360_test.dart: crosshair toggle + drag shows price and time tags
+::endgroup::
+::group::✅ /home/runner/work/sona/sona/test/chart_xm360_test.dart: Heikin Ashi chart type renders
+
+Warning: A call to tap() with finder "Found 1 widget with text "Heikin Ashi" (ignoring all but last): [
+  Text("Heikin Ashi", dependencies: [DefaultSelectionStyle, DefaultTextStyle, MediaQuery]),
+]" derived an Offset (Offset(441.0, 279.0)) that would not hit test on the specified widget.
+Maybe the widget is actually off-screen, or another widget is obscuring it, or the widget cannot receive pointer events.
+The finder corresponds to this RenderBox: RenderParagraph#a8ac0 relayoutBoundary=up40
+The hit test result at that offset is: HitTestResult(RenderPointerListener#57276@Offset(104.0, 28.0), RenderSemanticsAnnotations#21f8a@Offset(104.0, 28.0), RenderMouseRegion#b8c1c@Offset(104.0, 28.0), RenderSemanticsAnnotations#58072@Offset(104.0, 28.0), RenderSemanticsAnnotations#82adb@Offset(104.0, 28.0), RenderMergeSemantics#d7968@Offset(104.0, 28.0), RenderAnimatedOpacity#207c9@Offset(104.0, 28.0), _RenderMenuItem#782a9@Offset(104.0, 28.0), RenderListBody#240dd@Offset(104.0, 196.0), RenderPadding#fb1e0@Offset(104.0, 204.0), _RenderSingleChildViewport#71e6c@Offset(104.0, 204.0), RenderIgnorePointer#13450@Offset(104.0, 204.0), RenderSemanticsAnnotations#63603@Offset(104.0, 204.0), RenderPointerListener#e7834@Offset(104.0, 204.0), RenderSemanticsGestureHandler#78bd7@Offset(104.0, 204.0), RenderPointerListener#480e2@Offset(104.0, 204.0), _RenderScrollSemantics#24f92@Offset(104.0, 204.0), RenderClipRect#94845@Offset(104.0, 204.0), RenderSemanticsAnnotations#83158@Offset(104.0, 204.0), RenderIntrinsicWidth#eef6c@Offset(104.0, 204.0), RenderConstrainedBox#ab3f2@Offset(104.0, 204.0), RenderPositionedBox#6aed8@Offset(104.0, 204.0), _RenderInkFeatures#69d6f@Offset(104.0, 204.0), RenderCustomPaint#b5980@Offset(104.0, 204.0), RenderPhysicalShape#717f8@Offset(104.0, 204.0), RenderAnimatedOpacity#ecd19@Offset(104.0, 204.0), RenderCustomSingleChildLayoutBox#06ccd@Offset(441.0, 279.0), _RenderLayoutBuilder#b6f37@Offset(441.0, 279.0), RenderRepaintBoundary#8ef54@Offset(441.0, 279.0), RenderIgnorePointer#1fb47@Offset(441.0, 279.0), RenderRepaintBoundary#741ae@Offset(441.0, 279.0), RenderSemanticsAnnotations#bfc6d@Offset(441.0, 279.0), RenderOffstage#de748@Offset(441.0, 279.0), RenderSemanticsAnnotations#40760@Offset(441.0, 279.0), _RenderTheater#dd9a0@Offset(441.0, 279.0), RenderAbsorbPointer#b1463@Offset(441.0, 279.0), RenderPointerListener#5aea2@Offset(441.0, 279.0), RenderSemanticsAnnotations#26407@Offset(441.0, 279.0), RenderSemanticsAnnotations#571f5@Offset(441.0, 279.0), RenderSemanticsAnnotations#9d0f2@Offset(441.0, 279.0), RenderSemanticsAnnotations#5c30b@Offset(441.0, 279.0), RenderTapRegionSurface#5b474@Offset(441.0, 279.0), RenderSemanticsAnnotations#25c46@Offset(441.0, 279.0), RenderSemanticsAnnotations#bb1c0@Offset(441.0, 279.0), HitTestEntry<HitTestTarget>#d38e3(_ReusableRenderView#ab43d), HitTestEntry<HitTestTarget>#c4da2(<AutomatedTestWidgetsFlutterBinding>))
+#0      WidgetController._getElementPoint (package:flutter_test/src/controller.dart:2165:25)
+#1      WidgetController.getCenter (package:flutter_test/src/controller.dart:1947:12)
+#2      WidgetController.tap (package:flutter_test/src/controller.dart:1080:7)
+#3      main.<anonymous closure> (file:///home/runner/work/sona/sona/test/chart_xm360_test.dart:112:18)
+<asynchronous suspension>
+#4      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+<asynchronous suspension>
+#5      TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1953:5)
+<asynchronous suspension>
+#6      StackZoneSpecification._registerCallback.<anonymous closure> (package:stack_trace/src/stack_zone_specification.dart:114:42)
+<asynchronous suspension>
+To silence this warning, pass "warnIfMissed: false" to "tap()".
+To make this warning fatal, set WidgetController.hitTestWarningShouldBeFatal to true.
+
+::endgroup::
+::group::✅ Passing tests
+✅ /home/runner/work/sona/sona/test/chart_xm360_test.dart: bid and ask lines with right-axis tags
+✅ /home/runner/work/sona/sona/test/chart_xm360_test.dart: ask line is hidden by default
+✅ /home/runner/work/sona/sona/test/chart_xm360_test.dart: ask line shows when the Settings pref is on
+✅ /home/runner/work/sona/sona/test/chart_xm360_test.dart: fresh chart has no indicators by default (XM-style)
+✅ /home/runner/work/sona/sona/test/chart_xm360_test.dart: pre-v2 saved layout loses the old default SMA/EMA once
+✅ /home/runner/work/sona/sona/test/chart_xm360_test.dart: Settings has a Chart section with interval and range pickers
+✅ /home/runner/work/sona/sona/test/live_bar_rules_test.dart: no ticks: nothing is invented after the provider bars
+✅ /home/runner/work/sona/sona/test/live_bar_rules_test.dart: a proxy candle feed is never mixed with the spot quote
+✅ /home/runner/work/sona/sona/test/signal_zones_test.dart: approved counting rule no outcome before the first touch
+✅ /home/runner/work/sona/sona/test/signal_zones_test.dart: approved counting rule touch, then correct at +3.00 above the box top
+✅ /home/runner/work/sona/sona/test/signal_zones_test.dart: approved counting rule touch, then wrong at -1.50 below the box bottom
+✅ /home/runner/work/sona/sona/test/signal_zones_test.dart: approved counting rule sell mirrors buy
+✅ /home/runner/work/sona/sona/test/signal_zones_test.dart: approved counting rule a tick jump over the whole zone is unclear, never scored
+✅ /home/runner/work/sona/sona/test/signal_zones_test.dart: approved counting rule touch candle that also reaches a boundary is unclear
+✅ /home/runner/work/sona/sona/test/signal_zones_test.dart: approved counting rule clean touch bar activates, later bar decides
+✅ /home/runner/work/sona/sona/test/signal_zones_test.dart: approved counting rule one later bar spanning both boundaries is unclear
+✅ /home/runner/work/sona/sona/test/signal_zones_test.dart: approved counting rule expiry 4h after touch is not counted
+✅ /home/runner/work/sona/sona/test/signal_zones_test.dart: approved counting rule untouched 4h after creation expires, not counted
+✅ /home/runner/work/sona/sona/test/signal_zones_test.dart: approved counting rule decided boxes are immutable
+✅ /home/runner/work/sona/sona/test/signal_zones_test.dart: approved counting rule pre-activation candle moves never count
+✅ /home/runner/work/sona/sona/test/signal_zones_test.dart: daily count attribution (IST resolution day) outcomes count on the IST day they were decided
+✅ /home/runner/work/sona/sona/test/signal_zones_test.dart: daily count attribution (IST resolution day) unclear and expired stay out of the count
+✅ /home/runner/work/sona/sona/test/signal_zones_test.dart: fresh setups detects support below and resistance above from swing pivots
+✅ /home/runner/work/sona/sona/test/signal_zones_test.dart: fresh setups no box when nothing qualifies - no forced signals
+✅ /home/runner/work/sona/sona/test/signal_zones_test.dart: fresh setups after a break the same level is not redrawn immediately
+✅ /home/runner/work/sona/sona/test/signal_zones_test.dart: persistence history round-trips through SharedPreferences unchanged
+✅ /home/runner/work/sona/sona/test/signal_zones_test.dart: persistence pre-offset records keep the gold constants when loaded
+✅ /home/runner/work/sona/sona/test/signal_zones_test.dart: persistence managers with different prefs keys stay isolated
+✅ /home/runner/work/sona/sona/test/signal_zones_test.dart: persistence new boxes carry the manager offsets, existing ones keep theirs
+✅ /home/runner/work/sona/sona/test/signal_zones_test.dart: Groq zone qualification (inside the normal reply - no extra call) zone keys parse from the reply JSON
+✅ /home/runner/work/sona/sona/test/signal_zones_test.dart: Groq zone qualification (inside the normal reply - no extra call) no zone keys means no qualification (no box is drawn)
+✅ /home/runner/work/sona/sona/test/signal_zones_test.dart: Groq zone qualification (inside the normal reply - no extra call) explicit false flags mean not qualified; a lone reason is no answer
+✅ /home/runner/work/sona/sona/test/signal_zones_test.dart: Groq zone qualification (inside the normal reply - no extra call) a hold decision still carries the zone qualification
+✅ /home/runner/work/sona/sona/test/signal_zones_test.dart: Groq zone qualification (inside the normal reply - no extra call) a trade decision still carries the zone qualification
+✅ /home/runner/work/sona/sona/test/signal_zones_test.dart: Groq zone qualification (inside the normal reply - no extra call) advice replies carry the zone qualification
+✅ /home/runner/work/sona/sona/test/signal_zones_test.dart: Groq zone qualification (inside the normal reply - no extra call) the prompt fragment names both proposed zones and the keys
+✅ /home/runner/work/sona/sona/test/signal_zones_test.dart: Groq zone qualification (inside the normal reply - no extra call) buildPrompt appends the zone fragment when provided
+✅ /home/runner/work/sona/sona/test/signal_refresh_test.dart: cleared boxes do not block their levels, real results still do
+✅ /home/runner/work/sona/sona/test/signal_refresh_test.dart: clearLive keeps decided history and daily counters
+✅ /home/runner/work/sona/sona/test/signal_refresh_test.dart: manualClear survives storage and is absent on normal boxes
+✅ /home/runner/work/sona/sona/test/signal_refresh_test.dart: worker saving a pre-clear snapshot cannot undo a refresh
+✅ /home/runner/work/sona/sona/test/signal_refresh_test.dart: worker result reached before the clear is kept
+✅ /home/runner/work/sona/sona/test/signal_refresh_test.dart: a clear landing between the worker check and write survives
+✅ /home/runner/work/sona/sona/test/signal_refresh_test.dart: qualification and refresh the 15-minute gap holds unless the manual refresh bypasses it
+✅ /home/runner/work/sona/sona/test/signal_refresh_test.dart: qualification and refresh an answer that went stale during the AI call is dropped
+✅ /home/runner/work/sona/sona/test/signal_refresh_test.dart: qualification and refresh a direction filled meanwhile is not duplicated
+✅ /home/runner/work/sona/sona/test/signal_refresh_test.dart: qualification and refresh refresh clears old boxes, recomputes, persists, keeps counters
+✅ /home/runner/work/sona/sona/test/signal_refresh_test.dart: qualification and refresh AI declining leaves the chart cleared and forces nothing
+✅ /home/runner/work/sona/sona/test/signal_refresh_test.dart: qualification and refresh a second tap while a refresh runs makes no second AI call
+✅ /home/runner/work/sona/sona/test/signal_refresh_test.dart: qualification and refresh a background answer that predates a refresh cannot add boxes
+::endgroup::
+::group::✅ /home/runner/work/sona/sona/test/ui_text_clip_audit_test.dart: clip: trade tab
+══╡ EXCEPTION CAUGHT BY RENDERING LIBRARY ╞═════════════════════════════════════════════════════════
+The following assertion was thrown during layout:
+A RenderFlex overflowed by 4.0 pixels on the bottom.
+
+The relevant error-causing widget was:
+  Column Column:file:///home/runner/work/sona/sona/lib/main_settings_trade.dart:1786:44
+
+The overflowing RenderFlex has an orientation of Axis.vertical.
+The edge of the RenderFlex that is overflowing has been marked in the rendering with a yellow and
+black striped pattern. This is usually caused by the contents being too big for the RenderFlex.
+Consider applying a flex factor (e.g. using an Expanded widget) to force the children of the
+RenderFlex to fit within the available space instead of being sized to their natural size.
+This is considered an error condition because it indicates that there is content that cannot be
+seen. If the content is legitimately bigger than the available space, consider clipping it with a
+ClipRect widget before putting it in the flex, or using a scrollable container rather than a Flex,
+like a ListView.
+The specific RenderFlex in question is: RenderFlex#5050e OVERFLOWING:
+  creator: Column ← SizedBox ← Listener ← RawGestureDetector ← GestureDetector ← Semantics ←
+    DefaultSelectionStyle ← Builder ← MouseRegion ← Semantics ← _FocusInheritedScope ← Focus ← ⋯
+  parentData: <none> (can use size)
+  constraints: BoxConstraints(w=160.0, h=52.0)
+  size: Size(160.0, 52.0)
+  direction: vertical
+  mainAxisAlignment: center
+  mainAxisSize: max
+  crossAxisAlignment: center
+  verticalDirection: down
+  spacing: 0.0
+◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤
+════════════════════════════════════════════════════════════════════════════════════════════════════
+══╡ EXCEPTION CAUGHT BY RENDERING LIBRARY ╞═════════════════════════════════════════════════════════
+The following assertion was thrown during layout:
+A RenderFlex overflowed by 4.0 pixels on the bottom.
+
+The relevant error-causing widget was:
+  Column Column:file:///home/runner/work/sona/sona/lib/main_settings_trade.dart:1835:44
+
+The overflowing RenderFlex has an orientation of Axis.vertical.
+The edge of the RenderFlex that is overflowing has been marked in the rendering with a yellow and
+black striped pattern. This is usually caused by the contents being too big for the RenderFlex.
+Consider applying a flex factor (e.g. using an Expanded widget) to force the children of the
+RenderFlex to fit within the available space instead of being sized to their natural size.
+This is considered an error condition because it indicates that there is content that cannot be
+seen. If the content is legitimately bigger than the available space, consider clipping it with a
+ClipRect widget before putting it in the flex, or using a scrollable container rather than a Flex,
+like a ListView.
+The specific RenderFlex in question is: RenderFlex#cf5db OVERFLOWING:
+  creator: Column ← SizedBox ← Listener ← RawGestureDetector ← GestureDetector ← Semantics ←
+    DefaultSelectionStyle ← Builder ← MouseRegion ← Semantics ← _FocusInheritedScope ← Focus ← ⋯
+  parentData: <none> (can use size)
+  constraints: BoxConstraints(w=160.0, h=52.0)
+  size: Size(160.0, 52.0)
+  direction: vertical
+  mainAxisAlignment: center
+  mainAxisSize: max
+  crossAxisAlignment: center
+  verticalDirection: down
+  spacing: 0.0
+◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤
+════════════════════════════════════════════════════════════════════════════════════════════════════
+::endgroup::
+::group::✅ /home/runner/work/sona/sona/test/ui_text_clip_audit_test.dart: clip: portfolio tab
+══╡ EXCEPTION CAUGHT BY RENDERING LIBRARY ╞═════════════════════════════════════════════════════════
+The following assertion was thrown during layout:
+A RenderFlex overflowed by 23 pixels on the right.
+
+The relevant error-causing widget was:
+  Row Row:file:///home/runner/work/sona/sona/lib/main_positions_add.dart:415:23
+
+The overflowing RenderFlex has an orientation of Axis.horizontal.
+The edge of the RenderFlex that is overflowing has been marked in the rendering with a yellow and
+black striped pattern. This is usually caused by the contents being too big for the RenderFlex.
+Consider applying a flex factor (e.g. using an Expanded widget) to force the children of the
+RenderFlex to fit within the available space instead of being sized to their natural size.
+This is considered an error condition because it indicates that there is content that cannot be
+seen. If the content is legitimately bigger than the available space, consider clipping it with a
+ClipRect widget before putting it in the flex, or using a scrollable container rather than a Flex,
+like a ListView.
+The specific RenderFlex in question is: RenderFlex#b6b1c relayoutBoundary=up16 OVERFLOWING:
+  creator: Row ← Column ← Expanded ← Row ← Listener ← RawGestureDetector ← GestureDetector ← Semantics
+    ← DefaultSelectionStyle ← Builder ← MouseRegion ← Semantics ← ⋯
+  parentData: offset=Offset(0.0, 30.0); flex=null; fit=null (can use size)
+  constraints: BoxConstraints(0.0<=w<=182.1, 0.0<=h<=Infinity)
+  size: Size(182.1, 22.0)
+  direction: horizontal
+  mainAxisAlignment: start
+  mainAxisSize: min
+  crossAxisAlignment: center
+  textDirection: ltr
+  verticalDirection: down
+  spacing: 0.0
+◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤
+════════════════════════════════════════════════════════════════════════════════════════════════════
+══╡ EXCEPTION CAUGHT BY RENDERING LIBRARY ╞═════════════════════════════════════════════════════════
+The following assertion was thrown during layout:
+A RenderFlex overflowed by 18 pixels on the right.
+
+The relevant error-causing widget was:
+  Row Row:file:///home/runner/work/sona/sona/lib/main_positions_add.dart:415:23
+
+The overflowing RenderFlex has an orientation of Axis.horizontal.
+The edge of the RenderFlex that is overflowing has been marked in the rendering with a yellow and
+black striped pattern. This is usually caused by the contents being too big for the RenderFlex.
+Consider applying a flex factor (e.g. using an Expanded widget) to force the children of the
+RenderFlex to fit within the available space instead of being sized to their natural size.
+This is considered an error condition because it indicates that there is content that cannot be
+seen. If the content is legitimately bigger than the available space, consider clipping it with a
+ClipRect widget before putting it in the flex, or using a scrollable container rather than a Flex,
+like a ListView.
+The specific RenderFlex in question is: RenderFlex#5498c relayoutBoundary=up16 OVERFLOWING:
+  creator: Row ← Column ← Expanded ← Row ← Listener ← RawGestureDetector ← GestureDetector ← Semantics
+    ← DefaultSelectionStyle ← Builder ← MouseRegion ← Semantics ← ⋯
+  parentData: offset=Offset(0.0, 30.0); flex=null; fit=null (can use size)
+  constraints: BoxConstraints(0.0<=w<=182.2, 0.0<=h<=Infinity)
+  size: Size(182.2, 22.0)
+  direction: horizontal
+  mainAxisAlignment: start
+  mainAxisSize: min
+  crossAxisAlignment: center
+  textDirection: ltr
+  verticalDirection: down
+  spacing: 0.0
+◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤
+════════════════════════════════════════════════════════════════════════════════════════════════════
+══╡ EXCEPTION CAUGHT BY RENDERING LIBRARY ╞═════════════════════════════════════════════════════════
+The following assertion was thrown during layout:
+A RenderFlex overflowed by 24 pixels on the right.
+
+The relevant error-causing widget was:
+  Row Row:file:///home/runner/work/sona/sona/lib/main_positions_add.dart:415:23
+
+The overflowing RenderFlex has an orientation of Axis.horizontal.
+The edge of the RenderFlex that is overflowing has been marked in the rendering with a yellow and
+black striped pattern. This is usually caused by the contents being too big for the RenderFlex.
+Consider applying a flex factor (e.g. using an Expanded widget) to force the children of the
+RenderFlex to fit within the available space instead of being sized to their natural size.
+This is considered an error condition because it indicates that there is content that cannot be
+seen. If the content is legitimately bigger than the available space, consider clipping it with a
+ClipRect widget before putting it in the flex, or using a scrollable container rather than a Flex,
+like a ListView.
+The specific RenderFlex in question is: RenderFlex#04846 relayoutBoundary=up16 OVERFLOWING:
+  creator: Row ← Column ← Expanded ← Row ← Listener ← RawGestureDetector ← GestureDetector ← Semantics
+    ← DefaultSelectionStyle ← Builder ← MouseRegion ← Semantics ← ⋯
+  parentData: offset=Offset(0.0, 30.0); flex=null; fit=null (can use size)
+  constraints: BoxConstraints(0.0<=w<=179.8, 0.0<=h<=Infinity)
+  size: Size(179.8, 22.0)
+  direction: horizontal
+  mainAxisAlignment: start
+  mainAxisSize: min
+  crossAxisAlignment: center
+  textDirection: ltr
+  verticalDirection: down
+  spacing: 0.0
+◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤
+════════════════════════════════════════════════════════════════════════════════════════════════════
+══╡ EXCEPTION CAUGHT BY RENDERING LIBRARY ╞═════════════════════════════════════════════════════════
+The following assertion was thrown during layout:
+A RenderFlex overflowed by 29 pixels on the right.
+
+The relevant error-causing widget was:
+  Row Row:file:///home/runner/work/sona/sona/lib/main_positions_add.dart:189:20
+
+The overflowing RenderFlex has an orientation of Axis.horizontal.
+The edge of the RenderFlex that is overflowing has been marked in the rendering with a yellow and
+black striped pattern. This is usually caused by the contents being too big for the RenderFlex.
+Consider applying a flex factor (e.g. using an Expanded widget) to force the children of the
+RenderFlex to fit within the available space instead of being sized to their natural size.
+This is considered an error condition because it indicates that there is content that cannot be
+seen. If the content is legitimately bigger than the available space, consider clipping it with a
+ClipRect widget before putting it in the flex, or using a scrollable container rather than a Flex,
+like a ListView.
+The specific RenderFlex in question is: RenderFlex#4a7f6 relayoutBoundary=up4 OVERFLOWING:
+  creator: Row ← Padding ← Column ← PositionsTab ← MediaQuery ← Padding ← SafeArea ←
+    KeyedSubtree-[GlobalKey#a05d6] ← _BodyBuilder ← MediaQuery ← LayoutId-[<_ScaffoldSlot.body>] ←
+    CustomMultiChildLayout ← ⋯
+  parentData: offset=Offset(14.0, 2.0) (can use size)
+  constraints: BoxConstraints(0.0<=w<=332.0, 0.0<=h<=Infinity)
+  size: Size(332.0, 30.0)
+  direction: horizontal
+  mainAxisAlignment: start
+  mainAxisSize: max
+  crossAxisAlignment: center
+  textDirection: ltr
+  verticalDirection: down
+  spacing: 0.0
+◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤
+════════════════════════════════════════════════════════════════════════════════════════════════════
+::endgroup::
+::group::✅ Passing tests
+✅ /home/runner/work/sona/sona/test/ui_text_clip_audit_test.dart: clip: stats tab
+✅ /home/runner/work/sona/sona/test/ui_text_clip_audit_test.dart: clip: add tab
+✅ /home/runner/work/sona/sona/test/ui_text_clip_audit_test.dart: clip: AI tab
+✅ /home/runner/work/sona/sona/test/signal_refresh_test.dart: Sigma menu lists Refresh signals first and runs it
+✅ /home/runner/work/sona/sona/test/signal_refresh_test.dart: Sigma menu is unchanged when no refresh callback is given
+✅ /home/runner/work/sona/sona/test/ui_text_clip_audit_test.dart: clip: shell tabs
+::endgroup::
+::group::✅ /home/runner/work/sona/sona/test/ui_text_clip_audit_test.dart: report clipped text
+CLIPPED TEXT FINDINGS (0):
+
+::endgroup::
+::group::✅ Passing tests
+✅ /home/runner/work/sona/sona/test/projected_pnl_dialog_test.dart: projected result uses level not live pnl
+✅ /home/runner/work/sona/sona/test/projected_pnl_dialog_test.dart: quick offsets respect position direction and price units
+✅ /home/runner/work/sona/sona/test/demo_account_test.dart: auto demo account: 10k, trade opens/closes, persists
+✅ /home/runner/work/sona/sona/test/demo_account_test.dart: binance PAXG kline parsing
+✅ /home/runner/work/sona/sona/test/demo_account_test.dart: tick candles bucket real ticks into bars
+✅ /home/runner/work/sona/sona/test/projected_pnl_dialog_test.dart: TP edits update projected profit live
+✅ /home/runner/work/sona/sona/test/text_scale_test.dart: small labels stop at 16%, everything else takes the full 30%
+✅ /home/runner/work/sona/sona/test/text_scale_test.dart: a 12px label stays at least 10px, so it is still readable
+✅ /home/runner/work/sona/sona/test/text_scale_test.dart: the scale never grows text and is monotonic
+✅ /home/runner/work/sona/sona/test/text_scale_test.dart: the system text-size setting still applies underneath
+✅ /home/runner/work/sona/sona/test/text_scale_test.dart: the app installs the scaler at the root
+✅ /home/runner/work/sona/sona/test/demo_account_test.dart: Trade tab: no connect banner, demo connected, candles + SELL/BUY
+✅ /home/runner/work/sona/sona/test/text_scale_test.dart: a widget inside the app sees the reduced scale
+✅ /home/runner/work/sona/sona/test/tick_bars_test.dart: 3 consecutive minute rollovers: one forming bar, open == prior close, close == line
+::endgroup::
+
+🎉 414 tests passed, 1 skipped.
