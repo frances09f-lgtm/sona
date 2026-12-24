@@ -1,0 +1,71 @@
+name: Sona 1.2.63 publish v2
+on:
+  push:
+    branches: [publish/1.2.63b]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch the verified APK built by run 51526399544
+        uses: actions/download-artifact@v4
+        with:
+          name: sona-apk-1263
+          run-id: 51526399544
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: apk
+      - name: Publish the in-app update release (REST, no gh)
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          set -x
+          APK=apk/Sona.apk
+          ls -l "$APK" || true
+          sha256sum "$APK" || true
+          BODY=$(cat <<'NOTES'
+          What's new in 1.2.63
+
+          - New status-bar icon: one clean gold-candle mark instead of three thin candles that turned into a smudge at small size.
+          - Same monochrome icon everywhere: Stop Loss Hit, Take Profit and the ongoing watch notification.
+          - One close, one notification: a take-profit or stop-loss close can no longer arrive twice, once from the app and again from the background check. Both now claim the notification before posting.
+          - Close notifications use one wording, so a repeat cannot look like a second event.
+          - Trading logic and signals are unchanged.
+          NOTES
+          )
+          API="https://api.github.com/repos/$GITHUB_REPOSITORY"
+          jq -n --arg tag v1.2.63 \
+                --arg name "Sona v1.2.63 - clean status icon, one notification per close" \
+                --arg body "$BODY" \
+                --arg target "$GITHUB_SHA" \
+                '{tag_name:$tag,name:$name,body:$body,target_commitish:$target,draft:false,prerelease:false,make_latest:"true"}' > /tmp/release.json
+          echo "--- creating release"
+          curl -sS -o /tmp/create.json -w "http=%{http_code}\n" \
+            -X POST "$API/releases" \
+            -H "Authorization: Bearer $TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            --data @/tmp/release.json | tee /tmp/diag.txt
+          cat /tmp/create.json | tee -a /tmp/diag.txt
+          ID=$(jq -r '.id // empty' /tmp/create.json)
+          echo "release id=$ID" | tee -a /tmp/diag.txt
+          if [ -n "$ID" ]; then
+            echo "--- uploading asset"
+            curl -sS -o /tmp/asset.json -w "http=%{http_code}\n" \
+              -X POST "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$ID/assets?name=Sona.apk" \
+              -H "Authorization: Bearer $TOKEN" \
+              -H "Content-Type: application/vnd.android.package-archive" \
+              --data-binary @"$APK" | tee -a /tmp/diag.txt
+            jq -r '.state, .name, .size' /tmp/asset.json 2>/dev/null | tee -a /tmp/diag.txt
+          fi
+      - name: Publish the diagnostics so a failure can be read
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: publish-diag-1263
+          path: |
+            /tmp/diag.txt
+            /tmp/create.json
+            /tmp/asset.json
+          if-no-files-found: warn
+          retention-days: 5
