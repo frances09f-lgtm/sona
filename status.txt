@@ -1,0 +1,6 @@
+before test file: 143 lines
+// Visual capture of Sona's app-wide text size. Not a release gate: every
+// test is a no-op unless CAPTURE=1, so the normal suite never depends on it.
+import 'dart:io';
+before exit=0
+after exit=0
