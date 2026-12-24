@@ -1,0 +1,694 @@
+name: Sona 1.2.67
+on:
+  push:
+    branches: [relay/1.2.67]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      TZ: Asia/Kolkata
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: relay/1.2.63
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.47.6"
+      - name: Restore signing keystore
+        run: |
+          echo "${{ secrets.ORO_KEYSTORE_BASE64 }}" | base64 -d > $RUNNER_TEMP/oro-release.jks
+          cat >> android/gradle.properties <<GP
+          ORO_KEYSTORE_FILE=$RUNNER_TEMP/oro-release.jks
+          ORO_KEYSTORE_PASSWORD=${{ secrets.ORO_KEYSTORE_PASSWORD }}
+          ORO_KEY_ALIAS=${{ secrets.ORO_KEY_ALIAS }}
+          ORO_KEY_PASSWORD=${{ secrets.ORO_KEY_PASSWORD }}
+          GP
+      - run: flutter pub get
+      - name: Apply the v1.2.65 baseline
+        run: |
+          set -euo pipefail
+          cat > lib/text_scale.dart <<'S65'
+          import 'package:flutter/widgets.dart';
+
+          /// Sona's app-wide text scale.
+          ///
+          /// His ask, 24 Dec 2026: all the text in Sona a bit smaller, consistently,
+          /// with the largest text coming down more than the small grey labels so the
+          /// hierarchy still reads and nothing becomes unreadable at arm's length.
+          ///
+          /// One scaler at the root does the whole app: every TextStyle, theme style
+          /// and default style goes through it, so no screen is left out and no
+          /// layout gets a hand-edited font size. The system's own text-size setting
+          /// is kept and scaled on top, so accessibility settings still work.
+          ///
+          ///   fontSize 12 and below  -> 6% smaller  (small grey labels, chips)
+          ///   fontSize 16            -> 12% smaller (card titles, body text)
+          ///   fontSize 26 and above  -> 20% smaller (hero numbers, big prices)
+          ///   in between             -> linear blend
+          ///
+          /// His follow-up the same day: the first pass was not obvious enough, so the
+          /// big numbers and headings come down a fifth and the small grey labels stay
+          /// legible instead of shrinking into the floor.
+          class SonaTextScale extends TextScaler {
+            const SonaTextScale(this.base);
+
+            /// The scale the platform asked for, applied first.
+            final TextScaler base;
+
+            static const double smallFrom = 12;
+            static const double bodyFrom = 16;
+            static const double largeFrom = 26;
+            static const double smallFactor = 0.94;
+            static const double bodyFactor = 0.88;
+            static const double largeFactor = 0.80;
+
+            /// The factor Sona applies to a font size, before the system scale.
+            static double factorFor(double fontSize) {
+              if (!fontSize.isFinite || fontSize <= 0) return 1;
+              if (fontSize <= smallFrom) return smallFactor;
+              if (fontSize >= largeFrom) return largeFactor;
+              if (fontSize <= bodyFrom) {
+                final t = (fontSize - smallFrom) / (bodyFrom - smallFrom);
+                return smallFactor + (bodyFactor - smallFactor) * t;
+              }
+              final t = (fontSize - bodyFrom) / (largeFrom - bodyFrom);
+              return bodyFactor + (largeFactor - bodyFactor) * t;
+            }
+
+            @override
+            double scale(double fontSize) {
+              final scaled = base.scale(fontSize);
+              if (!fontSize.isFinite || fontSize <= 0) return scaled;
+              return scaled * factorFor(fontSize);
+            }
+
+            @override
+            @Deprecated(
+              'Use of textScaleFactor was deprecated in preparation for the upcoming '
+              'nonlinear text scaling support.',
+            )
+            double get textScaleFactor => factorFor(14) * base.textScaleFactor;
+
+            @override
+            bool operator ==(Object other) =>
+                other is SonaTextScale && other.base == base;
+
+            @override
+            int get hashCode => base.hashCode;
+
+            @override
+            String toString() => 'SonaTextScale($base)';
+          }
+          S65
+          cat > test/text_scale_test.dart <<'T65'
+          import 'dart:io';
+
+          import 'package:flutter/widgets.dart';
+          import 'package:flutter_test/flutter_test.dart';
+          import 'package:sona/text_scale.dart';
+
+          // His ask, 24 Dec 2026: all the text in Sona a bit smaller, the largest text
+          // more than the small grey labels, with the hierarchy still reading.
+          void main() {
+            test('small labels shrink a little, big numbers shrink most', () {
+              // Small grey labels and chips: 6% down.
+              expect(SonaTextScale.factorFor(10), closeTo(0.94, 1e-9));
+              expect(SonaTextScale.factorFor(11), closeTo(0.94, 1e-9));
+              expect(SonaTextScale.factorFor(12), closeTo(0.94, 1e-9));
+              // Card titles and body text: 12% down.
+              expect(SonaTextScale.factorFor(16), closeTo(0.88, 1e-9));
+              expect(SonaTextScale.factorFor(14), greaterThan(0.88));
+              expect(SonaTextScale.factorFor(14), lessThan(0.94));
+              // Hero numbers and big prices: 20% down.
+              expect(SonaTextScale.factorFor(26), closeTo(0.80, 1e-9));
+              expect(SonaTextScale.factorFor(34), closeTo(0.80, 1e-9));
+              expect(SonaTextScale.factorFor(50), closeTo(0.80, 1e-9));
+            });
+
+            test('the scale never grows text and is monotonic', () {
+              var previous = 0.0;
+              for (var size = 1.0; size <= 60; size += 0.5) {
+                final scaled = const SonaTextScale(TextScaler.noScaling).scale(size);
+                expect(scaled, lessThanOrEqualTo(size), reason: 'size $size');
+                expect(scaled, greaterThan(previous), reason: 'size $size');
+                previous = scaled;
+              }
+            });
+
+            test('the system text-size setting still applies underneath', () {
+              // Someone who has already raised the system text size keeps that gain;
+              // Sona's reduction is applied on top of it.
+              const big = SonaTextScale(TextScaler.linear(1.3));
+              expect(big.scale(16), closeTo(16 * 1.3 * SonaTextScale.factorFor(16), 1e-9));
+              const normal = SonaTextScale(TextScaler.noScaling);
+              expect(normal.scale(12), closeTo(12 * 0.94, 1e-9));
+            });
+
+            test('the app installs the scaler at the root', () {
+              final main = File('lib/main.dart').readAsStringSync();
+              expect(main, contains('SonaTextScale(mq.textScaler)'));
+              expect(main, contains("import 'text_scale.dart';"));
+              // Exactly one place decides the scale, so no screen can drift from it.
+              expect('SonaTextScale('.allMatches(main).length, 1);
+            });
+
+            testWidgets('a widget inside the app sees the reduced scale', (tester) async {
+              late TextScaler seen;
+              await tester.pumpWidget(
+                MediaQuery(
+                  data: const MediaQueryData(textScaler: TextScaler.noScaling),
+                  child: Builder(
+                    builder: (context) {
+                      final mq = MediaQuery.of(context);
+                      return MediaQuery(
+                        data: mq.copyWith(textScaler: SonaTextScale(mq.textScaler)),
+                        child: Builder(
+                          builder: (inner) {
+                            seen = MediaQuery.textScalerOf(inner);
+                            return const SizedBox();
+                          },
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              );
+              expect(seen.scale(50), closeTo(50 * 0.80, 1e-9));
+              expect(seen.scale(11), closeTo(11 * 0.94, 1e-9));
+            });
+          }
+          T65
+          cat > /tmp/patch_1265.py <<'P65'
+          import pathlib
+
+          pub = pathlib.Path('pubspec.yaml')
+          s = pub.read_text()
+          assert 'version: 1.2.63+165' in s, 'unexpected pubspec version'
+          pub.write_text(s.replace('version: 1.2.63+165', 'version: 1.2.65+167'))
+
+          m = pathlib.Path('lib/main.dart')
+          d = m.read_text()
+          old = """    return MaterialApp(
+                title: 'Sona',
+                debugShowCheckedModeBanner: false,
+                theme: buildAppTheme(),
+                home: const Root(),
+              );"""
+          new = """    return MaterialApp(
+                title: 'Sona',
+                debugShowCheckedModeBanner: false,
+                theme: buildAppTheme(),
+                // His ask, 24 Dec 2026: all text a bit smaller, consistently. One
+                // scaler at the root covers every screen and keeps the system's own
+                // text-size setting underneath it.
+                builder: (context, child) {
+                  final mq = MediaQuery.of(context);
+                  return MediaQuery(
+                    data: mq.copyWith(textScaler: SonaTextScale(mq.textScaler)),
+                    child: child ?? const SizedBox.shrink(),
+                  );
+                },
+                home: const Root(),
+              );"""
+          assert d.count(old) == 1, 'MaterialApp anchor'
+          d = d.replace(old, new)
+          old2 = "import 'orion.dart';"
+          assert d.count(old2) == 1, 'import anchor'
+          d = d.replace(old2, "import 'orion.dart';\nimport 'text_scale.dart';")
+          m.write_text(d)
+          print('patched pubspec.yaml and lib/main.dart')
+          P65
+          python3 /tmp/patch_1265.py
+          grep -n '^version:' pubspec.yaml
+      - name: Apply the v1.2.66 30 percent scale
+        run: |
+          set -euo pipefail
+          cat > lib/text_scale.dart <<'S66'
+          import 'package:flutter/widgets.dart';
+
+          /// Sona's app-wide text scale.
+          ///
+          /// His ask, 24 Dec 2026: all the text in Sona a bit smaller, consistently,
+          /// with the largest text coming down more than the small grey labels so the
+          /// hierarchy still reads and nothing becomes unreadable at arm's length.
+          ///
+          /// One scaler at the root does the whole app: every TextStyle, theme style
+          /// and default style goes through it, so no screen is left out and no
+          /// layout gets a hand-edited font size. The system's own text-size setting
+          /// is kept and scaled on top, so accessibility settings still work.
+          ///
+          ///   fontSize 12 and below  -> 16% smaller (small grey labels, chips)
+          ///   fontSize 16 and above  -> 30% smaller (titles, body text, numbers)
+          ///   in between             -> linear blend
+          ///
+          /// His follow-ups the same day: 20% was still not enough, so numbers, titles
+          /// and body text now come down 30% while the small grey labels stop at 16%
+          /// so they stay readable at arm's length instead of shrinking into the floor.
+          class SonaTextScale extends TextScaler {
+            const SonaTextScale(this.base);
+
+            /// The scale the platform asked for, applied first.
+            final TextScaler base;
+
+            static const double smallFrom = 12;
+            static const double bodyFrom = 16;
+            static const double largeFrom = 26;
+            static const double smallFactor = 0.84;
+            static const double bodyFactor = 0.70;
+            static const double largeFactor = 0.70;
+
+            /// The factor Sona applies to a font size, before the system scale.
+            static double factorFor(double fontSize) {
+              if (!fontSize.isFinite || fontSize <= 0) return 1;
+              if (fontSize <= smallFrom) return smallFactor;
+              if (fontSize >= largeFrom) return largeFactor;
+              if (fontSize <= bodyFrom) {
+                final t = (fontSize - smallFrom) / (bodyFrom - smallFrom);
+                return smallFactor + (bodyFactor - smallFactor) * t;
+              }
+              final t = (fontSize - bodyFrom) / (largeFrom - bodyFrom);
+              return bodyFactor + (largeFactor - bodyFactor) * t;
+            }
+
+            @override
+            double scale(double fontSize) {
+              final scaled = base.scale(fontSize);
+              if (!fontSize.isFinite || fontSize <= 0) return scaled;
+              return scaled * factorFor(fontSize);
+            }
+
+            @override
+            @Deprecated(
+              'Use of textScaleFactor was deprecated in preparation for the upcoming '
+              'nonlinear text scaling support.',
+            )
+            double get textScaleFactor => factorFor(14) * base.textScaleFactor;
+
+            @override
+            bool operator ==(Object other) =>
+                other is SonaTextScale && other.base == base;
+
+            @override
+            int get hashCode => base.hashCode;
+
+            @override
+            String toString() => 'SonaTextScale($base)';
+          }
+          S66
+          cat > test/text_scale_test.dart <<'T66'
+          import 'dart:io';
+
+          import 'package:flutter/widgets.dart';
+          import 'package:flutter_test/flutter_test.dart';
+          import 'package:sona/text_scale.dart';
+
+          // His ask, 24 Dec 2026: 30% down on the numbers, titles and body text, with
+          // the small grey labels held near 16% so they stay readable.
+          void main() {
+            test('small labels stop at 16%, everything else takes the full 30%', () {
+              expect(SonaTextScale.factorFor(10), closeTo(0.84, 1e-9));
+              expect(SonaTextScale.factorFor(11), closeTo(0.84, 1e-9));
+              expect(SonaTextScale.factorFor(12), closeTo(0.84, 1e-9));
+              expect(SonaTextScale.factorFor(14), greaterThan(0.70));
+              expect(SonaTextScale.factorFor(14), lessThan(0.84));
+              expect(SonaTextScale.factorFor(16), closeTo(0.70, 1e-9));
+              expect(SonaTextScale.factorFor(26), closeTo(0.70, 1e-9));
+              expect(SonaTextScale.factorFor(34), closeTo(0.70, 1e-9));
+              expect(SonaTextScale.factorFor(50), closeTo(0.70, 1e-9));
+            });
+
+            test('a 12px label stays at least 10px, so it is still readable', () {
+              const scale = SonaTextScale(TextScaler.noScaling);
+              expect(scale.scale(12), closeTo(10.08, 1e-9));
+              expect(scale.scale(12), greaterThanOrEqualTo(10.0));
+            });
+
+            test('the scale never grows text and is monotonic', () {
+              var previous = 0.0;
+              for (var size = 1.0; size <= 60; size += 0.5) {
+                final scaled = const SonaTextScale(TextScaler.noScaling).scale(size);
+                expect(scaled, lessThanOrEqualTo(size), reason: 'size $size');
+                expect(scaled, greaterThan(previous), reason: 'size $size');
+                previous = scaled;
+              }
+            });
+
+            test('the system text-size setting still applies underneath', () {
+              const big = SonaTextScale(TextScaler.linear(1.3));
+              expect(big.scale(16), closeTo(16 * 1.3 * SonaTextScale.factorFor(16), 1e-9));
+              const normal = SonaTextScale(TextScaler.noScaling);
+              expect(normal.scale(12), closeTo(12 * 0.84, 1e-9));
+            });
+
+            test('the app installs the scaler at the root', () {
+              final main = File('lib/main.dart').readAsStringSync();
+              expect(main, contains('SonaTextScale(mq.textScaler)'));
+              expect(main, contains("import 'text_scale.dart';"));
+              expect('SonaTextScale('.allMatches(main).length, 1);
+            });
+
+            testWidgets('a widget inside the app sees the reduced scale', (tester) async {
+              late TextScaler seen;
+              await tester.pumpWidget(
+                MediaQuery(
+                  data: const MediaQueryData(textScaler: TextScaler.noScaling),
+                  child: Builder(
+                    builder: (context) {
+                      final mq = MediaQuery.of(context);
+                      return MediaQuery(
+                        data: mq.copyWith(textScaler: SonaTextScale(mq.textScaler)),
+                        child: Builder(
+                          builder: (inner) {
+                            seen = MediaQuery.textScalerOf(inner);
+                            return const SizedBox();
+                          },
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              );
+              expect(seen.scale(50), closeTo(50 * 0.70, 1e-9));
+              expect(seen.scale(11), closeTo(11 * 0.84, 1e-9));
+            });
+          }
+          T66
+          python3 - <<'P66'
+          import pathlib
+          p = pathlib.Path('pubspec.yaml')
+          s = p.read_text()
+          assert 'version: 1.2.65+167' in s
+          p.write_text(s.replace('version: 1.2.65+167', 'version: 1.2.66+168'))
+          print('bumped to 1.2.66+168')
+          P66
+          grep -n '^version:' pubspec.yaml
+      - name: Write the bell capture test
+        run: |
+          cat > test/zz_bell_capture.dart <<'BCAP'
+          // Visual capture of the bell button and its unread count. Not a release
+          // gate: every test is a no-op unless CAPTURE=1.
+          import 'dart:io';
+
+          import 'package:flutter/material.dart';
+          import 'package:flutter_test/flutter_test.dart';
+          import 'package:sona/main.dart';
+          import 'package:sona/text_scale.dart';
+
+          import 'screens_test.dart' show loadFonts;
+
+          AppState bellState(int unread) {
+            final app = AppState();
+            app.unlocked = true;
+            app.notifUnread = unread;
+            app.starting = 10000;
+            app.balance = 12345.67;
+            app.price = 4187.65;
+            app.bid = 4187.35;
+            app.ask = 4188.05;
+            app.priceAt = DateTime.now().millisecondsSinceEpoch;
+            app.priceOk = true;
+            return app;
+          }
+
+          Future<void> shootBell(WidgetTester t, double width, int unread) async {
+            final app = bellState(unread);
+            t.view.physicalSize = Size(width * 3, 150 * 3);
+            t.view.devicePixelRatio = 3.0;
+            addTearDown(t.view.reset);
+            final previous = FlutterError.onError;
+            FlutterError.onError = (details) {
+              if (!details.exceptionAsString().contains('overflow')) {
+                previous?.call(details);
+              }
+            };
+            addTearDown(() => FlutterError.onError = previous);
+            await t.pumpWidget(
+              MaterialApp(
+                debugShowCheckedModeBanner: false,
+                theme: buildAppTheme(),
+                builder: (context, child) => MediaQuery(
+                  data: MediaQuery.of(context).copyWith(
+                    textScaler: SonaTextScale(TextScaler.linear(1.3)),
+                  ),
+                  child: child!,
+                ),
+                home: Scaffold(
+                  backgroundColor: const Color(0xFF0B0E14),
+                  body: SafeArea(
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: XmTopBar(app: app, title: 'Sona', brand: true),
+                    ),
+                  ),
+                ),
+              ),
+            );
+            await t.pump();
+            await t.pump(const Duration(milliseconds: 300));
+            await expectLater(
+              find.byType(XmTopBar),
+              matchesGoldenFile('goldens/bell-${width.toInt()}-$unread.png'),
+            );
+          }
+
+          void main() {
+            final capture = Platform.environment['CAPTURE'] == '1';
+            setUpAll(() async {
+              if (!capture) return;
+              await loadFonts();
+            });
+
+            for (final width in <double>[412, 320]) {
+              for (final unread in <int>[1, 3, 12]) {
+                testWidgets('bell ${width.toInt()} dp, $unread unread', (t) async {
+                  if (!capture) return;
+                  await shootBell(t, width, unread);
+                });
+              }
+            }
+          }
+          BCAP
+      - name: Capture the bell before the fix
+        run: |
+          set +e
+          mkdir -p /tmp/caps
+          CAPTURE=1 flutter test test/zz_bell_capture.dart --update-goldens > /tmp/caps/before-test.log 2>&1
+          echo "before exit=$?" >> /tmp/caps/status.txt
+          tail -20 /tmp/caps/before-test.log
+          for f in test/goldens/bell-*.png; do
+            [ -e "$f" ] && cp "$f" "/tmp/caps/before-$(basename "$f")"
+          done
+          ls -l /tmp/caps
+          exit 0
+      - name: Centre the bell and move the count onto the ring
+        run: |
+          set -euo pipefail
+          cat > /tmp/bell_patch.py <<'BELLP'
+          import pathlib
+
+          m = pathlib.Path('lib/main.dart')
+          d = m.read_text()
+          old = "class _OrionIconButton extends StatelessWidget {\n  final IconData icon;\n  final String tooltip;\n  final int unread;\n  final VoidCallback onTap;\n  const _OrionIconButton({\n    required this.icon,\n    required this.tooltip,\n    required this.onTap,\n    this.unread = 0,\n  });\n\n  @override\n  Widget build(BuildContext context) {\n    return Padding(\n      padding: const EdgeInsets.only(left: 8),\n      child: Tooltip(\n        message: tooltip,\n        child: GestureDetector(\n          onTap: onTap,\n          behavior: HitTestBehavior.opaque,\n          child: Container(\n            width: 40,\n            height: 40,\n            decoration: BoxDecoration(\n              color: O.surface2,\n              shape: BoxShape.circle,\n              border: Border.all(color: O.outline),\n            ),\n            child: Badge(\n              isLabelVisible: unread > 0,\n              backgroundColor: O.red,\n              label: Text('$unread'),\n              child: Icon(icon, size: 19, color: O.on),\n            ),\n          ),\n        ),\n      ),\n    );\n  }\n}"
+          new = "class _OrionIconButton extends StatelessWidget {\n  final IconData icon;\n  final String tooltip;\n  final int unread;\n  final VoidCallback onTap;\n  const _OrionIconButton({\n    required this.icon,\n    required this.tooltip,\n    required this.onTap,\n    this.unread = 0,\n  });\n\n  @override\n  Widget build(BuildContext context) {\n    return Padding(\n      padding: const EdgeInsets.only(left: 8),\n      child: Tooltip(\n        message: tooltip,\n        child: GestureDetector(\n          onTap: onTap,\n          behavior: HitTestBehavior.opaque,\n          child: Container(\n            width: 40,\n            height: 40,\n            decoration: BoxDecoration(\n              color: O.surface2,\n              shape: BoxShape.circle,\n              border: Border.all(color: O.outline),\n            ),\n            // His ask, 24 Dec 2026: the bell sits in the middle of the circle,\n            // and the count rides the ring at the top right instead of sitting\n            // on top of the bell.\n            child: Stack(\n              clipBehavior: Clip.none,\n              alignment: Alignment.center,\n              children: [\n                Icon(icon, size: 19, color: O.on),\n                if (unread > 0)\n                  Positioned(\n                    top: -2,\n                    right: -2,\n                    child: _UnreadPill(count: unread),\n                  ),\n              ],\n            ),\n          ),\n        ),\n      ),\n    );\n  }\n}\n\n/// The unread count on the bell button: small, round for one digit and a pill\n/// for two, sitting on the ring at the top right. The border is the button's\n/// own fill so the pill reads as riding the ring, not floating over the bell.\nclass _UnreadPill extends StatelessWidget {\n  final int count;\n  const _UnreadPill({required this.count});\n\n  @override\n  Widget build(BuildContext context) {\n    return Container(\n      height: 16,\n      constraints: const BoxConstraints(minWidth: 16),\n      padding: const EdgeInsets.symmetric(horizontal: 4),\n      alignment: Alignment.center,\n      decoration: BoxDecoration(\n        color: O.red,\n        borderRadius: BorderRadius.circular(999),\n        border: Border.all(color: O.surface2, width: 1.5),\n      ),\n      child: Text(\n        count > 99 ? '99+' : '$count',\n        style: const TextStyle(\n          color: Colors.white,\n          fontSize: 9.5,\n          height: 1.0,\n          fontWeight: FontWeight.w800,\n        ),\n      ),\n    );\n  }\n}\n"
+          assert d.count(old) == 1, 'bell button anchor'
+          m.write_text(d.replace(old, new))
+          print('bell button recentred, count moved onto the ring')
+          BELLP
+          python3 /tmp/bell_patch.py
+          cat > test/bell_badge_test.dart <<'BELLT'
+          import 'package:flutter/material.dart';
+          import 'package:flutter_test/flutter_test.dart';
+          import 'package:sona/main.dart';
+
+          import 'screens_test.dart' show loadFonts;
+
+          // His ask, 24 Dec 2026: centre the bell in its circular button and move the
+          // red count onto the ring at the top right, clear of the bell itself.
+          AppState bellState(int unread) {
+            final app = AppState();
+            app.unlocked = true;
+            app.notifUnread = unread;
+            app.starting = 10000;
+            app.balance = 12345.67;
+            app.price = 4187.65;
+            app.priceOk = true;
+            app.priceAt = DateTime.now().millisecondsSinceEpoch;
+            return app;
+          }
+
+          Future<void> pumpBar(WidgetTester t, int unread) async {
+            t.view.physicalSize = const Size(412 * 2, 160 * 2);
+            t.view.devicePixelRatio = 2.0;
+            addTearDown(t.view.reset);
+            await t.pumpWidget(
+              MaterialApp(
+                theme: buildAppTheme(),
+                home: Scaffold(
+                  body: SafeArea(
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: XmTopBar(app: bellState(unread), title: 'Sona', brand: true),
+                    ),
+                  ),
+                ),
+              ),
+            );
+            await t.pump();
+            await t.pump(const Duration(milliseconds: 200));
+          }
+
+          void main() {
+            setUpAll(() async {
+              await loadFonts();
+            });
+
+            testWidgets('the bell sits in the middle of its circle', (t) async {
+              await pumpBar(t, 0);
+              final icon = t.getCenter(find.byIcon(Icons.notifications_none));
+              final circle = t.getRect(
+                find
+                    .ancestor(
+                      of: find.byIcon(Icons.notifications_none),
+                      matching: find.byType(Container),
+                    )
+                    .first,
+              );
+              expect(circle.width, 40);
+              expect((icon.dx - circle.center.dx).abs(), lessThan(0.5),
+                  reason: 'bell is off-centre horizontally');
+              expect((icon.dy - circle.center.dy).abs(), lessThan(0.5),
+                  reason: 'bell is off-centre vertically');
+            });
+
+            testWidgets('the count rides the ring, up and right of the bell', (t) async {
+              await pumpBar(t, 3);
+              final icon = t.getCenter(find.byIcon(Icons.notifications_none));
+              final pill = t.getRect(find.text('3'));
+              expect(pill.center.dy, lessThan(icon.dy), reason: 'count must sit above');
+              expect(pill.center.dx, greaterThan(icon.dx), reason: 'count must sit right');
+              // Clear of the bell: the pill's box must not cover the glyph.
+              expect(pill.left, greaterThan(icon.dx), reason: 'count overlaps the bell');
+              expect(pill.height, lessThan(20), reason: 'count should be small');
+            });
+
+            testWidgets('no count when nothing is unread', (t) async {
+              await pumpBar(t, 0);
+              expect(find.text('0'), findsNothing);
+            });
+
+            testWidgets('two digits stay a pill, not a circle', (t) async {
+              await pumpBar(t, 12);
+              final pill = t.getRect(find.text('12'));
+              expect(pill.width, greaterThan(18));
+              expect(pill.height, lessThan(20));
+            });
+          }
+          BELLT
+          python3 - <<'P67'
+          import pathlib
+          p = pathlib.Path('pubspec.yaml')
+          s = p.read_text()
+          assert 'version: 1.2.66+168' in s
+          p.write_text(s.replace('version: 1.2.66+168', 'version: 1.2.67+169'))
+          print('bumped to 1.2.67+169')
+          P67
+          grep -n '^version:' pubspec.yaml
+          grep -c '_UnreadPill' lib/main.dart
+      - run: flutter pub get
+      - name: Capture the bell after the fix
+        run: |
+          set +e
+          CAPTURE=1 flutter test test/zz_bell_capture.dart --update-goldens > /tmp/caps/after-test.log 2>&1
+          echo "after exit=$?" >> /tmp/caps/status.txt
+          tail -20 /tmp/caps/after-test.log
+          for f in test/goldens/bell-*.png; do
+            [ -e "$f" ] && cp "$f" "/tmp/caps/after-$(basename "$f")"
+          done
+          ls -l /tmp/caps
+          exit 0
+      - name: Full test suite
+        run: |
+          set -o pipefail
+          flutter test 2>&1 | tee /tmp/caps/suite.log
+      - name: Build the signed release APK
+        run: flutter build apk --release --target-platform android-arm64
+      - run: mv build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/Sona.apk
+      - name: Verify APK identity, certificate and version
+        run: |
+          APK="build/app/outputs/flutter-apk/Sona.apk"
+          SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)"
+          "$SIGNER" verify --verbose --print-certs "$APK" | tee /tmp/certificate.txt
+          grep -Fx "Number of signers: 1" /tmp/certificate.txt
+          CERT_SHA="$(awk '/certificate SHA-256 digest:/ {print $NF}' /tmp/certificate.txt | sort -u)"
+          test "$CERT_SHA" = "54cfa6b82110b0d377f1f93fd767e08bb93a97362996637cecdb9208858f24e0"
+          "$AAPT" dump badging "$APK" | tee /tmp/badging.txt
+          grep -F "versionCode='169' versionName='1.2.67'" /tmp/badging.txt
+          sha256sum "$APK"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sona-apk-1267
+          path: build/app/outputs/flutter-apk/Sona.apk
+          retention-days: 3
+      - name: Publish the captures and logs to a branch
+        if: always()
+        run: |
+          cd /tmp
+          rm -rf pub && mkdir pub && cd pub
+          git init -q
+          cp /tmp/caps/* . 2>/dev/null || true
+          echo "captured at $(date -u)" > run.txt
+          ls -l
+          git add -A
+          git -c user.email=actions@github.com -c user.name=github-actions commit -qm "1.2.67 bell captures" || true
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" HEAD:refs/heads/captures/1.2.67 || true
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sona-apk-1267
+          path: apk
+      - name: Publish the in-app update release
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          BODY=$(cat <<'NOTES'
+          What's new in 1.2.67
+
+          - The bell button in the header is fixed: the bell glyph now sits in the middle of its circle.
+          - The red unread count moved off the bell and onto the ring, at the top right, smaller than before - a round dot for one digit and a pill for two.
+          - Text stays 30% smaller from 1.2.66, small grey labels still readable.
+          - Trading logic, signals and notifications are unchanged.
+          NOTES
+          )
+          jq -n --arg tag v1.2.67 \
+                --arg name "Sona v1.2.67 - bell centred, count on the ring" \
+                --arg body "$BODY" \
+                --arg target "$GITHUB_SHA" \
+                '{tag_name:$tag,name:$name,body:$body,target_commitish:$target,draft:false,prerelease:false,make_latest:"true"}' > /tmp/release.json
+          curl -sS -o /tmp/create.json -w "http=%{http_code}\n" -X POST \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases" \
+            -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
+            --data @/tmp/release.json
+          ID=$(jq -r '.id // empty' /tmp/create.json)
+          echo "release id=$ID"
+          test -n "$ID"
+          curl -sS -o /tmp/asset.json -w "http=%{http_code}\n" -X POST \
+            "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$ID/assets?name=Sona.apk" \
+            -H "Authorization: Bearer $TOKEN" \
+            -H "Content-Type: application/vnd.android.package-archive" \
+            --data-binary @apk/Sona.apk
+          jq -r '.state, .name, .size' /tmp/asset.json
