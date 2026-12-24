@@ -34,7 +34,7 @@ jobs:
           git add -A
           git status --short
           git commit -m "Sona 1.2.70: his FVG strategy as a live signal engine (1H direction, 15m level, 1m entry, 1:2 target, correct/failed counter)"
-          git push origin fvg/1.2.70
+          git push -f origin fvg/1.2.70
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
