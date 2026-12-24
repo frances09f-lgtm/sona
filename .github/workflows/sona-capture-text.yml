@@ -108,6 +108,14 @@ jobs:
             t.view.physicalSize = Size(width * 2, 900 * 2);
             t.view.devicePixelRatio = 2.0;
             addTearDown(t.view.reset);
+            // An overflowing row still renders; we want the pixels, not a gate.
+            final previous = FlutterError.onError;
+            FlutterError.onError = (details) {
+              if (!details.exceptionAsString().contains('overflow')) {
+                previous?.call(details);
+              }
+            };
+            addTearDown(() => FlutterError.onError = previous);
             await t.pumpWidget(
               MaterialApp(
                 debugShowCheckedModeBanner: false,
@@ -385,6 +393,14 @@ jobs:
             t.view.physicalSize = Size(width * 2, 900 * 2);
             t.view.devicePixelRatio = 2.0;
             addTearDown(t.view.reset);
+            // An overflowing row still renders; we want the pixels, not a gate.
+            final previous = FlutterError.onError;
+            FlutterError.onError = (details) {
+              if (!details.exceptionAsString().contains('overflow')) {
+                previous?.call(details);
+              }
+            };
+            addTearDown(() => FlutterError.onError = previous);
             await t.pumpWidget(
               MaterialApp(
                 debugShowCheckedModeBanner: false,
