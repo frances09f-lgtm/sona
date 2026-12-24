@@ -67,6 +67,77 @@ jobs:
           cat "$RES/mipmap-anydpi-v26/ic_launcher.xml"
           echo "--- notifications already asks for ic_stat_sona"
           grep -n "ic_stat_sona" lib/notifications.dart
+          cat > /tmp/patch_icon_test.py <<'PIT'
+          import pathlib
+
+          # The approved notification glyph (24 Dec 2026) is a filled white disc with the
+          # chevron knocked out, not the thin candlestick the test was written against.
+          # Keep every property that makes a status icon legible and move the two that
+          # encoded the old artwork: the coverage band, and mirror symmetry (the new mark
+          # is a coin in perspective, so it is centred but not symmetric).
+          p = pathlib.Path('test/notification_icon_test.dart')
+          s = p.read_text()
+
+          old_cov = """      // 2. Alpha coverage in a readable band: too little disappears, too much
+                //    turns into the square blob he reported.
+          """
+          new_cov = """      // 2. Alpha coverage in a readable band: too little disappears, too much
+                //    turns into the square blob he reported. The approved coin glyph is a
+                //    filled disc with the chevron knocked out, so it sits near 0.48; a
+                //    coloured square drawn as a blob is still ~1.0.
+          """
+          assert s.count(old_cov) == 1, 'coverage comment anchor'
+          s = s.replace(old_cov, new_cov)
+
+          old_band = "      expect(coverage, lessThan(0.35), reason: '$path too solid');"
+          new_band = "      expect(coverage, lessThan(0.65), reason: '$path too solid');"
+          assert s.count(old_band) == 1, 'coverage band anchor'
+          s = s.replace(old_band, new_band)
+
+          old_sym = """      // 4. Symmetric about the vertical centre: an off-centre glyph sits
+                //    crooked next to the clock on every device.
+                for (var y = 0; y < size; y++) {
+                  for (var x = 0; x < size; x++) {
+                    expect(
+                      alpha[y][x],
+                      alpha[y][size - 1 - x],
+                      reason: '$path is not mirror-symmetric at ($x,$y)',
+                    );
+                  }
+                }
+          """
+          new_sym = """      // 4. Centred: an off-centre glyph sits crooked next to the clock on every
+                //    device. The approved mark is a coin in perspective, so it is not
+                //    mirror-symmetric; weigh the alpha and hold the centroid to the
+                //    middle of the box instead.
+                var weight = 0.0;
+                var cx = 0.0;
+                var cy = 0.0;
+                for (var y = 0; y < size; y++) {
+                  for (var x = 0; x < size; x++) {
+                    final a = alpha[y][x].toDouble();
+                    weight += a;
+                    cx += a * x;
+                    cy += a * y;
+                  }
+                }
+                expect(weight, greaterThan(0), reason: '$path is blank');
+                final mid = (size - 1) / 2;
+                expect((cx / weight - mid).abs(), lessThan(size * 0.06),
+                    reason: '$path is off-centre horizontally');
+                expect((cy / weight - mid).abs(), lessThan(size * 0.06),
+                    reason: '$path is off-centre vertically');
+          """
+          assert s.count(old_sym) == 1, 'symmetry block anchor'
+          s = s.replace(old_sym, new_sym)
+
+          p.write_text(s)
+          print('notification icon test updated for the approved glyph')
+
+          PIT
+          python3 /tmp/patch_icon_test.py
+          grep -n "lessThan(0.65)" test/notification_icon_test.dart
+          grep -c "mirror-symmetric" test/notification_icon_test.dart || true
       - run: flutter pub get
       - name: Capture before - the scale and Settings he has now
         run: |
