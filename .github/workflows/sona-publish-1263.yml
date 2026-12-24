@@ -1,0 +1,43 @@
+name: Sona 1.2.63 publish
+on:
+  push:
+    branches: [publish/1.2.63]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch the verified APK built by run 51526399544
+        uses: actions/download-artifact@v4
+        with:
+          name: sona-apk-1263
+          run-id: 51526399544
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: apk
+      - name: Hash it
+        run: |
+          set -euo pipefail
+          ls -l apk
+          sha256sum apk/Sona.apk
+      - name: Publish the in-app update release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          NOTES=$(cat <<'NOTES'
+          What's new in 1.2.63
+
+          - New status-bar icon: one clean gold-candle mark instead of three thin candles that turned into a smudge at small size.
+          - Same monochrome icon everywhere: Stop Loss Hit, Take Profit and the ongoing watch notification.
+          - One close, one notification: a take-profit or stop-loss close can no longer arrive twice, once from the app and again from the background check. Both now claim the notification before posting.
+          - Close notifications use one wording, so a repeat cannot look like a second event.
+          - Trading logic and signals are unchanged.
+          NOTES
+          )
+          gh release create v1.2.63 "apk/Sona.apk" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "50bd71c9" \
+            --title "Sona v1.2.63 - clean status icon, one notification per close" \
+            --latest --notes "$NOTES"
