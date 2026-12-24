@@ -1189,7 +1189,7 @@ jobs:
           }
           SR
 
-          cat > /tmp/payload/patch_settings.py <<'PSET'
+          cat > /tmp/patch_settings.py <<'PSET'
           import pathlib
 
           # His ask, 24 Dec 2026: "Update this screen also" - Settings restyled to the
