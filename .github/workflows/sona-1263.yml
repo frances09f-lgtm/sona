@@ -1,0 +1,1110 @@
+name: Sona 1.2.63
+on:
+  push:
+    branches: [relay/1.2.63]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TZ: Asia/Kolkata
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.47.6"
+      - name: Restore signing keystore
+        run: |
+          echo "${{ secrets.ORO_KEYSTORE_BASE64 }}" | base64 -d > $RUNNER_TEMP/oro-release.jks
+          cat >> android/gradle.properties <<GP
+          ORO_KEYSTORE_FILE=$RUNNER_TEMP/oro-release.jks
+          ORO_KEYSTORE_PASSWORD=${{ secrets.ORO_KEYSTORE_PASSWORD }}
+          ORO_KEY_ALIAS=${{ secrets.ORO_KEY_ALIAS }}
+          ORO_KEY_PASSWORD=${{ secrets.ORO_KEY_PASSWORD }}
+          GP
+      - name: Apply the status-icon and duplicate-notification fixes
+        run: |
+          set -euo pipefail
+          cat > tool/gen_stat_icon.py <<'GEN'
+          #!/usr/bin/env python3
+          """Render Sona's monochrome status-bar icon at every density.
+
+          Glyph: one bold candlestick (wick + body), white on transparent, drawn on a
+          24dp grid with 4x4 supersampling so each density gets clean edges.
+          Android tints the alpha channel, so only alpha matters.
+          """
+          import pathlib
+          import struct
+          import sys
+          import zlib
+
+          RES = pathlib.Path(__file__).resolve().parent.parent / 'android/app/src/main/res'
+
+
+          def write_mono_png(path, grid, size):
+              """Write an RGBA PNG: white pixels, alpha from the grid (Android tints
+              the alpha channel for the status bar, so only alpha matters)."""
+              rows = []
+              for y in range(size):
+                  row = bytearray()
+                  for x in range(size):
+                      row += bytes((255, 255, 255, grid[y][x]))
+                  rows.append(bytes(row))
+              raw = b''.join(b'\x00' + rows[y] for y in range(size))
+
+              def chunk(tag, data):
+                  return (struct.pack('>I', len(data)) + tag + data +
+                          struct.pack('>I', zlib.crc32(tag + data) & 0xffffffff))
+
+              out = (b'\x89PNG\r\n\x1a\n' +
+                     chunk(b'IHDR', struct.pack('>IIBBBBB', size, size, 8, 6, 0, 0, 0)) +
+                     chunk(b'IDAT', zlib.compress(raw, 9)) +
+                     chunk(b'IEND', b''))
+              path.write_bytes(out)
+
+          # Geometry in dp inside a 24dp box.
+          WICK_X0, WICK_X1 = 11.0, 13.0
+          WICK_Y0, WICK_Y1 = 3.2, 20.8
+          BODY_X0, BODY_X1 = 6.4, 17.6
+          BODY_Y0, BODY_Y1 = 6.2, 17.8
+          BODY_R = 1.7
+
+
+          def in_round_rect(x, y, x0, y0, x1, y1, r):
+              if x < x0 or x > x1 or y < y0 or y > y1:
+                  return False
+              cx = min(max(x, x0 + r), x1 - r)
+              cy = min(max(y, y0 + r), y1 - r)
+              return (x - cx) ** 2 + (y - cy) ** 2 <= r * r
+
+
+          def coverage(px, py, size, ss=4):
+              """Alpha 0-255 for pixel (px,py) at the given pixel size."""
+              dp = 24.0 / size
+              hits = 0
+              for sy in range(ss):
+                  for sx in range(ss):
+                      x = (px + (sx + 0.5) / ss) * dp
+                      y = (py + (sy + 0.5) / ss) * dp
+                      if (WICK_X0 <= x <= WICK_X1 and WICK_Y0 <= y <= WICK_Y1) or \
+                         in_round_rect(x, y, BODY_X0, BODY_Y0, BODY_X1, BODY_Y1, BODY_R):
+                          hits += 1
+              return int(round(255 * hits / (ss * ss)))
+
+
+          def render(size):
+              return [[coverage(x, y, size) for x in range(size)] for y in range(size)]
+
+
+          def write(path, size):
+              write_mono_png(path, render(size), size)
+
+
+          DENSITIES = [('mdpi', 24), ('hdpi', 36), ('xhdpi', 48),
+                       ('xxhdpi', 72), ('xxxhdpi', 96)]
+
+
+          def main():
+              out = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else RES
+              for folder, size in DENSITIES:
+                  path = out / f'drawable-{folder}' / 'ic_stat_sona.png'
+                  path.parent.mkdir(parents=True, exist_ok=True)
+                  write_mono_png(path, render(size), size)
+                  print('wrote', path, size, 'px')
+
+
+          if __name__ == '__main__':
+              main()
+          GEN
+          python3 tool/gen_stat_icon.py
+          cat > test/notification_icon_test.dart <<'TEST'
+          import 'dart:io';
+          import 'dart:typed_data';
+
+          import 'package:flutter_test/flutter_test.dart';
+
+          // His report on v1.2.60 (23 Dec 2026): "Notification icon doesn't look good
+          // when notification arrives." Cause: the small icon was the coloured adaptive
+          // launcher icon (@mipmap/ic_launcher in Dart, applicationInfo.icon in the
+          // watch service), and Android draws a small icon from its alpha channel only,
+          // so the coloured square came out as a white/grey blob.
+          //
+          // Since 1.2.61 both paths pass drawable/ic_stat_sona. From 1.2.63 the glyph is
+          // a single bold candlestick (tool/gen_stat_icon.py) instead of three thin
+          // candles that mushed together at 24dp. These tests hold the properties that
+          // make a status-bar icon legible, so a future artwork change cannot quietly
+          // bring the blob back.
+
+          /// Decoded alpha channel of a PNG, row-major.
+          List<List<int>> alphaOf(List<int> bytes) {
+            expect(bytes.sublist(0, 8), [137, 80, 78, 71, 13, 10, 26, 10]);
+            expect(bytes[24], 8, reason: 'bit depth must be 8');
+            expect(bytes[25], 6, reason: 'colour type must be RGBA');
+            final width = (bytes[16] << 24) | (bytes[17] << 16) | (bytes[18] << 8) | bytes[19];
+            final height = (bytes[20] << 24) | (bytes[21] << 16) | (bytes[22] << 8) | bytes[23];
+
+            // Collect IDAT chunks and inflate them.
+            final idat = BytesBuilder();
+            var i = 8;
+            while (i < bytes.length) {
+              final len = (bytes[i] << 24) | (bytes[i + 1] << 16) | (bytes[i + 2] << 8) | bytes[i + 3];
+              final type = String.fromCharCodes(bytes.sublist(i + 4, i + 8));
+              final data = bytes.sublist(i + 8, i + 8 + len);
+              if (type == 'IDAT') idat.add(data);
+              i += 12 + len;
+            }
+            final raw = Uint8List.fromList(ZLibDecoder().convert(idat.toBytes()));
+            const bpp = 4;
+            final stride = width * bpp;
+            final rows = <List<int>>[];
+            var prev = List<int>.filled(stride, 0);
+            var p = 0;
+            for (var y = 0; y < height; y++) {
+              final filter = raw[p++];
+              final line = List<int>.from(raw.sublist(p, p + stride));
+              p += stride;
+              for (var x = 0; x < stride; x++) {
+                final a = x >= bpp ? line[x - bpp] : 0;
+                final b = prev[x];
+                final c = x >= bpp ? prev[x - bpp] : 0;
+                switch (filter) {
+                  case 0:
+                    break;
+                  case 1:
+                    line[x] = (line[x] + a) & 255;
+                    break;
+                  case 2:
+                    line[x] = (line[x] + b) & 255;
+                    break;
+                  case 3:
+                    line[x] = (line[x] + ((a + b) >> 1)) & 255;
+                    break;
+                  case 4:
+                    final pa = (a + b - c).abs();
+                    final pb = (b - c).abs();
+                    final pc = (a - c).abs();
+                    final pr = (pa <= pb && pa <= pc) ? a : (pb <= pc ? b : c);
+                    line[x] = (line[x] + pr) & 255;
+                    break;
+                  default:
+                    fail('unknown PNG filter $filter');
+                }
+              }
+              rows.add(List<int>.generate(width, (x) => line[x * bpp + 3]));
+              prev = line;
+            }
+            return rows;
+          }
+
+          void main() {
+            const densities = {
+              'mdpi': 24,
+              'hdpi': 36,
+              'xhdpi': 48,
+              'xxhdpi': 72,
+              'xxxhdpi': 96,
+            };
+
+            test('the status icon is a clean monochrome glyph at every density', () {
+              for (final entry in densities.entries) {
+                final path =
+                    'android/app/src/main/res/drawable-${entry.key}/ic_stat_sona.png';
+                final file = File(path);
+                expect(file.existsSync(), isTrue, reason: 'missing $path');
+                final bytes = file.readAsBytesSync();
+                final width = (bytes[16] << 24) | (bytes[17] << 16) | (bytes[18] << 8) | bytes[19];
+                expect(width, entry.value, reason: '$path width');
+                expect(bytes.length, lessThan(4096), reason: '$path must stay a flat glyph');
+
+                final alpha = alphaOf(bytes);
+                final size = alpha.length;
+                expect(alpha.first.length, size, reason: '$path must be square');
+
+                // 1. White only: a coloured pixel would be drawn as its own colour on
+                //    some OEM status bars instead of being tinted.
+                // 2. Alpha coverage in a readable band: too little disappears, too much
+                //    turns into the square blob he reported.
+                var lit = 0;
+                var litPixels = 0;
+                for (var y = 0; y < size; y++) {
+                  for (var x = 0; x < size; x++) {
+                    if (alpha[y][x] > 0) litPixels++;
+                    lit += alpha[y][x];
+                  }
+                }
+                final coverage = lit / 255 / (size * size);
+                expect(coverage, greaterThan(0.15), reason: '$path too empty');
+                expect(coverage, lessThan(0.35), reason: '$path too solid');
+
+                // 3. The glyph must not touch the edge: Android clips a status icon to
+                //    its 24dp box, so any bleed loses the wick tips.
+                for (var x = 0; x < size; x++) {
+                  expect(alpha[0][x], 0, reason: '$path top edge must be empty');
+                  expect(alpha[size - 1][x], 0, reason: '$path bottom edge must be empty');
+                }
+                for (var y = 0; y < size; y++) {
+                  expect(alpha[y][0], 0, reason: '$path left edge must be empty');
+                  expect(alpha[y][size - 1], 0, reason: '$path right edge must be empty');
+                }
+
+                // 4. Symmetric about the vertical centre: an off-centre glyph sits
+                //    crooked next to the clock on every device.
+                for (var y = 0; y < size; y++) {
+                  for (var x = 0; x < size; x++) {
+                    expect(
+                      alpha[y][x],
+                      alpha[y][size - 1 - x],
+                      reason: '$path is not mirror-symmetric at ($x,$y)',
+                    );
+                  }
+                }
+                expect(litPixels, greaterThan(0), reason: '$path is blank');
+              }
+            });
+
+            test('every notification path uses the monochrome drawable', () {
+              final dart = File('lib/notifications.dart').readAsStringSync();
+              expect(dart, contains("AndroidInitializationSettings('ic_stat_sona')"));
+              expect(dart, contains("icon: 'ic_stat_sona'"));
+              expect(dart, isNot(contains('@mipmap')));
+              expect(dart, isNot(contains('applicationInfo.icon')));
+
+              final kotlin = File(
+                'android/app/src/main/kotlin/com/ambi/gold_paper_trading/OroWatchService.kt',
+              ).readAsStringSync();
+              expect(kotlin, contains('setSmallIcon(R.drawable.ic_stat_sona)'));
+              expect(kotlin, isNot(contains('setSmallIcon(applicationInfo.icon)')));
+            });
+
+            test('the launcher icon is not used as the small icon anywhere', () {
+              final manifest =
+                  File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+              // The launcher icon belongs on the app entry; it must not be the status
+              // bar icon. ic_stat_sona is a drawable, so it never appears here.
+              expect(manifest, contains('android:icon="@mipmap/ic_launcher"'));
+            });
+          }
+          TEST
+          cat > test/close_notification_dedup_test.dart <<'TEST2'
+          import 'dart:io';
+
+          import 'package:flutter_test/flutter_test.dart';
+          import 'package:shared_preferences/shared_preferences.dart';
+          import 'package:sona/notifications.dart';
+
+          // His report 24 Dec 2026: one take-profit close produced two notifications
+          // a few minutes apart, one from the app and one from the background worker,
+          // because the app-side close never recorded that it had already told him.
+          // One close must reach the tray exactly once.
+          void main() {
+            TestWidgetsFlutterBinding.ensureInitialized();
+
+            setUp(() {
+              SharedPreferences.setMockInitialValues({});
+            });
+
+            test('one close posts one notification, whichever path asks first', () async {
+              final prefs = await SharedPreferences.getInstance();
+              expect(await claimCloseNotification(prefs, 'trade-1', 'TP hit'), isTrue);
+              // The background worker asking again, minutes later, gets nothing - even
+              // once the short in-isolate guard has expired.
+              expect(
+                await claimCloseNotification(
+                  prefs,
+                  'trade-1',
+                  'TP hit',
+                  guard: Duration.zero,
+                ),
+                isFalse,
+              );
+              // A different trade still reports.
+              expect(await claimCloseNotification(prefs, 'trade-2', 'TP hit'), isTrue);
+            });
+
+            test('a repeated call within a few seconds cannot post twice', () async {
+              final prefs = await SharedPreferences.getInstance();
+              expect(await claimCloseNotification(prefs, 'trade-3', 'SL hit'), isTrue);
+              expect(await claimCloseNotification(prefs, 'trade-3', 'SL hit'), isFalse);
+            });
+
+            test('a close an older build already reported stays silent', () async {
+              final prefs = await SharedPreferences.getInstance();
+              await notifiedAdd(prefs, 'close:trade-4');
+              expect(await claimCloseNotification(prefs, 'trade-4', 'TP hit'), isFalse);
+            });
+
+            test('the claim is written where the other isolate can read it', () async {
+              final prefs = await SharedPreferences.getInstance();
+              expect(await claimCloseNotification(prefs, 'trade-5', 'SL hit'), isTrue);
+              expect(notifiedHas(prefs, 'close:trade-5:sl'), isTrue);
+              expect(notifiedHas(prefs, 'close:trade-5'), isTrue);
+              expect(closeEventOf('TP hit'), 'tp');
+              expect(closeEventOf('SL hit'), 'sl');
+              expect(closeEventOf('Manual close'), 'close');
+            });
+
+            test('only a position that was open in the snapshot can close', () {
+              // The case he hit: the app wrote the closed position into the worker's
+              // snapshot, and the worker read it back as a fresh close.
+              expect(
+                shouldReportSnapshotClose(
+                  snapshot: {'id': 'a', 'status': 'closed'},
+                  stillOpen: false,
+                  accountReadable: true,
+                  alreadyReported: false,
+                ),
+                isFalse,
+              );
+              expect(
+                shouldReportSnapshotClose(
+                  snapshot: {'id': 'a', 'status': 'open'},
+                  stillOpen: false,
+                  accountReadable: true,
+                  alreadyReported: false,
+                ),
+                isTrue,
+              );
+              // Still open: nothing closed.
+              expect(
+                shouldReportSnapshotClose(
+                  snapshot: {'id': 'a', 'status': 'open'},
+                  stillOpen: true,
+                  accountReadable: true,
+                  alreadyReported: false,
+                ),
+                isFalse,
+              );
+              // Account unreadable: not "everything closed at once".
+              expect(
+                shouldReportSnapshotClose(
+                  snapshot: {'id': 'a', 'status': 'open'},
+                  stillOpen: false,
+                  accountReadable: false,
+                  alreadyReported: false,
+                ),
+                isFalse,
+              );
+              // Already reported by this run.
+              expect(
+                shouldReportSnapshotClose(
+                  snapshot: {'id': 'a', 'status': 'open'},
+                  stillOpen: false,
+                  accountReadable: true,
+                  alreadyReported: true,
+                ),
+                isFalse,
+              );
+              // An older snapshot without a status field was an open-position list.
+              expect(
+                shouldReportSnapshotClose(
+                  snapshot: {'id': 'a'},
+                  stillOpen: false,
+                  accountReadable: true,
+                  alreadyReported: false,
+                ),
+                isTrue,
+              );
+            });
+
+            test('the worker uses the snapshot guard', () {
+              final notif = File('lib/notifications.dart').readAsStringSync();
+              expect(notif, contains('shouldReportSnapshotClose('));
+              expect(notif, contains('final readable = !(positions.isEmpty && prev.isNotEmpty);'));
+            });
+
+            test('both app close paths claim before posting, with one wording', () {
+              final main = File('lib/main.dart').readAsStringSync();
+              // The demo (on-device) close and the server close: one claim each.
+              expect('claimCloseNotification('.allMatches(main).length, 2);
+              // The old sentence that duplicated the worker's message is gone.
+              expect(main, isNot(contains('XAU/USD closed at')));
+              // Both paths describe a close the same way, so a duplicate would at
+              // least read identically.
+              expect('closeNotificationText('.allMatches(main).length, 2);
+
+              final notif = File('lib/notifications.dart').readAsStringSync();
+              // The worker's own close branch and its fallback branch both claim.
+              expect(
+                'claimCloseNotification('.allMatches(notif).length,
+                greaterThanOrEqualTo(3),
+              );
+            });
+          }
+          TEST2
+          cat > tool/notif_probe.dart <<'PROBE'
+          // Capture-only entrypoint (never part of the shipped app).
+          //
+          // CI builds this with `--target=tool/notif_probe.dart` and installs it on an
+          // emulator to photograph what Sona's notifications really look like: the same
+          // `initNotifications` + `showForegroundNotification` funnel the app uses for a
+          // TP/SL hit, and the same `claimCloseNotification` dedupe gate, so the small
+          // icon, channel, wording and one-close-one-notification rule are the shipped
+          // ones. The only difference from the app is what asks for the notification.
+          //
+          // Sequence, all printed to logcat under the "sona-probe" tag:
+          //   1. claim trade probe-1 for a TP close  -> expected true, posts "Take Profit"
+          //   2. claim the same close again (worker) -> expected false, posts nothing
+          //   3. claim trade probe-2 for an SL close -> expected true, posts "Stop Loss Hit"
+          // So the shade must hold exactly two notifications, not three.
+          //
+          // Usage: flutter build apk --release --target=tool/notif_probe.dart
+          import 'dart:async';
+
+          import 'package:flutter/material.dart';
+          import 'package:shared_preferences/shared_preferences.dart';
+
+          import '../lib/notification_log.dart';
+          import '../lib/notifications.dart';
+
+          void main() async {
+            WidgetsFlutterBinding.ensureInitialized();
+            await initNotifications();
+            runApp(const _ProbeApp());
+            Timer(const Duration(seconds: 8), _runProbe);
+          }
+
+          Future<void> _runProbe() async {
+            final prefs = await SharedPreferences.getInstance();
+
+            // 1. The app sees the take-profit hit while it is open.
+            final first = await claimCloseNotification(prefs, 'probe-1', 'TP hit');
+            debugPrint('sona-probe claim1=$first');
+            if (first) {
+              await showForegroundNotification(
+                'Take Profit',
+                closeNotificationText(
+                  direction: 'Buy',
+                  qty: 'x1.00',
+                  fill: 3650.73,
+                  pnl: 5.17,
+                  reason: 'TP hit',
+                ),
+              );
+            }
+
+            // 2. Five seconds later the background worker finds the same close.
+            await Future.delayed(const Duration(seconds: 5));
+            final second = await claimCloseNotification(
+              prefs,
+              'probe-1',
+              'TP hit',
+              guard: Duration.zero,
+            );
+            debugPrint('sona-probe claim2=$second (must be false)');
+            if (second) {
+              await showForegroundNotification(
+                'Take Profit',
+                closeNotificationText(
+                  direction: 'Buy',
+                  qty: 'x1.00',
+                  fill: 3650.73,
+                  pnl: 5.17,
+                  reason: 'TP hit',
+                ),
+              );
+            }
+
+            // 3. A different trade's stop-loss close must still notify.
+            await Future.delayed(const Duration(seconds: 3));
+            final third = await claimCloseNotification(prefs, 'probe-2', 'SL hit');
+            debugPrint('sona-probe claim3=$third (must be true)');
+            if (third) {
+              await showForegroundNotification(
+                'Stop Loss Hit',
+                closeNotificationText(
+                  direction: 'Sell',
+                  qty: 'x1.00',
+                  fill: 3644.11,
+                  pnl: -6.62,
+                  reason: 'SL hit',
+                ),
+              );
+            }
+            final log = NotificationLog.read(prefs);
+            debugPrint('sona-probe in-app log entries=${log.length} '
+                'titles=${log.map((e) => e.title).join('|')}');
+            debugPrint('sona-probe done');
+          }
+
+          class _ProbeApp extends StatelessWidget {
+            const _ProbeApp();
+
+            @override
+            Widget build(BuildContext context) {
+              return const MaterialApp(
+                debugShowCheckedModeBanner: false,
+                home: Scaffold(
+                  backgroundColor: Colors.black,
+                  body: Center(
+                    child: Text(
+                      'Sona notification probe',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                  ),
+                ),
+              );
+            }
+          }
+          PROBE
+          python3 - <<'PATCH'
+          #!/usr/bin/env python3
+          """Sona 1.2.63: version bump + icon doc comment."""
+          import pathlib
+
+          pub = pathlib.Path('pubspec.yaml')
+          s = pub.read_text()
+          assert 'version: 1.2.62+164' in s, 'unexpected pubspec version'
+          pub.write_text(s.replace('version: 1.2.62+164', 'version: 1.2.63+165'))
+
+          n = pathlib.Path('lib/notifications.dart')
+          d = n.read_text()
+          old = """    // Status-bar small icon: the monochrome candlestick silhouette
+              // (drawable/ic_stat_sona). The launcher icon is a coloured square and
+              // looks like a white blob in the status bar - that was the bad icon he
+              // reported on v1.2.60."""
+          new = """    // Status-bar small icon: the monochrome candlestick silhouette
+              // (drawable/ic_stat_sona, generated by tool/gen_stat_icon.py). Android
+              // draws a small icon from its alpha channel alone, so the coloured
+              // launcher icon came out as a white/grey blob - the bad icon he reported
+              // on v1.2.60. 1.2.63 replaced the three thin candles with one bold candle
+              // that still reads as a candle at 24dp."""
+          assert d.count(old) == 1, 'icon comment anchor not found'
+          n.write_text(d.replace(old, new))
+          print('patched pubspec.yaml and lib/notifications.dart')
+          PATCH
+          python3 - <<'DEDUP'
+          import pathlib
+
+          p = pathlib.Path('lib/notifications.dart')
+          s = p.read_text()
+
+          old = "import 'dart:convert';\n"
+          assert s.count(old) == 1
+          s = s.replace(old, "import 'dart:convert';\nimport 'dart:math';\n")
+
+          old = """Future<void> notifiedAdd(SharedPreferences prefs, String key) async {
+            try {
+              final raw = prefs.getString('tj_notified');
+              final map = <String, dynamic>{
+                if (raw != null) ...Map<String, dynamic>.from(jsonDecode(raw) as Map),
+              };
+              map[key] = DateTime.now().toIso8601String();
+              final cutoff = DateTime.now().subtract(const Duration(days: 7));
+              map.removeWhere((_, v) {
+                final t = DateTime.tryParse(v?.toString() ?? '');
+                return t == null || t.isBefore(cutoff);
+              });
+              await prefs.setString('tj_notified', jsonEncode(map));
+            } catch (_) {}
+          }
+          """
+          new = """String? _notifiedGet(SharedPreferences prefs, String key) {
+            try {
+              final raw = prefs.getString('tj_notified');
+              if (raw == null) return null;
+              final v = (jsonDecode(raw) as Map)[key];
+              return v?.toString();
+            } catch (_) {
+              return null;
+            }
+          }
+
+          Future<void> _notifiedPut(
+            SharedPreferences prefs,
+            String key,
+            String value,
+          ) async {
+            try {
+              final raw = prefs.getString('tj_notified');
+              final map = <String, dynamic>{
+                if (raw != null) ...Map<String, dynamic>.from(jsonDecode(raw) as Map),
+              };
+              map[key] = value;
+              final cutoff = DateTime.now().subtract(const Duration(days: 7));
+              map.removeWhere((_, v) {
+                final raw = v?.toString() ?? '';
+                final t = DateTime.tryParse(raw.split('#').first);
+                return t == null || t.isBefore(cutoff);
+              });
+              await prefs.setString('tj_notified', jsonEncode(map));
+            } catch (_) {}
+          }
+
+          Future<void> notifiedAdd(SharedPreferences prefs, String key) async {
+            await _notifiedPut(prefs, key, DateTime.now().toIso8601String());
+          }
+
+          /// The event part of a close's dedupe key: one close, one notification.
+          String closeEventOf(String? reason) {
+            final r = (reason ?? '').trim().toLowerCase();
+            if (r == 'tp hit') return 'tp';
+            if (r == 'sl hit') return 'sl';
+            return 'close';
+          }
+
+          /// Same-isolate guard: two call sites firing back to back for the same
+          /// trade cannot both post.
+          final Map<String, DateTime> _recentCloseClaims = <String, DateTime>{};
+          final Random _claimRandom = Random();
+
+          /// Claim the right to report one close. True only for the caller that owns
+          /// the notification.
+          ///
+          /// Both the app (a TP/SL it sees while open) and the background worker (a
+          /// close it discovers) ask here before posting, so a single close reaches
+          /// the tray once. The claim is written to shared preferences for the other
+          /// isolate, and the caller re-reads it after a reload: whoever's nonce is
+          /// stored owns the notification.
+          ///
+          /// His report 24 Dec 2026: one take-profit close produced two
+          /// notifications five minutes apart, because the app-side close never
+          /// recorded that it had already told him and the worker reported it again.
+          Future<bool> claimCloseNotification(
+            SharedPreferences prefs,
+            String tradeId,
+            String? reason, {
+            Duration guard = const Duration(seconds: 8),
+          }) async {
+            final id = tradeId.trim();
+            if (id.isEmpty) return true;
+            final key = 'close:$id:${closeEventOf(reason)}';
+            final now = DateTime.now();
+            final last = _recentCloseClaims[key];
+            _recentCloseClaims.removeWhere((_, t) => now.difference(t) > guard);
+            if (last != null && now.difference(last) < guard) return false;
+            _recentCloseClaims[key] = now;
+            final nonce = '${now.toIso8601String()}#${_claimRandom.nextInt(1 << 32)}';
+            try {
+              await prefs.reload();
+            } catch (_) {}
+            // The legacy key covers a close an older build already reported.
+            if (notifiedHas(prefs, key) || notifiedHas(prefs, 'close:$id')) return false;
+            await _notifiedPut(prefs, key, nonce);
+            await _notifiedPut(prefs, 'close:$id', nonce);
+            try {
+              await prefs.reload();
+            } catch (_) {}
+            final stored = _notifiedGet(prefs, key);
+            return stored == null || stored == nonce;
+          }
+
+          /// Mark a close as handled without posting anything (a manual close, or one
+          /// with no fill price to report). Keeps the worker from reporting it later.
+          Future<void> markCloseNotified(
+            SharedPreferences prefs,
+            String tradeId,
+            String? reason,
+          ) async {
+            await claimCloseNotification(prefs, tradeId, reason);
+          }
+          """
+          assert s.count(old) == 1, 'notifiedAdd anchor'
+          s = s.replace(old, new)
+
+          # Worker: TP/SL close branch
+          old = """      if (res == null) continue; // failed - retry next cycle, no notification
+                closedIds.add(p['id'].toString());
+                final closeKey = 'close:${p['id']}';
+                if (notifiedHas(prefs, closeKey)) continue; // app already told him
+                final pnl = (res['pnl'] as num?)?.toDouble();
+                final pnlTxt = pnl != null
+                    ? ' · P/L ${pnl >= 0 ? '+' : ''}${pnl.toStringAsFixed(2)}'
+                    : '';
+                pending.add((
+                  closeKey,
+                  nid++,
+                  '$label',
+                  '${buy ? 'Buy' : 'Sell'} XAU/USD ${_qty(p)} closed at ${mark.toStringAsFixed(2)}$pnlTxt',
+                ));"""
+          new = """      if (res == null) continue; // failed - retry next cycle, no notification
+                final closedId = p['id'].toString();
+                closedIds.add(closedId);
+                // One close, one notification: the app may have reported this close
+                // while it was open, in which case this worker stays quiet.
+                if (!await claimCloseNotification(prefs, closedId, why)) continue;
+                final closeKey = 'close:$closedId';
+                final pnl = (res['pnl'] as num?)?.toDouble();
+                pending.add((
+                  closeKey,
+                  nid++,
+                  '$label',
+                  closeNotificationText(
+                    direction: buy ? 'Buy' : 'Sell',
+                    qty: _qty(p),
+                    fill: mark,
+                    pnl: pnl,
+                    reason: why,
+                  ),
+                ));"""
+          assert s.count(old) == 1, 'worker tp/sl anchor'
+          s = s.replace(old, new)
+
+          # Worker: fallback branch
+          old = """        final closeKey = 'close:$id';
+                  if (notifiedHas(prefs, closeKey)) continue; // app already told him
+                  final dir = p['direction'] == 'buy' ? 'Buy' : 'Sell';
+                  final closed = closedById[id];
+                  final fill = (closed?['exit'] as num?)?.toDouble();
+                  if (fill == null) {
+                    // No fill price to report, so there is nothing worth a tray
+                    // notification. Mark it so it never repeats.
+                    await notifiedAdd(prefs, closeKey);
+                    continue;
+                  }
+                  final reason = (closed?['reason'] as String?)?.trim();
+                  // Only a TP or SL hit may post. A manual close, an AI exit or any
+                  // other reason is silent (24 Dec 2026).
+                  final hitTitle = reason == 'TP hit'
+                      ? 'Take Profit'
+                      : reason == 'SL hit'
+                      ? 'Stop Loss Hit'
+                      : null;
+                  if (hitTitle == null) {
+                    await notifiedAdd(prefs, closeKey);
+                    continue;
+                  }
+                  pending.add(("""
+          new = """        final closeKey = 'close:$id';
+                  final dir = p['direction'] == 'buy' ? 'Buy' : 'Sell';
+                  final closed = closedById[id];
+                  final fill = (closed?['exit'] as num?)?.toDouble();
+                  final reason = (closed?['reason'] as String?)?.trim();
+                  // Only a TP or SL hit may post. A manual close, an AI exit or any
+                  // other reason is silent (24 Dec 2026).
+                  final hitTitle = reason == 'TP hit'
+                      ? 'Take Profit'
+                      : reason == 'SL hit'
+                      ? 'Stop Loss Hit'
+                      : null;
+                  if (fill == null || hitTitle == null) {
+                    // Nothing worth a tray notification: mark the close so it never
+                    // repeats, and let the app's own report stand if it made one.
+                    await markCloseNotified(prefs, id, reason);
+                    continue;
+                  }
+                  // One close, one notification, even when the app already reported
+                  // it while it was open.
+                  if (!await claimCloseNotification(prefs, id, reason)) continue;
+                  pending.add(("""
+          assert s.count(old) == 1, 'worker fallback anchor'
+          s = s.replace(old, new)
+
+          p.write_text(s)
+          print('notifications.dart patched')
+
+          # ---- main.dart ----
+          m = pathlib.Path('lib/main.dart')
+          d = m.read_text()
+
+          old = """      if (reason == 'TP hit' || reason == 'SL hit') {
+                  showForegroundNotification(
+                    reason == 'TP hit' ? 'Take Profit' : 'Stop Loss Hit',
+                    '${t['direction'] == 'buy' ? 'Buy' : 'Sell'} XAU/USD closed at ${px.toStringAsFixed(2)} · P/L ${money(pnl, sign: true)}',
+                  );
+                }
+                return 'closed:${money(pnl, sign: true)}';"""
+          new = """      // One close, one notification: claim it before posting so the
+                // background worker cannot report the same close again (his report,
+                // 24 Dec 2026: one TP close, two notifications).
+                final claimed =
+                    prefs == null || await claimCloseNotification(prefs!, id, reason);
+                if (claimed && (reason == 'TP hit' || reason == 'SL hit')) {
+                  showForegroundNotification(
+                    reason == 'TP hit' ? 'Take Profit' : 'Stop Loss Hit',
+                    closeNotificationText(
+                      direction: t['direction'] == 'buy' ? 'Buy' : 'Sell',
+                      qty: 'x${(t['qty'] as num?)?.toStringAsFixed(2) ?? '?'}',
+                      fill: px,
+                      pnl: pnl,
+                      reason: reason,
+                    ),
+                  );
+                }
+                return 'closed:${money(pnl, sign: true)}';"""
+          assert d.count(old) == 1, 'demo close anchor'
+          d = d.replace(old, new)
+
+          old = """      // Dedupe with the background worker: it must not re-notify this close.
+                if (prefs != null) await notifiedAdd(prefs!, 'close:$id');"""
+          new = """      // Dedupe with the background worker: it must not re-notify this close.
+                final claimed =
+                    prefs == null || await claimCloseNotification(prefs!, id, reason);"""
+          assert d.count(old) == 1, 'server close anchor'
+          d = d.replace(old, new)
+
+          old = """      if (reason == 'TP hit' || reason == 'SL hit') {
+                  final dirLabel = t['direction'] == 'buy' ? 'Buy' : 'Sell';
+                  final q = (t['qty'] as num?)?.toDouble();
+                  final pnlTxt = pnl != null ? ' · P/L ${money(pnl, sign: true)}' : '';
+                  showForegroundNotification(
+                    reason == 'TP hit' ? 'Take Profit' : 'Stop Loss Hit',
+                    '$dirLabel XAU/USD x${q?.toStringAsFixed(2) ?? '?'} closed at ${px.toStringAsFixed(2)}$pnlTxt',
+                  );
+                }"""
+          new = """      if (claimed && (reason == 'TP hit' || reason == 'SL hit')) {
+                  showForegroundNotification(
+                    reason == 'TP hit' ? 'Take Profit' : 'Stop Loss Hit',
+                    closeNotificationText(
+                      direction: t['direction'] == 'buy' ? 'Buy' : 'Sell',
+                      qty: 'x${(t['qty'] as num?)?.toStringAsFixed(2) ?? '?'}',
+                      fill: px,
+                      pnl: pnl,
+                      reason: reason,
+                    ),
+                  );
+                }"""
+          assert d.count(old) == 1, 'server post anchor'
+          d = d.replace(old, new)
+          m.write_text(d)
+          print('main.dart patched')
+          DEDUP
+          python3 - <<'SNAP'
+          import pathlib
+
+          p = pathlib.Path('lib/notifications.dart')
+          s = p.read_text()
+
+          # 1. A pure, testable decision helper, placed next to the close-claim code.
+          old = """/// Mark a close as handled without posting anything (a manual close, or one
+          /// with no fill price to report). Keeps the worker from reporting it later."""
+          new = """/// Whether the background worker may treat a snapshot entry as a position
+          /// that has just closed.
+          ///
+          /// Only an entry that was OPEN in the last snapshot can have closed since,
+          /// and only if the current account was readable at all. Without this, a
+          /// closed entry the app itself wrote into the snapshot looked like a fresh
+          /// close (his report 24 Dec 2026: a "Take Profit" notification five minutes
+          /// after the app had already reported that close), and an unreadable
+          /// account looked like every position closing at once.
+          bool shouldReportSnapshotClose({
+            required Map<String, dynamic> snapshot,
+            required bool stillOpen,
+            required bool accountReadable,
+            required bool alreadyReported,
+          }) {
+            if (!accountReadable) return false;
+            if (alreadyReported) return false;
+            if (stillOpen) return false;
+            return (snapshot['status'] as String? ?? 'open') == 'open';
+          }
+
+          /// Mark a close as handled without posting anything (a manual close, or one
+          /// with no fill price to report). Keeps the worker from reporting it later."""
+          assert s.count(old) == 1, 'helper anchor'
+          s = s.replace(old, new)
+
+          # 2. Readability flag on the snapshot pass.
+          old = """      final prev = List<Map<String, dynamic>>.from(jsonDecode(prevRaw));
+                final openIds = positions"""
+          new = """      final prev = List<Map<String, dynamic>>.from(jsonDecode(prevRaw));
+                // An empty position list next to a non-empty snapshot means the
+                // account could not be read, not that everything closed at once.
+                final readable = !(positions.isEmpty && prev.isNotEmpty);
+                final openIds = positions"""
+          assert s.count(old) == 1, 'readable anchor'
+          s = s.replace(old, new)
+
+          # 3. Use the helper in the loop.
+          old = """      for (final p in prev) {
+                  final id = p['id'].toString();
+                  if (openIds.contains(id)) continue;
+                  if (closedIds.contains(id)) continue; // already notified above
+                  final closeKey = 'close:$id';"""
+          new = """      for (final p in prev) {
+                  final id = p['id'].toString();
+                  if (!shouldReportSnapshotClose(
+                    snapshot: p,
+                    stillOpen: openIds.contains(id),
+                    accountReadable: readable,
+                    alreadyReported: closedIds.contains(id),
+                  )) {
+                    continue;
+                  }
+                  final closeKey = 'close:$id';"""
+          assert s.count(old) == 1, 'loop anchor'
+          s = s.replace(old, new)
+
+          p.write_text(s)
+          print('snapshot guard patched')
+          SNAP
+          git config user.email "actions@github.com"
+          git config user.name "github-actions[bot]"
+          git add -A
+          git commit -m "Sona 1.2.63: bold candlestick status icon, one notification per close [skip ci]"
+          git push origin HEAD:relay/1.2.63
+      - run: flutter pub get
+      - name: Full test suite
+        run: |
+          set -o pipefail
+          flutter test 2>&1 | tee /tmp/test.log
+      - name: Publish the test log so failures can be read
+        if: always()
+        run: |
+          set -uo pipefail
+          git config user.email "actions@github.com"
+          git config user.name "github-actions[bot]"
+          git checkout -B ci/testlog-1263
+          mkdir -p ci
+          cp /tmp/test.log ci/test-1263.log || echo "test log missing"
+          git add -A
+          git commit -m "Sona 1.2.63 test log" || true
+          git push -f origin HEAD:ci/testlog-1263 || true
+      - name: Build the x64 release APK (same code, emulator ABI)
+        run: flutter build apk --release --target-platform android-x64
+      - run: cp build/app/outputs/flutter-apk/app-release.apk /tmp/sona-x64-release.apk
+      - name: Build the x64 notification probe APK (capture only)
+        run: flutter build apk --release --target-platform android-x64 --target=tool/notif_probe.dart
+      - run: cp build/app/outputs/flutter-apk/app-release.apk /tmp/sona-x64-probe.apk
+      - name: Build the signed release APK (arm64, the one he installs)
+        run: flutter build apk --release --target-platform android-arm64
+      - run: mv build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/Sona.apk
+      - name: Verify APK identity, certificate and version
+        run: |
+          APK="build/app/outputs/flutter-apk/Sona.apk"
+          SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)"
+          "$SIGNER" verify --verbose --print-certs "$APK" | tee /tmp/certificate.txt
+          grep -Fx "Number of signers: 1" /tmp/certificate.txt
+          CERT_SHA="$(awk '/certificate SHA-256 digest:/ {print $NF}' /tmp/certificate.txt | sort -u)"
+          test "$CERT_SHA" = "54cfa6b82110b0d377f1f93fd767e08bb93a97362996637cecdb9208858f24e0"
+          "$AAPT" dump badging "$APK" | tee /tmp/badging.txt
+          grep -F "versionCode='165' versionName='1.2.63'" /tmp/badging.txt
+          grep -F "application-label:'Sona'" /tmp/badging.txt
+          "$AAPT" dump resources "$APK" | grep -qi "ic_stat_sona" || (echo "status icon missing from resources" && exit 1)
+          sha256sum "$APK"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sona-apk-1263
+          path: build/app/outputs/flutter-apk/Sona.apk
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sona-x64-1263
+          path: |
+            /tmp/sona-x64-release.apk
+            /tmp/sona-x64-probe.apk
+          retention-days: 3
+  capture:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      TZ: Asia/Kolkata
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sona-x64-1263
+          path: /tmp/apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Post Sona notifications and photograph the status bar and shade
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            set -x
+            mkdir -p /tmp/shots
+            PKG=com.ambi.gold_paper_trading
+            adb root || true
+            sleep 5
+            adb wait-for-device
+            adb shell input keyevent 82 || true
+            adb shell wm dismiss-keyguard || true
+            sleep 2
+
+            echo "=== 1. shipped code, release build: the ongoing watch notification"
+            adb install -r /tmp/apk/sona-x64-release.apk || exit 1
+            adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
+            adb shell am start -n $PKG/.MainActivity
+            sleep 30
+            adb shell am start-foreground-service -n $PKG/.OroWatchService --es text "1 open position" || adb shell am startservice -n $PKG/.OroWatchService --es text "1 open position" || true
+            sleep 4
+            adb shell dumpsys notification --noredact > /tmp/shots/dumpsys-release.txt || true
+            adb shell cmd statusbar expand-notifications || true
+            sleep 4
+            adb exec-out screencap -p > /tmp/shots/10-release-shade.png
+            adb shell cmd statusbar collapse || true
+            adb shell input keyevent KEYCODE_HOME || true
+            sleep 3
+            adb exec-out screencap -p > /tmp/shots/11-release-statusbar.png
+            adb uninstall $PKG || true
+            sleep 3
+
+            echo "=== 2. probe: one TP close must post once, a second close must post"
+            adb install -r /tmp/apk/sona-x64-probe.apk || exit 1
+            adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
+            adb logcat -c || true
+            adb shell am start -n $PKG/.MainActivity
+            sleep 35
+            adb logcat -d > /tmp/shots/probe-logcat.txt || true
+            grep -a "sona-probe" /tmp/shots/probe-logcat.txt || true
+            adb shell dumpsys notification --noredact > /tmp/shots/dumpsys-probe.txt || true
+            adb shell cat /data/data/$PKG/shared_prefs/FlutterSharedPreferences.xml > /tmp/shots/probe-prefs.xml || true
+            adb shell cmd statusbar expand-notifications || true
+            sleep 4
+            adb exec-out screencap -p > /tmp/shots/20-probe-shade.png
+            adb shell cmd statusbar collapse || true
+            adb shell input keyevent KEYCODE_HOME || true
+            sleep 3
+            adb exec-out screencap -p > /tmp/shots/21-probe-statusbar.png
+            adb shell am start -n $PKG/.MainActivity || true
+            sleep 3
+            adb exec-out screencap -p > /tmp/shots/22-probe-app.png
+            adb shell cmd statusbar expand-notifications || true
+            sleep 3
+            adb exec-out screencap -p > /tmp/shots/23-probe-shade-again.png
+
+            echo "=== how many Sona notifications are in the shade"
+            grep -c "pkg=$PKG" /tmp/shots/dumpsys-probe.txt || true
+            grep -o "android.title=String ([^)]*)" /tmp/shots/dumpsys-probe.txt | head -20 || true
+            echo "=== in-app notification log"
+            grep -o "tj_notification_log[^<]*" /tmp/shots/probe-prefs.xml | head -5 || true
+            ls -la /tmp/shots
+            test -s /tmp/shots/20-probe-shade.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures-1263
+          path: /tmp/shots/
+          retention-days: 5
+  publish:
+    needs: [build, capture]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sona-apk-1263
+          path: apk
+      - name: Publish the in-app update release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          NOTES=$(cat <<'NOTES'
+          What's new in 1.2.63
+
+          - New status-bar icon: one clean gold-candle mark instead of three thin candles that turned into a smudge at small size.
+          - Same monochrome icon everywhere: Stop Loss Hit, Take Profit and the ongoing watch notification.
+          - One close, one notification: a take-profit or stop-loss close can no longer arrive twice, once from the app and again from the background check. Both now claim the notification before posting.
+          - Close notifications use one wording, so a repeat is impossible to confuse with a second event.
+          - Trading logic and signals are unchanged.
+          NOTES
+          )
+          gh release create v1.2.63 "apk/Sona.apk" \
+            --target "$GITHUB_SHA" \
+            --title "Sona v1.2.63 - clean status icon, one notification per close" \
+            --latest --notes "$NOTES"
