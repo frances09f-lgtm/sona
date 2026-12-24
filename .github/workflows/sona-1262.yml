@@ -1,0 +1,537 @@
+name: Sona 1.2.62
+on:
+  push:
+    branches: [relay/1.2.62]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TZ: Asia/Kolkata
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.47.6"
+      - name: Restore signing keystore
+        run: |
+          echo "${{ secrets.ORO_KEYSTORE_BASE64 }}" | base64 -d > $RUNNER_TEMP/oro-release.jks
+          cat >> android/gradle.properties <<GP
+          ORO_KEYSTORE_FILE=$RUNNER_TEMP/oro-release.jks
+          ORO_KEYSTORE_PASSWORD=${{ secrets.ORO_KEYSTORE_PASSWORD }}
+          ORO_KEY_ALIAS=${{ secrets.ORO_KEY_ALIAS }}
+          ORO_KEY_PASSWORD=${{ secrets.ORO_KEY_PASSWORD }}
+          GP
+      - name: Apply the notification-only change and commit it
+        run: |
+          set -euo pipefail
+          python3 - <<'PATCH'
+          #!/usr/bin/env python3
+          """Sona 1.2.62: only SL/TP hits may post a system notification.
+
+          Applies exact, idempotent edits to a Sona checkout. Every anchor must match
+          exactly once; anything else aborts without writing.
+          """
+          import pathlib
+
+          ROOT = pathlib.Path('.')
+
+          EDITS = []  # (path, old, new)
+
+
+          def edit(path, old, new):
+              EDITS.append((path, old, new))
+
+
+          # ---------------------------------------------------------------- notifications
+          edit('lib/notifications.dart',
+          """/// Local push notifications (Oro request): TP/SL hits and price alerts
+          /// while the app is closed.
+          """,
+          """/// Local push notifications: TP/SL hits only.
+          ///
+          /// His ask, 24 Dec 2026: too many notifications. From 1.2.62 the tray
+          /// carries exactly two events - a Stop Loss hit and a Take Profit hit.
+          /// Signal alerts, entry suggestions, AI trade/skip/pause messages, daily
+          /// counts, price alerts, catch-up summaries and every other status notice
+          /// stay out of the tray (they keep their in-app banner, log or history).
+          """)
+
+          edit('lib/notifications.dart',
+          """Future<void> _notify(int id, String title, String body) async {
+            // Record every posted notification for the in-app history (bell icon).
+            // Also runs in the background worker isolate; SharedPreferences is shared.
+            await NotificationLog.add(title, body);
+          """,
+          """/// The only two events allowed to post a system notification (his ask,
+          /// 24 Dec 2026: "only two kinds from now on: stop-loss hit and take-profit
+          /// hit"). Signal alerts, entry suggestions, AI trade/skip/pause messages,
+          /// daily counts, price alerts, catch-up summaries and every other status
+          /// notice stay out of the tray.
+          const Set<String> kTrayNotificationTitles = {'Stop Loss Hit', 'Take Profit'};
+
+          /// True only for the two events that may post a system notification.
+          bool isTrayNotification(String title) =>
+              kTrayNotificationTitles.contains(title);
+
+          Future<void> _notify(int id, String title, String body) async {
+            // Tray gate: nothing except a Stop Loss Hit or a Take Profit reaches the
+            // system tray. This is the single funnel both the running app and the
+            // background worker post through, so a new call site cannot leak another
+            // notification either.
+            if (!isTrayNotification(title)) return;
+            // Record every posted notification for the in-app history (bell icon).
+            // Also runs in the background worker isolate; SharedPreferences is shared.
+            await NotificationLog.add(title, body);
+          """)
+
+          edit('lib/notifications.dart',
+          """/// Post a system notification from the RUNNING app (price alert triggered
+          /// while the user is watching, TP/SL seen on refresh, ...). Without this,
+          /// an alert that fires in the foreground only shows the in-app banner AND
+          /// gets marked triggered, so the background worker never notifies either.
+          """,
+          """/// Post a system notification from the RUNNING app (a TP or SL hit seen on
+          /// refresh). Without this, a hit that fires in the foreground only shows the
+          /// in-app banner AND gets marked notified, so the background worker never
+          /// notifies either. Anything that is not a TP/SL hit is dropped by [_notify].
+          """)
+
+          edit('lib/notifications.dart',
+          """  // Catch-up detection: if the last real check was long ago (worker was
+            // killed/asleep), detected events may be ancient - post ONE summary
+            // instead of a burst of stale notifications.
+            final lastRunRaw = prefs.getString('tj_bg_last_run');
+            final lastRun = lastRunRaw == null ? null : DateTime.tryParse(lastRunRaw);
+            final catchUp =
+                lastRun == null ||
+                DateTime.now().difference(lastRun) > const Duration(minutes: 45);
+            final pending =
+          """,
+          """  // Only SL/TP hits are queued for the tray; nothing here builds a summary
+            // or a status line (24 Dec 2026).
+            final pending =
+          """)
+
+          edit('lib/notifications.dart',
+          """        if (fill == null) {
+                    // No fill price to report yet: keep the in-app history entry so the
+                    // close is not lost, but post no system notification. The old
+                    // old placeholder notification said nothing useful.
+                    await NotificationLog.add(
+                      'Position closed',
+                      '$dir XAU/USD ${_qty(p)} closed',
+                    );
+                    continue;
+                  }
+                  final reason = (closed?['reason'] as String?)?.trim();
+                  pending.add((
+                    closeKey,
+                    nid++,
+                    'Position closed',
+                    closeNotificationText(
+                      direction: dir,
+                      qty: _qty(p),
+                      fill: fill,
+                      pnl: (closed?['pnl'] as num?)?.toDouble(),
+                      reason: reason,
+                    ),
+                  ));
+          """,
+          """        if (fill == null) {
+                    // No fill price to report, so there is nothing worth a tray
+                    // notification. Mark it so it never repeats.
+                    await notifiedAdd(prefs, closeKey);
+                    continue;
+                  }
+                  final reason = (closed?['reason'] as String?)?.trim();
+                  // Only a TP or SL hit may post. A manual close, an AI exit or any
+                  // other reason is silent (24 Dec 2026).
+                  final hitTitle = reason == 'TP hit'
+                      ? 'Take Profit'
+                      : reason == 'SL hit'
+                      ? 'Stop Loss Hit'
+                      : null;
+                  if (hitTitle == null) {
+                    await notifiedAdd(prefs, closeKey);
+                    continue;
+                  }
+                  pending.add((
+                    closeKey,
+                    nid++,
+                    hitTitle,
+                    closeNotificationText(
+                      direction: dir,
+                      qty: _qty(p),
+                      fill: fill,
+                      pnl: (closed?['pnl'] as num?)?.toDouble(),
+                      reason: reason,
+                    ),
+                  ));
+          """)
+
+          edit('lib/notifications.dart',
+          """  // --- Price alerts ---
+            final alertPrice = quote?.mid;
+            if (alertPrice != null) {
+              final price = alertPrice;
+              final raw = prefs.getString('tj_price_alerts');
+              if (raw != null) {
+                try {
+                  final alerts = List<Map<String, dynamic>>.from(jsonDecode(raw));
+                  var changed = false;
+                  var nid = 100;
+                  for (final a in alerts) {
+                    if (a['triggered'] == true) continue;
+                    final level = (a['level'] as num?)?.toDouble();
+                    if (level == null) continue;
+                    final above = a['above'] == true;
+                    final hit = above ? price >= level : price <= level;
+                    if (!hit) continue;
+                    a['triggered'] = true;
+                    a['triggeredAt'] = DateTime.now().toIso8601String();
+                    changed = true;
+                    final alertKey = 'alert:${a['id'] ?? '$level:$above'}';
+                    if (notifiedHas(prefs, alertKey)) continue; // app already told him
+                    pending.add((
+                      alertKey,
+                      nid++,
+                      'Sona: price alert',
+                      'XAU/USD ${above ? "rose above" : "fell below"} $level (now ${price.toStringAsFixed(2)})',
+                    ));
+                  }
+                  if (changed) {
+                    await prefs.setString('tj_price_alerts', jsonEncode(alerts));
+                  }
+                } catch (_) {}
+              }
+            }
+          """,
+          """  // --- Price alerts: still marked triggered, but silent ---
+            // A price alert is not a TP or SL hit, so it posts no tray notification
+            // any more (24 Dec 2026). The in-app banner and the alert history keep
+            // working; only the system notification is gone.
+            final alertPrice = quote?.mid;
+            if (alertPrice != null) {
+              final price = alertPrice;
+              final raw = prefs.getString('tj_price_alerts');
+              if (raw != null) {
+                try {
+                  final alerts = List<Map<String, dynamic>>.from(jsonDecode(raw));
+                  var changed = false;
+                  for (final a in alerts) {
+                    if (a['triggered'] == true) continue;
+                    final level = (a['level'] as num?)?.toDouble();
+                    if (level == null) continue;
+                    final above = a['above'] == true;
+                    final hit = above ? price >= level : price <= level;
+                    if (!hit) continue;
+                    a['triggered'] = true;
+                    a['triggeredAt'] = DateTime.now().toIso8601String();
+                    changed = true;
+                  }
+                  if (changed) {
+                    await prefs.setString('tj_price_alerts', jsonEncode(alerts));
+                  }
+                } catch (_) {}
+              }
+            }
+          """)
+
+          edit('lib/notifications.dart',
+          """  // Flush queued notifications: individually when the last check was
+            // recent; as ONE summary when this run is a catch-up after the worker
+            // was killed/asleep (no stale-notification bursts). Every event is still
+            // marked notified so nothing repeats.
+            if (pending.isNotEmpty) {
+              if (catchUp && pending.length > 1) {
+                final closes = pending.where((e) => e.$1.startsWith('close:')).length;
+                final alertsN = pending.length - closes;
+                final parts = <String>[
+                  if (closes > 0) '$closes position${closes == 1 ? '' : 's'} closed',
+                  if (alertsN > 0) '$alertsN price alert${alertsN == 1 ? '' : 's'}',
+                ];
+                await _notify(
+                  900,
+                  'Sona: while you were away',
+                  '${parts.join(' · ')} - tap to view',
+                );
+              } else {
+                for (final e in pending) {
+                  await _notify(e.$2, e.$3, e.$4);
+                }
+              }
+              for (final e in pending) {
+                await notifiedAdd(prefs, e.$1);
+              }
+            }
+          """,
+          """  // Flush the queued SL/TP hits one by one - there is no summary form any
+            // more, because a summary is not one of the two allowed events. Every
+            // event is marked notified so nothing repeats.
+            for (final e in pending) {
+              await _notify(e.$2, e.$3, e.$4);
+              await notifiedAdd(prefs, e.$1);
+            }
+          """)
+
+          # channel description mentions price alerts
+          edit('lib/notifications.dart',
+          """      'Sona alerts',
+                description: 'TP/SL hits and price alerts',
+          """,
+          """      'Sona alerts',
+                description: 'Stop Loss and Take Profit hits',
+          """)
+          edit('lib/notifications.dart',
+          """        'Sona alerts',
+                  channelDescription: 'TP/SL hits and price alerts',
+          """,
+          """        'Sona alerts',
+                  channelDescription: 'Stop Loss and Take Profit hits',
+          """)
+
+          # ---------------------------------------------------------------- main.dart
+          edit('lib/main.dart',
+          """        // Also post a real system notification: otherwise an alert that
+                  // fires while the app is open is banner-only AND marked triggered,
+                  // so the background worker never notifies for it either.
+                  showForegroundNotification(
+                    'Sona: price alert',
+                    'XAU/USD ${a.above ? "rose above" : "fell below"} ${a.level} (now ${price!.toStringAsFixed(2)})',
+                  );
+          """,
+          """        // In-app only since 24 Dec 2026: a price alert is not a TP or SL
+                  // hit, so it shows the banner and posts no system notification.
+          """)
+
+          # ---------------------------------------------------------------- auto_trade.dart
+          edit('lib/auto_trade.dart',
+          """      await showForegroundNotification('Sona AI skipped a trade', msg);
+          """,
+          """      // In-app only: an AI skip is not a SL/TP hit (24 Dec 2026).
+          """)
+          edit('lib/auto_trade.dart',
+          """    await showForegroundNotification('Sona AI traded', msg);
+          """,
+          """    // In-app only: the AiLog entry above carries it; the tray carries
+              // SL/TP hits only (24 Dec 2026).
+          """)
+          edit('lib/auto_trade.dart',
+          """    await showForegroundNotification('Sona AI paused', reason);
+          """,
+          """    // In-app only: a pause is a status message, not a SL/TP hit.
+          """)
+          edit('lib/auto_trade.dart',
+          """import 'notifications.dart';
+          """,
+          """""")
+
+          # ---------------------------------------------------------------- main_stats_ai.dart
+          edit('lib/main_stats_ai.dart',
+          """    await showForegroundNotification('Sona AI traded', msg);
+          """,
+          """    // In-app only: the tray carries SL/TP hits only (24 Dec 2026).
+          """)
+
+          # ---------------------------------------------------------------- pubspec
+          edit('pubspec.yaml', 'version: 1.2.61+163', 'version: 1.2.62+164')
+
+          # ---------------------------------------------------------------- tests
+          edit('test/close_notification_test.dart',
+          """  test('the useless fallback notification is gone', () {
+              final source = File('lib/notifications.dart').readAsStringSync();
+              expect(source, isNot(contains('refresh history')));
+              expect(source, isNot(contains('Sona: position closed')));
+              // The in-app history entry for a close is kept even when there is no
+              // fill price to report.
+              expect(source, contains("NotificationLog.add(\\n            'Position closed',"));
+            });
+          """,
+          """  test('a close with no TP/SL reason posts nothing', () {
+              final source = File('lib/notifications.dart').readAsStringSync();
+              expect(source, isNot(contains('refresh history')));
+              expect(source, isNot(contains('Sona: position closed')));
+              // 24 Dec 2026: only SL/TP hits notify. A close with no fill price, or a
+              // non-TP/SL reason, is marked notified and never posts.
+              expect(source, isNot(contains("'Position closed'")));
+              expect(source, contains('if (hitTitle == null) {'));
+            });
+          """)
+
+          edit('test/close_notification_test.dart',
+          """// His report on v1.2.60 (23 Dec 2026): a generic "Sona: position closed -
+          // closed; refresh history for the recorded fill and reason" notification fired
+          // alongside the real TP/SL ones and said nothing useful. One notification per
+          // close, naming the actual reason with the fill price and the P/L.
+          """,
+          """// His report on v1.2.60 (23 Dec 2026): a generic "Sona: position closed -
+          // closed; refresh history for the recorded fill and reason" notification fired
+          // alongside the real TP/SL ones and said nothing useful. The close line now
+          // names the actual reason with the fill price and the P/L - and since 1.2.62
+          // (24 Dec 2026) only a TP or SL hit posts one at all.
+          """)
+
+          files = {}
+          for path, old, new in EDITS:
+              p = ROOT / path
+              text = files.get(path) or p.read_text()
+              count = text.count(old)
+              if count != 1:
+                  raise SystemExit('ABORT %s: anchor matched %d times' % (path, count))
+              files[path] = text.replace(old, new)
+          for path, text in files.items():
+              (ROOT / path).write_text(text)
+          print('patched:', ', '.join(sorted(files)))
+
+          PATCH
+          cat > test/notification_tray_policy_test.dart <<'TESTFILE'
+          import 'dart:io';
+
+          import 'package:flutter_test/flutter_test.dart';
+          import 'package:sona/notifications.dart';
+
+          // His ask, 24 Dec 2026: too many notifications. Only a Stop Loss hit and a
+          // Take Profit hit may post a system notification. Signal alerts, entry
+          // suggestions, AI trade/skip/pause messages, daily counts, price alerts,
+          // catch-up summaries and every other status notice stay out of the tray.
+          void main() {
+            test('only the two allowed titles pass the tray gate', () {
+              expect(isTrayNotification('Stop Loss Hit'), isTrue);
+              expect(isTrayNotification('Take Profit'), isTrue);
+              for (final title in [
+                'Sona: price alert',
+                'Sona AI traded',
+                'Sona AI skipped a trade',
+                'Sona AI paused',
+                'Position closed',
+                'Sona: while you were away',
+                'Sona device checks',
+              ]) {
+                expect(isTrayNotification(title), isFalse, reason: title);
+              }
+              expect(kTrayNotificationTitles.length, 2);
+              expect(kTrayNotificationTitles, contains('Stop Loss Hit'));
+              expect(kTrayNotificationTitles, contains('Take Profit'));
+            });
+
+            test('the gate sits in the single notify funnel', () {
+              final source = File('lib/notifications.dart').readAsStringSync();
+              final start = source.indexOf('Future<void> _notify(');
+              expect(start, greaterThan(-1));
+              final funnel = source.substring(start);
+              final showAt = funnel.indexOf('await _fln.show(');
+              expect(showAt, greaterThan(-1));
+              expect(
+                funnel.substring(0, showAt),
+                contains('if (!isTrayNotification(title)) return;'),
+              );
+              // The old extra notification kinds are gone from the worker.
+              expect(source, isNot(contains('Sona: price alert')));
+              expect(source, isNot(contains('while you were away')));
+            });
+
+            test('only the two TP/SL hit call sites post from the app', () {
+              for (final path in [
+                'lib/auto_trade.dart',
+                'lib/main_stats_ai.dart',
+                'lib/main.dart',
+              ]) {
+                final src = File(path).readAsStringSync();
+                final calls = 'showForegroundNotification('.allMatches(src).length;
+                expect(calls, path == 'lib/main.dart' ? 2 : 0, reason: path);
+              }
+              final main = File('lib/main.dart').readAsStringSync();
+              expect(
+                main,
+                contains("reason == 'TP hit' ? 'Take Profit' : 'Stop Loss Hit'"),
+              );
+              expect(main, isNot(contains('Sona: price alert')));
+            });
+          }
+          TESTFILE
+          git config user.email "actions@github.com"
+          git config user.name "github-actions[bot]"
+          git add -A
+          git commit -m "Sona 1.2.62: only Stop Loss Hit and Take Profit post a notification [skip ci]"
+          git push origin HEAD:relay/1.2.62
+      - run: flutter pub get
+      - name: Full test suite
+        run: |
+          set -o pipefail
+          flutter test 2>&1 | tee /tmp/test.log
+      - name: Publish the test log so failures can be read
+        if: always()
+        run: |
+          set -uo pipefail
+          git config user.email "actions@github.com"
+          git config user.name "github-actions[bot]"
+          git checkout -B ci/testlog-1262
+          mkdir -p ci
+          cp /tmp/test.log ci/test-1262.log || echo "test log missing"
+          git add -A
+          git commit -m "Sona 1.2.62 test log" || true
+          git push -f origin HEAD:ci/testlog-1262 || true
+      - run: flutter build apk --release --target-platform android-arm64
+      - run: mv build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/Sona.apk
+      - name: Verify APK identity, certificate and version
+        run: |
+          APK="build/app/outputs/flutter-apk/Sona.apk"
+          SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)"
+          "$SIGNER" verify --verbose --print-certs "$APK" | tee /tmp/certificate.txt
+          grep -Fx "Number of signers: 1" /tmp/certificate.txt
+          CERT_SHA="$(awk '/certificate SHA-256 digest:/ {print $NF}' /tmp/certificate.txt | sort -u)"
+          test "$CERT_SHA" = "54cfa6b82110b0d377f1f93fd767e08bb93a97362996637cecdb9208858f24e0"
+          "$AAPT" dump badging "$APK" | tee /tmp/badging.txt
+          grep -F "versionCode='164' versionName='1.2.62'" /tmp/badging.txt
+          grep -F "application-label:'Sona'" /tmp/badging.txt
+          "$AAPT" dump resources "$APK" | grep -qi "ic_stat_sona" || (echo "status icon missing from resources" && exit 1)
+          sha256sum "$APK"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sona-apk-1262
+          path: build/app/outputs/flutter-apk/Sona.apk
+          retention-days: 3
+      - name: Publish the in-app update release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          NOTES=$(cat <<'NOTES'
+          What's new in 1.2.62
+
+          - Only two notifications now: Stop Loss Hit and Take Profit.
+          - Everything else is silent: no AI trade, skip or pause alerts, no price-alert pop-ups, no daily counts, no summary or status notifications.
+          - Price alerts and AI messages still show inside the app.
+          - Trading logic and signals are unchanged.
+          NOTES
+          )
+          gh release create v1.2.62 "build/app/outputs/flutter-apk/Sona.apk" \
+            --target "$GITHUB_SHA" \
+            --title "Sona v1.2.62 - notifications only for Stop Loss and Take Profit" \
+            --latest --notes "$NOTES"
+  relay:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sona-apk-1262
+          path: apk
+      - name: Hash and hand over to a no-sign-in host
+        run: |
+          set -uo pipefail
+          ls -la apk
+          sha256sum apk/Sona.apk || true
+          cp apk/Sona.apk /tmp/Sona.apk
+          curl -sS --max-time 300 -F "file=@/tmp/Sona.apk" https://upload.gofile.io/uploadfile | tee /tmp/gofile.json
+          echo
