@@ -1,0 +1,150 @@
+name: Sona captures v3
+on:
+  push:
+    branches: [shots/1.2.65c]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      TZ: Asia/Kolkata
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the 1.2.65 x64 build
+        uses: actions/download-artifact@v4
+        with:
+          name: sona-x64-1265
+          run-id: 51530866789
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/apk
+      - name: Fetch the 1.2.63 build for the before shot
+        uses: actions/download-artifact@v4
+        with:
+          name: sona-x64-1263
+          run-id: 51526399544
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/before
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Screenshots
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            set -x
+            mkdir -p /tmp/shots
+            PKG=com.ambi.gold_paper_trading
+            DIAG=/tmp/shots/diag.txt
+            echo "start $(date -u)" > $DIAG
+            adb devices >> $DIAG 2>&1
+            ls -la /tmp/apk /tmp/before >> $DIAG 2>&1
+            cat > /tmp/tap.py <<'PY'
+            import re
+            import sys
+            import xml.etree.ElementTree as ET
+            want = sys.argv[1].lower()
+            tree = ET.parse('/tmp/ui.xml')
+            for node in tree.iter('node'):
+                label = ((node.get('text') or '') + ' ' + (node.get('content-desc') or '')).strip()
+                if want in label.lower():
+                    m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', node.get('bounds') or '')
+                    if m:
+                        x1, y1, x2, y2 = map(int, m.groups())
+                        print((x1 + x2) // 2, (y1 + y2) // 2)
+                        break
+            PY
+            tap_text() {
+              adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+              adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || true
+              XY=$(python3 /tmp/tap.py "$1" 2>>$DIAG || true)
+              echo "tap [$1] -> [$XY]" >> $DIAG
+              if [ -n "$XY" ]; then adb shell input tap $XY >> $DIAG 2>&1 || true; fi
+              sleep 2
+            }
+            shot() {
+              adb exec-out screencap -p > "/tmp/shots/$1" || true
+              echo "shot $1 $(stat -c%s /tmp/shots/$1 2>/dev/null || echo missing)" >> $DIAG
+            }
+
+            adb shell wm dismiss-keyguard || true
+
+            echo "=== 0. before: published 1.2.63, History" >> $DIAG
+            adb install -r /tmp/before/sona-x64-release.apk >> $DIAG 2>&1 || echo "install before failed" >> $DIAG
+            adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
+            adb shell am start -n $PKG/.MainActivity >> $DIAG 2>&1 || true
+            sleep 35
+            shot 30-before-home.png
+            tap_text "Portfolio"
+            shot 31-before-portfolio.png
+            tap_text "History"
+            shot 32-before-history.png
+            adb uninstall $PKG >> $DIAG 2>&1 || true
+            sleep 3
+
+            echo "=== 1. after: 1.2.65, same screens" >> $DIAG
+            adb install -r /tmp/apk/sona-x64-release.apk >> $DIAG 2>&1 || echo "install after failed" >> $DIAG
+            adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
+            adb shell am start -n $PKG/.MainActivity >> $DIAG 2>&1 || true
+            sleep 35
+            shot 40-home.png
+            tap_text "Portfolio"
+            shot 41-portfolio.png
+            tap_text "History"
+            shot 42-history.png
+            adb shell uiautomator dump /sdcard/ui2.xml >/dev/null 2>&1 || true
+            adb pull /sdcard/ui2.xml /tmp/shots/ui-history.xml >/dev/null 2>&1 || true
+
+            echo "=== 2. small phone width (320dp)" >> $DIAG
+            adb shell wm size 640x1280 >> $DIAG 2>&1 || true
+            adb shell wm density 320 >> $DIAG 2>&1 || true
+            sleep 8
+            shot 43-history-small.png
+            tap_text "Portfolio"
+            shot 44-portfolio-small.png
+            adb shell wm size reset >> $DIAG 2>&1 || true
+            adb shell wm density reset >> $DIAG 2>&1 || true
+            sleep 6
+            adb uninstall $PKG >> $DIAG 2>&1 || true
+            sleep 3
+
+            echo "=== 3. notifications through the app's own code" >> $DIAG
+            adb install -r /tmp/apk/sona-x64-probe.apk >> $DIAG 2>&1 || echo "install probe failed" >> $DIAG
+            adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
+            adb logcat -c || true
+            adb shell am start -n $PKG/.MainActivity >> $DIAG 2>&1 || true
+            sleep 40
+            adb logcat -d > /tmp/shots/probe-logcat.txt || true
+            grep -a "sona-probe" /tmp/shots/probe-logcat.txt >> $DIAG 2>&1 || true
+            adb shell dumpsys notification --noredact > /tmp/shots/dumpsys-probe.txt || true
+            adb shell cmd statusbar expand-notifications || true
+            sleep 4
+            shot 20-probe-shade.png
+            adb shell cmd statusbar collapse || true
+            adb shell input keyevent KEYCODE_HOME || true
+            sleep 3
+            shot 21-probe-statusbar.png
+            grep -c "pkg=$PKG" /tmp/shots/dumpsys-probe.txt >> $DIAG 2>&1 || true
+            ls -la /tmp/shots >> $DIAG 2>&1
+            echo "done $(date -u)" >> $DIAG
+            cat $DIAG
+      - name: Commit the screenshots to a scratch branch
+        if: always()
+        run: |
+          set -uo pipefail
+          git config user.email "actions@github.com"
+          git config user.name "github-actions[bot]"
+          git checkout -B captures/1.2.65
+          mkdir -p ci/captures
+          cp -v /tmp/shots/* ci/captures/ || true
+          git add -A
+          git commit -m "Sona captures" || true
+          git push -f origin HEAD:captures/1.2.65 || echo "push failed"
