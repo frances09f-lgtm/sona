@@ -1,0 +1,7 @@
+
+::group::✅ Passing tests
+✅ a real FVG signal, with entry, stop and 1:2 target
+::endgroup::
+
+🎉 1 test passed.
+capture exit=0

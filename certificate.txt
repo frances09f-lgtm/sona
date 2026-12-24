@@ -1,0 +1,18 @@
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v3.2 scheme (APK Signature Scheme v3.2): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+V2 Signer: certificate DN: CN=Oro, OU=Personal, O=Abhijeet Ambi, L=Pune, ST=Maharashtra, C=IN
+V2 Signer: certificate SHA-256 digest: 54cfa6b82110b0d377f1f93fd767e08bb93a97362996637cecdb9208858f24e0
+V2 Signer: certificate SHA-1 digest: 070cbe946cefe266a6022905288125f2fc96aa95
+V2 Signer: certificate MD5 digest: 434bc3e6309e5fbc1f1de97448070699
+V2 Signer: key algorithm: RSA
+V2 Signer: key size (bits): 2048
+V2 Signer: public key SHA-256 digest: cfbbc1888288e2e2ce6ced573df01b33a62a699667dde9007803c214961ad14c
+V2 Signer: public key SHA-1 digest: 7032b4538ef1e8ae885f6cccc778b0650cd5d168
+V2 Signer: public key MD5 digest: 0252208ca1386d79230b4427efbe71ae
