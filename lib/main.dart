@@ -20,6 +20,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'orion.dart';
+import 'text_scale.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show MethodChannel;
@@ -1405,6 +1406,16 @@ class SonaApp extends StatelessWidget {
       title: 'Sona',
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
+      // His ask, 24 Dec 2026: all text a bit smaller, consistently. One
+      // scaler at the root covers every screen and keeps the system's own
+      // text-size setting underneath it.
+      builder: (context, child) {
+        final mq = MediaQuery.of(context);
+        return MediaQuery(
+          data: mq.copyWith(textScaler: SonaTextScale(mq.textScaler)),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       home: const Root(),
     );
   }
