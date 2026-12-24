@@ -44,8 +44,12 @@ jobs:
           set -euo pipefail
           ls -l design/exports
           rm -rf /tmp/icons /tmp/splash
-          unzip -q -o design/exports/sona_launcher_export_coin-02de1fb7.zip -d /tmp/icons
-          unzip -q -o design/exports/sona_splash_export-70504834.zip -d /tmp/splash
+          ICON=$(ls design/exports/*icon*.zip | head -1)
+          SPLASH=$(ls design/exports/*splash*.zip | head -1)
+          echo "icon=$ICON splash=$SPLASH"
+          unzip -q -o "$ICON" -d /tmp/icons
+          unzip -q -o "$SPLASH" -d /tmp/splash
+          ls /tmp/icons /tmp/splash
           RES=android/app/src/main/res
           for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
             mkdir -p "$RES/mipmap-$d" "$RES/drawable-$d"
