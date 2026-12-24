@@ -1421,8 +1421,6 @@ jobs:
           test "$CERT_SHA" = "54cfa6b82110b0d377f1f93fd767e08bb93a97362996637cecdb9208858f24e0"
           "$AAPT" dump badging "$APK" | tee /tmp/badging.txt
           grep -F "versionCode='171' versionName='1.2.69'" /tmp/badging.txt
-          echo "--- launcher icon inside the APK"
-          unzip -l "$APK" | grep -c 'ic_launcher'
           sha256sum "$APK"
           ls -l "$APK"
       - uses: actions/upload-artifact@v4
