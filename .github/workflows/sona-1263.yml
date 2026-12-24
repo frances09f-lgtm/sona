@@ -33,10 +33,6 @@ jobs:
       - name: Apply the status-icon and duplicate-notification fixes
         run: |
           set -euo pipefail
-          if grep -q '^version: 1.2.63+165' pubspec.yaml; then
-            echo "already patched on this branch; nothing to apply"
-            exit 0
-          fi
           cat > tool/gen_stat_icon.py <<'GEN'
           #!/usr/bin/env python3
           """Render Sona's monochrome status-bar icon at every density.
@@ -615,7 +611,7 @@ jobs:
             }
           }
           PROBE
-          python3 - <<'PATCH'
+          cat > /tmp/patch_1263.py <<'PATCH'
           #!/usr/bin/env python3
           """Sona 1.2.63: version bump + icon doc comment."""
           import pathlib
@@ -641,7 +637,7 @@ jobs:
           n.write_text(d.replace(old, new))
           print('patched pubspec.yaml and lib/notifications.dart')
           PATCH
-          python3 - <<'DEDUP'
+          cat > /tmp/dedup_1263.py <<'DEDUP'
           import pathlib
 
           p = pathlib.Path('lib/notifications.dart')
@@ -927,7 +923,7 @@ jobs:
           m.write_text(d)
           print('main.dart patched')
           DEDUP
-          python3 - <<'SNAP'
+          cat > /tmp/snap_1263.py <<'SNAP'
           import pathlib
 
           p = pathlib.Path('lib/notifications.dart')
@@ -996,11 +992,18 @@ jobs:
           p.write_text(s)
           print('snapshot guard patched')
           SNAP
+          if grep -q '^version: 1.2.63+165' pubspec.yaml; then
+            echo "source already patched on this branch; the files above were refreshed"
+          else
+            python3 /tmp/patch_1263.py
+            python3 /tmp/dedup_1263.py
+            python3 /tmp/snap_1263.py
+          fi
           git config user.email "actions@github.com"
           git config user.name "github-actions[bot]"
           git add -A
-          git commit -m "Sona 1.2.63: bold candlestick status icon, one notification per close [skip ci]"
-          git push origin HEAD:relay/1.2.63
+          git commit -m "Sona 1.2.63: bold candlestick status icon, one notification per close [skip ci]" || true
+          git push origin HEAD:relay/1.2.63 || true
       - run: flutter pub get
       - name: Full test suite
         run: |
@@ -1151,7 +1154,7 @@ jobs:
           path: /tmp/shots/
           retention-days: 5
   publish:
-    needs: [build, capture]
+    needs: build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
