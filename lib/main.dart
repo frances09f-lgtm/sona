@@ -1083,10 +1083,21 @@ class AppState extends ChangeNotifier {
       accountRevision++;
       await _persistDemo();
       notifyListeners();
-      if (reason == 'TP hit' || reason == 'SL hit') {
+      // One close, one notification: claim it before posting so the
+      // background worker cannot report the same close again (his report,
+      // 24 Dec 2026: one TP close, two notifications).
+      final claimed =
+          prefs == null || await claimCloseNotification(prefs!, id, reason);
+      if (claimed && (reason == 'TP hit' || reason == 'SL hit')) {
         showForegroundNotification(
           reason == 'TP hit' ? 'Take Profit' : 'Stop Loss Hit',
-          '${t['direction'] == 'buy' ? 'Buy' : 'Sell'} XAU/USD closed at ${px.toStringAsFixed(2)} · P/L ${money(pnl, sign: true)}',
+          closeNotificationText(
+            direction: t['direction'] == 'buy' ? 'Buy' : 'Sell',
+            qty: 'x${(t['qty'] as num?)?.toStringAsFixed(2) ?? '?'}',
+            fill: px,
+            pnl: pnl,
+            reason: reason,
+          ),
         );
       }
       return 'closed:${money(pnl, sign: true)}';
@@ -1125,7 +1136,8 @@ class AppState extends ChangeNotifier {
       UsageReporter.report('trade_closed', {'src': 'manual'});
       closing.remove(id);
       // Dedupe with the background worker: it must not re-notify this close.
-      if (prefs != null) await notifiedAdd(prefs!, 'close:$id');
+      final claimed =
+          prefs == null || await claimCloseNotification(prefs!, id, reason);
       await paperRefresh();
       final pnl = (r is Map && r['pnl'] != null)
           ? (r['pnl'] as num).toDouble()
@@ -1133,13 +1145,16 @@ class AppState extends ChangeNotifier {
       // Auto TP/SL closes happen silently otherwise: no banner, and
       // paperRefresh() syncs the worker's position set so the background
       // path never reports them either. Post a system notification.
-      if (reason == 'TP hit' || reason == 'SL hit') {
-        final dirLabel = t['direction'] == 'buy' ? 'Buy' : 'Sell';
-        final q = (t['qty'] as num?)?.toDouble();
-        final pnlTxt = pnl != null ? ' · P/L ${money(pnl, sign: true)}' : '';
+      if (claimed && (reason == 'TP hit' || reason == 'SL hit')) {
         showForegroundNotification(
           reason == 'TP hit' ? 'Take Profit' : 'Stop Loss Hit',
-          '$dirLabel XAU/USD x${q?.toStringAsFixed(2) ?? '?'} closed at ${px.toStringAsFixed(2)}$pnlTxt',
+          closeNotificationText(
+            direction: t['direction'] == 'buy' ? 'Buy' : 'Sell',
+            qty: 'x${(t['qty'] as num?)?.toStringAsFixed(2) ?? '?'}',
+            fill: px,
+            pnl: pnl,
+            reason: reason,
+          ),
         );
       }
       return pnl != null ? 'closed:${money(pnl, sign: true)}' : 'closed';

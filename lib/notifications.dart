@@ -18,6 +18,7 @@ import 'market_data/models.dart';
 /// last-seen open positions and untriggered price alerts stored in
 /// SharedPreferences, then posts system notifications.
 import 'dart:convert';
+import 'dart:math';
 
 import 'usage_reporter.dart';
 import 'signal_pass.dart';
@@ -55,28 +56,135 @@ bool notifiedHas(SharedPreferences prefs, String key) {
   }
 }
 
-Future<void> notifiedAdd(SharedPreferences prefs, String key) async {
+String? _notifiedGet(SharedPreferences prefs, String key) {
+  try {
+    final raw = prefs.getString('tj_notified');
+    if (raw == null) return null;
+    final v = (jsonDecode(raw) as Map)[key];
+    return v?.toString();
+  } catch (_) {
+    return null;
+  }
+}
+
+Future<void> _notifiedPut(
+  SharedPreferences prefs,
+  String key,
+  String value,
+) async {
   try {
     final raw = prefs.getString('tj_notified');
     final map = <String, dynamic>{
       if (raw != null) ...Map<String, dynamic>.from(jsonDecode(raw) as Map),
     };
-    map[key] = DateTime.now().toIso8601String();
+    map[key] = value;
     final cutoff = DateTime.now().subtract(const Duration(days: 7));
     map.removeWhere((_, v) {
-      final t = DateTime.tryParse(v?.toString() ?? '');
+      final raw = v?.toString() ?? '';
+      final t = DateTime.tryParse(raw.split('#').first);
       return t == null || t.isBefore(cutoff);
     });
     await prefs.setString('tj_notified', jsonEncode(map));
   } catch (_) {}
 }
 
+Future<void> notifiedAdd(SharedPreferences prefs, String key) async {
+  await _notifiedPut(prefs, key, DateTime.now().toIso8601String());
+}
+
+/// The event part of a close's dedupe key: one close, one notification.
+String closeEventOf(String? reason) {
+  final r = (reason ?? '').trim().toLowerCase();
+  if (r == 'tp hit') return 'tp';
+  if (r == 'sl hit') return 'sl';
+  return 'close';
+}
+
+/// Same-isolate guard: two call sites firing back to back for the same
+/// trade cannot both post.
+final Map<String, DateTime> _recentCloseClaims = <String, DateTime>{};
+final Random _claimRandom = Random();
+
+/// Claim the right to report one close. True only for the caller that owns
+/// the notification.
+///
+/// Both the app (a TP/SL it sees while open) and the background worker (a
+/// close it discovers) ask here before posting, so a single close reaches
+/// the tray once. The claim is written to shared preferences for the other
+/// isolate, and the caller re-reads it after a reload: whoever's nonce is
+/// stored owns the notification.
+///
+/// His report 24 Dec 2026: one take-profit close produced two
+/// notifications five minutes apart, because the app-side close never
+/// recorded that it had already told him and the worker reported it again.
+Future<bool> claimCloseNotification(
+  SharedPreferences prefs,
+  String tradeId,
+  String? reason, {
+  Duration guard = const Duration(seconds: 8),
+}) async {
+  final id = tradeId.trim();
+  if (id.isEmpty) return true;
+  final key = 'close:$id:${closeEventOf(reason)}';
+  final now = DateTime.now();
+  final last = _recentCloseClaims[key];
+  _recentCloseClaims.removeWhere((_, t) => now.difference(t) > guard);
+  if (last != null && now.difference(last) < guard) return false;
+  _recentCloseClaims[key] = now;
+  final nonce = '${now.toIso8601String()}#${_claimRandom.nextInt(1 << 32)}';
+  try {
+    await prefs.reload();
+  } catch (_) {}
+  // The legacy key covers a close an older build already reported.
+  if (notifiedHas(prefs, key) || notifiedHas(prefs, 'close:$id')) return false;
+  await _notifiedPut(prefs, key, nonce);
+  await _notifiedPut(prefs, 'close:$id', nonce);
+  try {
+    await prefs.reload();
+  } catch (_) {}
+  final stored = _notifiedGet(prefs, key);
+  return stored == null || stored == nonce;
+}
+
+/// Whether the background worker may treat a snapshot entry as a position
+/// that has just closed.
+///
+/// Only an entry that was OPEN in the last snapshot can have closed since,
+/// and only if the current account was readable at all. Without this, a
+/// closed entry the app itself wrote into the snapshot looked like a fresh
+/// close (his report 24 Dec 2026: a "Take Profit" notification five minutes
+/// after the app had already reported that close), and an unreadable
+/// account looked like every position closing at once.
+bool shouldReportSnapshotClose({
+  required Map<String, dynamic> snapshot,
+  required bool stillOpen,
+  required bool accountReadable,
+  required bool alreadyReported,
+}) {
+  if (!accountReadable) return false;
+  if (alreadyReported) return false;
+  if (stillOpen) return false;
+  return (snapshot['status'] as String? ?? 'open') == 'open';
+}
+
+/// Mark a close as handled without posting anything (a manual close, or one
+/// with no fill price to report). Keeps the worker from reporting it later.
+Future<void> markCloseNotified(
+  SharedPreferences prefs,
+  String tradeId,
+  String? reason,
+) async {
+  await claimCloseNotification(prefs, tradeId, reason);
+}
+
 Future<void> _initPlugin() async {
   const init = InitializationSettings(
     // Status-bar small icon: the monochrome candlestick silhouette
-    // (drawable/ic_stat_sona). The launcher icon is a coloured square and
-    // looks like a white blob in the status bar - that was the bad icon he
-    // reported on v1.2.60.
+    // (drawable/ic_stat_sona, generated by tool/gen_stat_icon.py). Android
+    // draws a small icon from its alpha channel alone, so the coloured
+    // launcher icon came out as a white/grey blob - the bad icon he reported
+    // on v1.2.60. 1.2.63 replaced the three thin candles with one bold candle
+    // that still reads as a candle at 24dp.
     android: AndroidInitializationSettings('ic_stat_sona'),
   );
   await _fln.initialize(init);
@@ -354,18 +462,24 @@ Future<void> _bgCheck() async {
         quote.ts.millisecondsSinceEpoch,
       );
       if (res == null) continue; // failed - retry next cycle, no notification
-      closedIds.add(p['id'].toString());
-      final closeKey = 'close:${p['id']}';
-      if (notifiedHas(prefs, closeKey)) continue; // app already told him
+      final closedId = p['id'].toString();
+      closedIds.add(closedId);
+      // One close, one notification: the app may have reported this close
+      // while it was open, in which case this worker stays quiet.
+      if (!await claimCloseNotification(prefs, closedId, why)) continue;
+      final closeKey = 'close:$closedId';
       final pnl = (res['pnl'] as num?)?.toDouble();
-      final pnlTxt = pnl != null
-          ? ' · P/L ${pnl >= 0 ? '+' : ''}${pnl.toStringAsFixed(2)}'
-          : '';
       pending.add((
         closeKey,
         nid++,
         '$label',
-        '${buy ? 'Buy' : 'Sell'} XAU/USD ${_qty(p)} closed at ${mark.toStringAsFixed(2)}$pnlTxt',
+        closeNotificationText(
+          direction: buy ? 'Buy' : 'Sell',
+          qty: _qty(p),
+          fill: mark,
+          pnl: pnl,
+          reason: why,
+        ),
       ));
     }
     if (closedIds.isNotEmpty) {
@@ -379,6 +493,9 @@ Future<void> _bgCheck() async {
   if (prevRaw != null) {
     try {
       final prev = List<Map<String, dynamic>>.from(jsonDecode(prevRaw));
+      // An empty position list next to a non-empty snapshot means the
+      // account could not be read, not that everything closed at once.
+      final readable = !(positions.isEmpty && prev.isNotEmpty);
       final openIds = positions
           .where((p) => p['status'] == 'open')
           .map((p) => p['id'].toString())
@@ -390,19 +507,18 @@ Future<void> _bgCheck() async {
       };
       for (final p in prev) {
         final id = p['id'].toString();
-        if (openIds.contains(id)) continue;
-        if (closedIds.contains(id)) continue; // already notified above
+        if (!shouldReportSnapshotClose(
+          snapshot: p,
+          stillOpen: openIds.contains(id),
+          accountReadable: readable,
+          alreadyReported: closedIds.contains(id),
+        )) {
+          continue;
+        }
         final closeKey = 'close:$id';
-        if (notifiedHas(prefs, closeKey)) continue; // app already told him
         final dir = p['direction'] == 'buy' ? 'Buy' : 'Sell';
         final closed = closedById[id];
         final fill = (closed?['exit'] as num?)?.toDouble();
-        if (fill == null) {
-          // No fill price to report, so there is nothing worth a tray
-          // notification. Mark it so it never repeats.
-          await notifiedAdd(prefs, closeKey);
-          continue;
-        }
         final reason = (closed?['reason'] as String?)?.trim();
         // Only a TP or SL hit may post. A manual close, an AI exit or any
         // other reason is silent (24 Dec 2026).
@@ -411,10 +527,15 @@ Future<void> _bgCheck() async {
             : reason == 'SL hit'
             ? 'Stop Loss Hit'
             : null;
-        if (hitTitle == null) {
-          await notifiedAdd(prefs, closeKey);
+        if (fill == null || hitTitle == null) {
+          // Nothing worth a tray notification: mark the close so it never
+          // repeats, and let the app's own report stand if it made one.
+          await markCloseNotified(prefs, id, reason);
           continue;
         }
+        // One close, one notification, even when the app already reported
+        // it while it was open.
+        if (!await claimCloseNotification(prefs, id, reason)) continue;
         pending.add((
           closeKey,
           nid++,
