@@ -1,0 +1,444 @@
+name: Sona 1.2.66
+on:
+  push:
+    branches: [relay/1.2.66]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      TZ: Asia/Kolkata
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: relay/1.2.65
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.47.6"
+      - name: Restore signing keystore
+        run: |
+          echo "${{ secrets.ORO_KEYSTORE_BASE64 }}" | base64 -d > $RUNNER_TEMP/oro-release.jks
+          cat >> android/gradle.properties <<GP
+          ORO_KEYSTORE_FILE=$RUNNER_TEMP/oro-release.jks
+          ORO_KEYSTORE_PASSWORD=${{ secrets.ORO_KEYSTORE_PASSWORD }}
+          ORO_KEY_ALIAS=${{ secrets.ORO_KEY_ALIAS }}
+          ORO_KEY_PASSWORD=${{ secrets.ORO_KEY_PASSWORD }}
+          GP
+      - run: flutter pub get
+      - name: Write the capture test
+        run: |
+          cat > test/zz_scale_capture.dart <<'CAP'
+          // Visual capture of Sona's app-wide text size. Not a release gate: every
+          // test is a no-op unless CAPTURE=1, so the normal suite never depends on it.
+          import 'dart:io';
+
+          import 'package:flutter/material.dart';
+          import 'package:flutter_test/flutter_test.dart';
+          import 'package:sona/main.dart';
+          import 'package:sona/text_scale.dart';
+
+          import 'screens_test.dart' show loadFonts;
+
+          AppState captureState() {
+            final now = DateTime.now();
+            String ago(int h) => now.subtract(Duration(hours: h)).toIso8601String();
+            final app = AppState();
+            app.unlocked = true;
+            app.price = 4187.65;
+            app.bid = 4187.35;
+            app.ask = 4188.05;
+            app.priceAt = now.millisecondsSinceEpoch;
+            app.priceOk = true;
+            app.starting = 10000;
+            app.balance = 12345.67;
+            app.positions = <Map<String, dynamic>>[
+              {
+                'id': 'open-1',
+                'instrument': 'XAU/USD',
+                'direction': 'buy',
+                'entry': 4153.70,
+                'qty': 1.0,
+                'tp': 4187.65,
+                'sl': 4132.05,
+                'pnl': 33.95,
+                'exit': null,
+                'status': 'open',
+                'opened_at': ago(2),
+                'closed_at': null,
+                'reason': null,
+                'note': '',
+              },
+              {
+                'id': 'open-2',
+                'instrument': 'XAU/USD',
+                'direction': 'sell',
+                'entry': 4192.10,
+                'qty': 0.5,
+                'tp': 4160.00,
+                'sl': 4210.40,
+                'pnl': -12.20,
+                'exit': null,
+                'status': 'open',
+                'opened_at': ago(5),
+                'closed_at': null,
+                'reason': null,
+                'note': '',
+              },
+              for (var i = 0; i < 4; i++)
+                {
+                  'id': 'closed-$i',
+                  'instrument': 'XAU/USD',
+                  'direction': i.isEven ? 'buy' : 'sell',
+                  'entry': 4122.40 + i * 7.5,
+                  'exit': 4155.80 + i * 6.25,
+                  'qty': 1.0,
+                  'tp': 4155.80 + i * 6.25,
+                  'sl': 4108.10,
+                  'pnl': i.isEven ? 33.40 : -18.75,
+                  'status': 'closed',
+                  'opened_at': ago(9 + i),
+                  'closed_at': ago(3 + i),
+                  'reason': i.isEven ? 'take_profit' : 'stop_loss',
+                  'note': '',
+                },
+            ];
+            return app;
+          }
+
+          Future<void> shoot(
+            WidgetTester t,
+            String name,
+            double width, {
+            bool history = false,
+          }) async {
+            final app = captureState();
+            t.view.physicalSize = Size(width * 2, 900 * 2);
+            t.view.devicePixelRatio = 2.0;
+            addTearDown(t.view.reset);
+            // An overflowing row still renders; we want the pixels, not a gate.
+            final previous = FlutterError.onError;
+            FlutterError.onError = (details) {
+              if (!details.exceptionAsString().contains('overflow')) {
+                previous?.call(details);
+              }
+            };
+            addTearDown(() => FlutterError.onError = previous);
+            await t.pumpWidget(
+              MaterialApp(
+                debugShowCheckedModeBanner: false,
+                theme: buildAppTheme(),
+                builder: (context, child) => MediaQuery(
+                  data: MediaQuery.of(context).copyWith(textScaler: SonaTextScale(TextScaler.linear(1.3))),
+                  child: child!,
+                ),
+                home: Scaffold(body: SafeArea(child: PositionsTab(app: app))),
+              ),
+            );
+            await t.pump();
+            await t.pump(const Duration(milliseconds: 300));
+            if (history) {
+              await t.ensureVisible(find.text('History'));
+              await t.tap(find.text('History'));
+              await t.pump(const Duration(milliseconds: 400));
+            }
+            await expectLater(
+              find.byType(MaterialApp),
+              matchesGoldenFile('goldens/$name.png'),
+            );
+          }
+
+          void main() {
+            final capture = Platform.environment['CAPTURE'] == '1';
+            setUpAll(() async {
+              if (!capture) return;
+              await loadFonts();
+            });
+
+            testWidgets('history 412', (t) async {
+              if (!capture) return;
+              await shoot(t, 'hist-412', 412, history: true);
+            });
+            testWidgets('history 360', (t) async {
+              if (!capture) return;
+              await shoot(t, 'hist-360', 360, history: true);
+            });
+            testWidgets('history 320', (t) async {
+              if (!capture) return;
+              await shoot(t, 'hist-320', 320, history: true);
+            });
+            testWidgets('open positions 412', (t) async {
+              if (!capture) return;
+              await shoot(t, 'pos-412', 412);
+            });
+          }
+          CAP
+      - name: Capture v1.2.65 text sizes
+        run: |
+          mkdir -p /tmp/caps
+          CAPTURE=1 flutter test test/zz_scale_capture.dart --update-goldens > /tmp/caps/before-test.log 2>&1
+          echo "before exit=$?" >> /tmp/caps/status.txt
+          tail -20 /tmp/caps/before-test.log
+          for f in test/goldens/hist-*.png test/goldens/pos-*.png; do
+            [ -e "$f" ] && cp "$f" "/tmp/caps/before-$(basename "$f")"
+          done
+          ls -l /tmp/caps
+          exit 0
+      - name: Apply the 30 percent text change
+        run: |
+          set -euo pipefail
+          cat > lib/text_scale.dart <<'SCALE'
+          import 'package:flutter/widgets.dart';
+
+          /// Sona's app-wide text scale.
+          ///
+          /// His ask, 24 Dec 2026: all the text in Sona a bit smaller, consistently,
+          /// with the largest text coming down more than the small grey labels so the
+          /// hierarchy still reads and nothing becomes unreadable at arm's length.
+          ///
+          /// One scaler at the root does the whole app: every TextStyle, theme style
+          /// and default style goes through it, so no screen is left out and no
+          /// layout gets a hand-edited font size. The system's own text-size setting
+          /// is kept and scaled on top, so accessibility settings still work.
+          ///
+          ///   fontSize 12 and below  -> 16% smaller (small grey labels, chips)
+          ///   fontSize 16 and above  -> 30% smaller (titles, body text, numbers)
+          ///   in between             -> linear blend
+          ///
+          /// His follow-ups the same day: 20% was still not enough, so numbers, titles
+          /// and body text now come down 30% while the small grey labels stop at 16%
+          /// so they stay readable at arm's length instead of shrinking into the floor.
+          class SonaTextScale extends TextScaler {
+            const SonaTextScale(this.base);
+
+            /// The scale the platform asked for, applied first.
+            final TextScaler base;
+
+            static const double smallFrom = 12;
+            static const double bodyFrom = 16;
+            static const double largeFrom = 26;
+            static const double smallFactor = 0.84;
+            static const double bodyFactor = 0.70;
+            static const double largeFactor = 0.70;
+
+            /// The factor Sona applies to a font size, before the system scale.
+            static double factorFor(double fontSize) {
+              if (!fontSize.isFinite || fontSize <= 0) return 1;
+              if (fontSize <= smallFrom) return smallFactor;
+              if (fontSize >= largeFrom) return largeFactor;
+              if (fontSize <= bodyFrom) {
+                final t = (fontSize - smallFrom) / (bodyFrom - smallFrom);
+                return smallFactor + (bodyFactor - smallFactor) * t;
+              }
+              final t = (fontSize - bodyFrom) / (largeFrom - bodyFrom);
+              return bodyFactor + (largeFactor - bodyFactor) * t;
+            }
+
+            @override
+            double scale(double fontSize) {
+              final scaled = base.scale(fontSize);
+              if (!fontSize.isFinite || fontSize <= 0) return scaled;
+              return scaled * factorFor(fontSize);
+            }
+
+            @override
+            @Deprecated(
+              'Use of textScaleFactor was deprecated in preparation for the upcoming '
+              'nonlinear text scaling support.',
+            )
+            double get textScaleFactor => factorFor(14) * base.textScaleFactor;
+
+            @override
+            bool operator ==(Object other) =>
+                other is SonaTextScale && other.base == base;
+
+            @override
+            int get hashCode => base.hashCode;
+
+            @override
+            String toString() => 'SonaTextScale($base)';
+          }
+          SCALE
+          cat > test/text_scale_test.dart <<'SCALETEST'
+          import 'dart:io';
+
+          import 'package:flutter/widgets.dart';
+          import 'package:flutter_test/flutter_test.dart';
+          import 'package:sona/text_scale.dart';
+
+          // His ask, 24 Dec 2026: 30% down on the numbers, titles and body text, with
+          // the small grey labels held near 16% so they stay readable.
+          void main() {
+            test('small labels stop at 16%, everything else takes the full 30%', () {
+              expect(SonaTextScale.factorFor(10), closeTo(0.84, 1e-9));
+              expect(SonaTextScale.factorFor(11), closeTo(0.84, 1e-9));
+              expect(SonaTextScale.factorFor(12), closeTo(0.84, 1e-9));
+              expect(SonaTextScale.factorFor(14), greaterThan(0.70));
+              expect(SonaTextScale.factorFor(14), lessThan(0.84));
+              expect(SonaTextScale.factorFor(16), closeTo(0.70, 1e-9));
+              expect(SonaTextScale.factorFor(26), closeTo(0.70, 1e-9));
+              expect(SonaTextScale.factorFor(34), closeTo(0.70, 1e-9));
+              expect(SonaTextScale.factorFor(50), closeTo(0.70, 1e-9));
+            });
+
+            test('a 12px label stays at least 10px, so it is still readable', () {
+              const scale = SonaTextScale(TextScaler.noScaling);
+              expect(scale.scale(12), closeTo(10.08, 1e-9));
+              expect(scale.scale(12), greaterThanOrEqualTo(10.0));
+            });
+
+            test('the scale never grows text and is monotonic', () {
+              var previous = 0.0;
+              for (var size = 1.0; size <= 60; size += 0.5) {
+                final scaled = const SonaTextScale(TextScaler.noScaling).scale(size);
+                expect(scaled, lessThanOrEqualTo(size), reason: 'size $size');
+                expect(scaled, greaterThan(previous), reason: 'size $size');
+                previous = scaled;
+              }
+            });
+
+            test('the system text-size setting still applies underneath', () {
+              const big = SonaTextScale(TextScaler.linear(1.3));
+              expect(big.scale(16), closeTo(16 * 1.3 * SonaTextScale.factorFor(16), 1e-9));
+              const normal = SonaTextScale(TextScaler.noScaling);
+              expect(normal.scale(12), closeTo(12 * 0.84, 1e-9));
+            });
+
+            test('the app installs the scaler at the root', () {
+              final main = File('lib/main.dart').readAsStringSync();
+              expect(main, contains('SonaTextScale(mq.textScaler)'));
+              expect(main, contains("import 'text_scale.dart';"));
+              expect('SonaTextScale('.allMatches(main).length, 1);
+            });
+
+            testWidgets('a widget inside the app sees the reduced scale', (tester) async {
+              late TextScaler seen;
+              await tester.pumpWidget(
+                MediaQuery(
+                  data: const MediaQueryData(textScaler: TextScaler.noScaling),
+                  child: Builder(
+                    builder: (context) {
+                      final mq = MediaQuery.of(context);
+                      return MediaQuery(
+                        data: mq.copyWith(textScaler: SonaTextScale(mq.textScaler)),
+                        child: Builder(
+                          builder: (inner) {
+                            seen = MediaQuery.textScalerOf(inner);
+                            return const SizedBox();
+                          },
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              );
+              expect(seen.scale(50), closeTo(50 * 0.70, 1e-9));
+              expect(seen.scale(11), closeTo(11 * 0.84, 1e-9));
+            });
+          }
+          SCALETEST
+          python3 - <<'PATCH'
+          import pathlib
+          p = pathlib.Path('pubspec.yaml')
+          s = p.read_text()
+          assert 'version: 1.2.65+167' in s, 'unexpected pubspec version'
+          p.write_text(s.replace('version: 1.2.65+167', 'version: 1.2.66+168'))
+          print('version bumped')
+          PATCH
+          grep -n '^version:' pubspec.yaml
+          grep -n 'smallFactor' lib/text_scale.dart
+      - run: flutter pub get
+      - name: Capture v1.2.66 text sizes
+        run: |
+          CAPTURE=1 flutter test test/zz_scale_capture.dart --update-goldens > /tmp/caps/after-test.log 2>&1
+          echo "after exit=$?" >> /tmp/caps/status.txt
+          tail -20 /tmp/caps/after-test.log
+          for f in test/goldens/hist-*.png test/goldens/pos-*.png; do
+            [ -e "$f" ] && cp "$f" "/tmp/caps/after-$(basename "$f")"
+          done
+          ls -l /tmp/caps
+          exit 0
+      - name: Full test suite
+        run: |
+          set -o pipefail
+          flutter test 2>&1 | tee /tmp/caps/suite.log
+      - name: Build the signed release APK
+        run: flutter build apk --release --target-platform android-arm64
+      - run: mv build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/Sona.apk
+      - name: Verify APK identity, certificate and version
+        run: |
+          APK="build/app/outputs/flutter-apk/Sona.apk"
+          SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)"
+          "$SIGNER" verify --verbose --print-certs "$APK" | tee /tmp/certificate.txt
+          grep -Fx "Number of signers: 1" /tmp/certificate.txt
+          CERT_SHA="$(awk '/certificate SHA-256 digest:/ {print $NF}' /tmp/certificate.txt | sort -u)"
+          test "$CERT_SHA" = "54cfa6b82110b0d377f1f93fd767e08bb93a97362996637cecdb9208858f24e0"
+          "$AAPT" dump badging "$APK" | tee /tmp/badging.txt
+          grep -F "versionCode='168' versionName='1.2.66'" /tmp/badging.txt
+          sha256sum "$APK"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sona-apk-1266
+          path: build/app/outputs/flutter-apk/Sona.apk
+          retention-days: 3
+      - name: Publish the captures and logs to a branch
+        if: always()
+        run: |
+          cd /tmp
+          rm -rf pub && mkdir pub && cd pub
+          git init -q
+          cp /tmp/caps/* . 2>/dev/null || true
+          echo "captured at $(date -u)" > run.txt
+          ls -l
+          git add -A
+          git -c user.email=actions@github.com -c user.name=github-actions commit -qm "1.2.66 text scale captures" || true
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" HEAD:refs/heads/captures/1.2.66 || true
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sona-apk-1266
+          path: apk
+      - name: Publish the in-app update release
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          BODY=$(cat <<'NOTES'
+          What's new in 1.2.66
+
+          - Text in Sona is smaller across every screen: the numbers, headings, card titles and body text come down about 30%, and the small grey labels about 16% so they stay readable.
+          - One scale for the whole app, so every screen moves together.
+          - The phone's own text-size setting still applies on top.
+          - Trading logic, signals and notifications are unchanged.
+          NOTES
+          )
+          jq -n --arg tag v1.2.66 \
+                --arg name "Sona v1.2.66 - text 30% smaller, every screen" \
+                --arg body "$BODY" \
+                --arg target "$GITHUB_SHA" \
+                '{tag_name:$tag,name:$name,body:$body,target_commitish:$target,draft:false,prerelease:false,make_latest:"true"}' > /tmp/release.json
+          curl -sS -o /tmp/create.json -w "http=%{http_code}\n" -X POST \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases" \
+            -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
+            --data @/tmp/release.json
+          ID=$(jq -r '.id // empty' /tmp/create.json)
+          echo "release id=$ID"
+          test -n "$ID"
+          curl -sS -o /tmp/asset.json -w "http=%{http_code}\n" -X POST \
+            "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$ID/assets?name=Sona.apk" \
+            -H "Authorization: Bearer $TOKEN" \
+            -H "Content-Type: application/vnd.android.package-archive" \
+            --data-binary @apk/Sona.apk
+          jq -r '.state, .name, .size' /tmp/asset.json
