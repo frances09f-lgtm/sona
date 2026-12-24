@@ -33,6 +33,10 @@ jobs:
       - name: Apply the status-icon and duplicate-notification fixes
         run: |
           set -euo pipefail
+          if grep -q '^version: 1.2.63+165' pubspec.yaml; then
+            echo "already patched on this branch; nothing to apply"
+            exit 0
+          fi
           cat > tool/gen_stat_icon.py <<'GEN'
           #!/usr/bin/env python3
           """Render Sona's monochrome status-bar icon at every density.
