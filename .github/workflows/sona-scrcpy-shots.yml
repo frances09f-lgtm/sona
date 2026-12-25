@@ -1,0 +1,116 @@
+name: Sona press capture at 60 fps
+on:
+  push:
+    branches: [shots/1.2.71c]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      TZ: Asia/Kolkata
+    steps:
+      - name: Fetch the old and the preview x64 builds
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/old /tmp/new
+          OLD=$(curl -s -H "Authorization: Bearer $TOKEN" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/runs/51629731288/artifacts" | jq -r '.artifacts[] | select(.name=="sona-x64-1269") | .id')
+          curl -sSL -H "Authorization: Bearer $TOKEN" -o /tmp/old.zip "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$OLD/zip"
+          unzip -o -q /tmp/old.zip -d /tmp/old
+          NEW=$(curl -s -H "Authorization: Bearer $TOKEN" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" | jq -r '[.artifacts[] | select(.name=="sona-x64-1271")][0].id')
+          curl -sSL -H "Authorization: Bearer $TOKEN" -o /tmp/new.zip "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$NEW/zip"
+          unzip -o -q /tmp/new.zip -d /tmp/new
+          ls -l /tmp/old /tmp/new
+      - name: Install scrcpy
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq scrcpy ffmpeg
+          scrcpy --version | head -2
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Write the capture script
+        run: |
+          cat > /tmp/capture.sh <<'SH'
+          #!/usr/bin/env bash
+          set -x
+          mkdir -p /tmp/shots
+          adb wait-for-device
+          adb shell settings put global hide_error_dialogs 1 || true
+          adb shell settings put global window_animation_scale 1 || true
+          adb shell settings put global transition_animation_scale 1 || true
+          adb shell settings put global animator_duration_scale 1 || true
+          adb shell settings put secure immersive_mode_confirmations confirmed || true
+          adb shell svc power stayon true || true
+          adb shell input keyevent KEYCODE_WAKEUP || true
+          adb shell wm dismiss-keyguard || true
+          sleep 6
+          adb shell wm size 720x1600 || true
+          adb shell wm density 280 || true
+          sleep 3
+          capture() {
+            APK="$1"; TAG="$2"
+            adb uninstall com.ambi.gold_paper_trading || true
+            adb install -r "$APK" || return 1
+            adb shell pm grant com.ambi.gold_paper_trading android.permission.POST_NOTIFICATIONS || true
+            adb shell am start -n com.ambi.gold_paper_trading/.MainActivity || true
+            sleep 14
+            echo "== scrcpy capture for $TAG"
+            scrcpy --no-window --no-audio --max-fps 60 --bit-rate 8M \
+                   --record "/tmp/shots/$TAG.mkv" --time-limit 22 >/tmp/shots/$TAG-scrcpy.log 2>&1 &
+            SC=$!
+            sleep 4
+            echo "-- Manage press"
+            adb shell input tap 204 626 || true
+            sleep 3
+            adb shell input keyevent KEYCODE_BACK || true
+            sleep 3
+            echo "-- dock: Markets then Home"
+            adb shell input tap 237 1456 || true
+            sleep 2.5
+            adb shell input tap 101 1456 || true
+            sleep 2.5
+            echo "-- settings toggle"
+            adb shell input tap 672 135 || true
+            sleep 3
+            adb shell input tap 617 758 || true
+            sleep 2.5
+            adb shell input tap 617 758 || true
+            sleep 2
+            wait $SC || true
+            ffmpeg -y -v error -i "/tmp/shots/$TAG.mkv" -c:v libx264 -pix_fmt yuv420p -crf 20 "/tmp/shots/$TAG.mp4" || true
+            ffprobe -v error -show_entries format=duration -show_entries stream=nb_frames,width,height -of default=noprint_wrappers=1 "/tmp/shots/$TAG.mp4" || true
+          }
+          echo "=== old 1.2.69 ==="
+          capture "$(ls /tmp/old/*.apk | head -1)" old
+          echo "=== new preview ==="
+          capture "$(ls /tmp/new/*.apk | head -1)" new
+          ls -la /tmp/shots
+          SH
+          chmod +x /tmp/capture.sh
+      - name: Boot the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -cores 4 -memory 4096
+          script: bash /tmp/capture.sh
+      - name: Publish
+        if: always()
+        run: |
+          set -euo pipefail
+          cd /tmp && rm -rf pub && mkdir pub && cd pub
+          git init -q
+          cp -r /tmp/shots/. . 2>/dev/null || true
+          ls -l
+          git add -A
+          git -c user.email=actions@github.com -c user.name=github-actions commit -qm "1.2.71 scrcpy press" || true
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" HEAD:refs/heads/captures/1.2.71-scrcpy || true
