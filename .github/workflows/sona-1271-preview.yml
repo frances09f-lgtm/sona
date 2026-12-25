@@ -1953,7 +1953,7 @@ jobs:
             });
           }
           PC71
-          flutter test test/zz_press_capture.dart --update-goldens 2>&1 | tail -20 || true
+          flutter test test/zz_press_capture.dart --update-goldens 2>&1 | tee /tmp/render.log | tail -25 || true
           ls -l test/goldens/press-*.png || true
       - name: Bump to 1.2.71+172
         run: |
@@ -2008,7 +2008,8 @@ jobs:
           cp /tmp/analyze.log . 2>/dev/null || true
           cp /tmp/suite.log . 2>/dev/null || true
           cp /tmp/build.log . 2>/dev/null || true
-          cp test/goldens/press-*.png . 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE"/test/goldens/press-*.png . 2>/dev/null || true
+          cp /tmp/render.log . 2>/dev/null || true
           ls -l
           git add -A
           git -c user.email=actions@github.com -c user.name=github-actions commit -qm "1.2.71 press logs" || true
