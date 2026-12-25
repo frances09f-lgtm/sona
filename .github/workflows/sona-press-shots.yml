@@ -52,9 +52,8 @@ jobs:
           sleep 3
           press_hold() {
             X="$1"; Y="$2"; MS="$3"
-            adb shell input motionevent DOWN $X $Y || adb shell input swipe $X $Y $X $Y 400 || true
-            sleep "$MS"
-            adb shell input motionevent UP $X $Y || true
+            X2=$((X+2))
+            adb shell input swipe $X $Y $X2 $Y $MS || true
           }
           record() {
             APK="$1"; TAG="$2"
