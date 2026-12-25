@@ -1882,6 +1882,79 @@ jobs:
           echo '--- press animation coverage'
           grep -rc 'PressScale(' lib | grep -v ':0'
 
+      - name: Render the rest and pressed states
+        run: |
+          cat > test/zz_press_capture.dart <<'PC71'
+          import 'package:flutter/material.dart';
+          import 'package:flutter_test/flutter_test.dart';
+          import 'package:sona/main.dart';
+          import 'package:sona/orion.dart';
+          import 'package:sona/press_feedback.dart';
+
+          import 'screens_test.dart' show loadFonts;
+
+          // Rest and pressed renders of the real widgets, for his "Show preview first"
+          // on 25 Dec 2026. Not a release gate: it only runs when asked for.
+          void main() {
+            testWidgets('press states', (tester) async {
+              await loadFonts();
+              tester.view.physicalSize = const Size(760, 430);
+              tester.view.devicePixelRatio = 1.0;
+              addTearDown(tester.view.resetPhysicalSize);
+              addTearDown(tester.view.resetDevicePixelRatio);
+              await tester.pumpWidget(MaterialApp(
+                theme: buildAppTheme(),
+                home: Scaffold(
+                  backgroundColor: cBg,
+                  body: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 28, 16, 16),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        PressScale(
+                          child: FilledButton(
+                            onPressed: () {},
+                            child: const Text('Add funds'),
+                          ),
+                        ),
+                        OrionDock(
+                          items: const [
+                            (Icons.home_rounded, 'Home'),
+                            (Icons.show_chart, 'Markets'),
+                            (Icons.candlestick_chart, 'Trade'),
+                            (Icons.work_outline, 'Portfolio'),
+                            (Icons.grid_view, 'More'),
+                          ],
+                          selected: 1,
+                          onTap: (_) {},
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ));
+              await tester.pumpAndSettle();
+              await expectLater(
+                  find.byType(Scaffold), matchesGoldenFile('goldens/press-rest.png'));
+
+              final g = await tester.startGesture(tester.getCenter(find.byType(FilledButton)));
+              await tester.pump(const Duration(milliseconds: 200));
+              await expectLater(
+                  find.byType(Scaffold), matchesGoldenFile('goldens/press-down.png'));
+              await g.up();
+              await tester.pumpAndSettle();
+
+              final d = await tester.startGesture(tester.getCenter(find.text('Trade')));
+              await tester.pump(const Duration(milliseconds: 200));
+              await expectLater(
+                  find.byType(Scaffold), matchesGoldenFile('goldens/press-dock.png'));
+              await d.up();
+              await tester.pumpAndSettle();
+            });
+          }
+          PC71
+          flutter test test/zz_press_capture.dart --update-goldens 2>&1 | tail -20 || true
+          ls -l test/goldens/press-*.png || true
       - name: Bump to 1.2.71+172
         run: |
           set -euo pipefail
@@ -1935,6 +2008,7 @@ jobs:
           cp /tmp/analyze.log . 2>/dev/null || true
           cp /tmp/suite.log . 2>/dev/null || true
           cp /tmp/build.log . 2>/dev/null || true
+          cp test/goldens/press-*.png . 2>/dev/null || true
           ls -l
           git add -A
           git -c user.email=actions@github.com -c user.name=github-actions commit -qm "1.2.71 press logs" || true
