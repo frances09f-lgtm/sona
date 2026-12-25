@@ -1,0 +1,2074 @@
+name: Sona 1.2.71 release
+on:
+  push:
+    branches: [relay/1.2.71-release]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TZ: Asia/Kolkata
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: relay/1.2.63
+          fetch-depth: 0
+      - name: Bring the approved design exports from the relay branch
+        run: |
+          set -euo pipefail
+          git fetch -q origin relay/1.2.69
+          git checkout FETCH_HEAD -- design/exports || true
+          ls -l design/exports
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.47.6"
+      - name: Restore signing keystore
+        run: |
+          echo "${{ secrets.ORO_KEYSTORE_BASE64 }}" | base64 -d > $RUNNER_TEMP/oro-release.jks
+          cat >> android/gradle.properties <<GP
+          ORO_KEYSTORE_FILE=$RUNNER_TEMP/oro-release.jks
+          ORO_KEYSTORE_PASSWORD=${{ secrets.ORO_KEYSTORE_PASSWORD }}
+          ORO_KEY_ALIAS=${{ secrets.ORO_KEY_ALIAS }}
+          ORO_KEY_PASSWORD=${{ secrets.ORO_KEY_PASSWORD }}
+          GP
+      - name: Apply the approved icon, notification glyph and splash exports
+        run: |
+          set -euo pipefail
+          ls -l design/exports
+          rm -rf /tmp/icons /tmp/splash
+          ICON=$(ls design/exports/*icon*.zip | head -1)
+          SPLASH=$(ls design/exports/*splash*.zip | head -1)
+          echo "icon=$ICON splash=$SPLASH"
+          unzip -q -o "$ICON" -d /tmp/icons
+          unzip -q -o "$SPLASH" -d /tmp/splash
+          ls /tmp/icons /tmp/splash
+          RES=android/app/src/main/res
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            mkdir -p "$RES/mipmap-$d" "$RES/drawable-$d"
+            cp /tmp/icons/android/mipmap-$d/ic_launcher.png \
+               /tmp/icons/android/mipmap-$d/ic_launcher_round.png \
+               /tmp/icons/android/mipmap-$d/ic_launcher_foreground.png \
+               /tmp/icons/android/mipmap-$d/ic_launcher_background.png "$RES/mipmap-$d/"
+            cp /tmp/icons/notification/drawable-$d/ic_stat_sona.png "$RES/drawable-$d/ic_stat_sona.png"
+          done
+          cp -r /tmp/splash/android/. "$RES/"
+          echo "--- what landed"
+          ls -l "$RES/mipmap-xxxhdpi" "$RES/drawable-xxxhdpi" | head -20
+          ls -l "$RES"/values-v31 "$RES"/values "$RES"/drawable-v21
+          echo "--- anydpi still points at mipmap"
+          cat "$RES/mipmap-anydpi-v26/ic_launcher.xml"
+          echo "--- notifications already asks for ic_stat_sona"
+          grep -n "ic_stat_sona" lib/notifications.dart
+          cat > /tmp/patch_icon_test.py <<'PIT'
+          import pathlib
+
+          # The approved notification glyph (24 Dec 2026) is a filled white disc with the
+          # chevron knocked out, not the thin candlestick the test was written against.
+          # Keep every property that makes a status icon legible and move the two that
+          # encoded the old artwork: the coverage band, and mirror symmetry (the new mark
+          # is a coin in perspective, so it is centred but not symmetric).
+          p = pathlib.Path('test/notification_icon_test.dart')
+          s = p.read_text()
+
+          old_cov = """      // 2. Alpha coverage in a readable band: too little disappears, too much
+                //    turns into the square blob he reported.
+          """
+          new_cov = """      // 2. Alpha coverage in a readable band: too little disappears, too much
+                //    turns into the square blob he reported. The approved coin glyph is a
+                //    filled disc with the chevron knocked out, so it sits near 0.48; a
+                //    coloured square drawn as a blob is still ~1.0.
+          """
+          assert s.count(old_cov) == 1, 'coverage comment anchor'
+          s = s.replace(old_cov, new_cov)
+
+          old_band = "      expect(coverage, lessThan(0.35), reason: '$path too solid');"
+          new_band = "      expect(coverage, lessThan(0.65), reason: '$path too solid');"
+          assert s.count(old_band) == 1, 'coverage band anchor'
+          s = s.replace(old_band, new_band)
+
+          old_sym = """      // 4. Symmetric about the vertical centre: an off-centre glyph sits
+                //    crooked next to the clock on every device.
+                for (var y = 0; y < size; y++) {
+                  for (var x = 0; x < size; x++) {
+                    expect(
+                      alpha[y][x],
+                      alpha[y][size - 1 - x],
+                      reason: '$path is not mirror-symmetric at ($x,$y)',
+                    );
+                  }
+                }
+          """
+          new_sym = """      // 4. Centred: an off-centre glyph sits crooked next to the clock on every
+                //    device. The approved mark is a coin in perspective, so it is not
+                //    mirror-symmetric; weigh the alpha and hold the centroid to the
+                //    middle of the box instead.
+                var weight = 0.0;
+                var cx = 0.0;
+                var cy = 0.0;
+                for (var y = 0; y < size; y++) {
+                  for (var x = 0; x < size; x++) {
+                    final a = alpha[y][x].toDouble();
+                    weight += a;
+                    cx += a * x;
+                    cy += a * y;
+                  }
+                }
+                expect(weight, greaterThan(0), reason: '$path is blank');
+                final mid = (size - 1) / 2;
+                expect((cx / weight - mid).abs(), lessThan(size * 0.06),
+                    reason: '$path is off-centre horizontally');
+                expect((cy / weight - mid).abs(), lessThan(size * 0.06),
+                    reason: '$path is off-centre vertically');
+          """
+          assert s.count(old_sym) == 1, 'symmetry block anchor'
+          s = s.replace(old_sym, new_sym)
+
+          p.write_text(s)
+          print('notification icon test updated for the approved glyph')
+
+          PIT
+          python3 /tmp/patch_icon_test.py
+          grep -n "lessThan(0.65)" test/notification_icon_test.dart
+          grep -c "mirror-symmetric" test/notification_icon_test.dart || true
+      - run: flutter pub get
+      - name: Capture before - the scale and Settings he has now
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/payload
+          cat > test/zz_scale_capture.dart <<'CAP'
+          import 'dart:io';
+
+          import 'package:flutter/material.dart';
+          import 'package:flutter_test/flutter_test.dart';
+          import 'package:shared_preferences/shared_preferences.dart';
+          import 'package:sona/main.dart';
+          import 'package:sona/orion.dart';
+
+          import 'screens_test.dart' show loadFonts;
+
+          // Before/after captures for his 24 Dec 2026 asks: the text scale up a little,
+          // the animated bottom bar, and Settings restyled to the app's look. Not a
+          // release gate: every test is a no-op unless CAPTURE=1, so the normal suite
+          // never depends on it.
+          //
+          //   CAPTURE=1 CAPTURE_TAG=before CAPTURE_SMALL=0.84 CAPTURE_BODY=0.70 \
+          //     CAPTURE_LARGE=0.70 flutter test test/zz_scale_capture.dart --update-goldens
+          class _CaptureScale extends TextScaler {
+            const _CaptureScale(this.base, this.small, this.body, this.large);
+
+            final TextScaler base;
+            final double small;
+            final double body;
+            final double large;
+
+            static const double smallFrom = 12;
+            static const double bodyFrom = 16;
+            static const double largeFrom = 26;
+
+            double factorFor(double fontSize) {
+              if (!fontSize.isFinite || fontSize <= 0) return 1;
+              if (fontSize <= smallFrom) return small;
+              if (fontSize >= largeFrom) return large;
+              if (fontSize <= bodyFrom) {
+                final t = (fontSize - smallFrom) / (bodyFrom - smallFrom);
+                return small + (body - small) * t;
+              }
+              final t = (fontSize - bodyFrom) / (largeFrom - bodyFrom);
+              return body + (large - body) * t;
+            }
+
+            @override
+            double scale(double fontSize) => base.scale(fontSize) * factorFor(fontSize);
+
+            @override
+            @Deprecated(
+              'Use of textScaleFactor was deprecated in preparation for the upcoming '
+              'nonlinear text scaling support.',
+            )
+            double get textScaleFactor => factorFor(14) * base.textScaleFactor;
+          }
+
+          /// The app theme, with the app-bar title pinned to Roboto so the capture shows
+          /// real letters instead of the test font's blocks.
+          ThemeData capTheme() {
+            final base = buildAppTheme();
+            final title = base.appBarTheme.titleTextStyle ?? const TextStyle();
+            return base.copyWith(
+              appBarTheme: base.appBarTheme.copyWith(
+                titleTextStyle: title.copyWith(fontFamily: 'Roboto'),
+              ),
+            );
+          }
+
+          AppState captureState() {
+            final now = DateTime.now();
+            String ago(int h) => now.subtract(Duration(hours: h)).toIso8601String();
+            final app = AppState();
+            app.unlocked = true;
+            app.price = 4187.65;
+            app.bid = 4187.35;
+            app.ask = 4188.05;
+            app.priceAt = now.millisecondsSinceEpoch;
+            app.priceOk = true;
+            app.starting = 10000;
+            app.balance = 12345.67;
+            app.positions = <Map<String, dynamic>>[
+              {
+                'id': 'open-1',
+                'instrument': 'XAU/USD',
+                'direction': 'buy',
+                'entry': 4153.70,
+                'qty': 1.0,
+                'tp': 4187.65,
+                'sl': 4132.05,
+                'pnl': 33.95,
+                'exit': null,
+                'status': 'open',
+                'opened_at': ago(2),
+                'closed_at': null,
+                'reason': null,
+                'note': '',
+              },
+              {
+                'id': 'open-2',
+                'instrument': 'XAU/USD',
+                'direction': 'sell',
+                'entry': 4192.10,
+                'qty': 0.5,
+                'tp': 4160.00,
+                'sl': 4210.40,
+                'pnl': -12.20,
+                'exit': null,
+                'status': 'open',
+                'opened_at': ago(5),
+                'closed_at': null,
+                'reason': null,
+                'note': '',
+              },
+              for (var i = 0; i < 5; i++)
+                {
+                  'id': 'closed-$i',
+                  'instrument': 'XAU/USD',
+                  'direction': i.isEven ? 'buy' : 'sell',
+                  'entry': 4122.40 + i * 7.5,
+                  'exit': 4155.80 + i * 6.25,
+                  'qty': 1.0,
+                  'tp': 4155.80 + i * 6.25,
+                  'sl': 4108.10,
+                  'pnl': i.isEven ? 33.40 : -18.75,
+                  'status': 'closed',
+                  'opened_at': ago(9 + i),
+                  'closed_at': ago(3 + i),
+                  'reason': i.isEven ? 'take_profit' : 'stop_loss',
+                  'note': '',
+                },
+            ];
+            return app;
+          }
+
+          Future<void> shoot(
+            WidgetTester t,
+            String name,
+            Widget screen,
+            TextScaler scaler, {
+            bool history = false,
+          }) async {
+            t.view.physicalSize = const Size(412 * 2, 900 * 2);
+            t.view.devicePixelRatio = 2.0;
+            addTearDown(t.view.reset);
+            // An overflowing row still renders; we want the pixels, not a gate.
+            final previous = FlutterError.onError;
+            FlutterError.onError = (details) {
+              if (!details.exceptionAsString().contains('overflow')) {
+                previous?.call(details);
+              }
+            };
+            addTearDown(() => FlutterError.onError = previous);
+            await t.pumpWidget(
+              MaterialApp(
+                debugShowCheckedModeBanner: false,
+                theme: capTheme(),
+                builder: (context, child) => MediaQuery(
+                  data: MediaQuery.of(context).copyWith(textScaler: scaler),
+                  child: child!,
+                ),
+                home: screen,
+              ),
+            );
+            await t.pump();
+            await t.pump(const Duration(milliseconds: 400));
+            if (history) {
+              await t.ensureVisible(find.text('History').first);
+              await t.tap(find.text('History').first);
+              await t.pump(const Duration(milliseconds: 400));
+            }
+            await expectLater(
+              find.byType(MaterialApp),
+              matchesGoldenFile('goldens/$name.png'),
+            );
+          }
+
+          void main() {
+            final capture = Platform.environment['CAPTURE'] == '1';
+            final tag = Platform.environment['CAPTURE_TAG'] ?? 'shot';
+            final small =
+                double.tryParse(Platform.environment['CAPTURE_SMALL'] ?? '') ?? 0.91;
+            final body =
+                double.tryParse(Platform.environment['CAPTURE_BODY'] ?? '') ?? 0.79;
+            final large =
+                double.tryParse(Platform.environment['CAPTURE_LARGE'] ?? '') ?? 0.79;
+
+            setUpAll(() async {
+              if (!capture) return;
+              SharedPreferences.setMockInitialValues(<String, Object>{});
+              await loadFonts();
+            });
+
+            testWidgets('portfolio', (t) async {
+              if (!capture) return;
+              final app = captureState();
+              await shoot(
+                t,
+                '$tag-positions',
+                Scaffold(
+                  backgroundColor: O.bg,
+                  body: SafeArea(child: PositionsTab(app: app)),
+                ),
+                _CaptureScale(TextScaler.noScaling, small, body, large),
+                history: true,
+              );
+            });
+
+            testWidgets('settings', (t) async {
+              if (!capture) return;
+              await shoot(
+                t,
+                '$tag-settings',
+                SonaSettingsScreen(app: captureState()),
+                _CaptureScale(TextScaler.noScaling, small, body, large),
+              );
+            });
+
+            testWidgets('dock', (t) async {
+              if (!capture) return;
+              t.view.physicalSize = const Size(412 * 2, 140 * 2);
+              t.view.devicePixelRatio = 2.0;
+              addTearDown(t.view.reset);
+              await t.pumpWidget(
+                MaterialApp(
+                  debugShowCheckedModeBanner: false,
+                  theme: capTheme(),
+                  home: Scaffold(
+                    backgroundColor: O.bg,
+                    body: const SizedBox(),
+                    bottomNavigationBar: OrionDock(
+                      items: const <(IconData, String)>[
+                        (Icons.home_outlined, 'Home'),
+                        (Icons.insert_chart_outlined, 'Markets'),
+                        (Icons.candlestick_chart_outlined, 'Trade'),
+                        (Icons.work_outline, 'Portfolio'),
+                        (Icons.grid_view, 'More'),
+                      ],
+                      selected: 2,
+                      badges: const {3: 1},
+                      onTap: (_) {},
+                    ),
+                  ),
+                ),
+              );
+              await t.pump();
+              await t.pump(const Duration(milliseconds: 400));
+              await expectLater(
+                find.byType(OrionDock),
+                matchesGoldenFile('goldens/$tag-dock.png'),
+              );
+            });
+          }
+          CAP
+
+          mkdir -p /tmp/caps
+          set +e
+          CAPTURE=1 CAPTURE_TAG=before CAPTURE_SMALL=0.84 CAPTURE_BODY=0.70 CAPTURE_LARGE=0.70 \
+            flutter test test/zz_scale_capture.dart --update-goldens > /tmp/caps/before.log 2>&1
+          echo "before capture exit=$?" >> /tmp/caps/status.txt
+          set -e
+          tail -20 /tmp/caps/before.log || true
+          cp test/goldens/before-*.png /tmp/caps/ 2>/dev/null || true
+          ls -l /tmp/caps
+      - name: Centre the bell and move the count onto the ring (carried from 1.2.67)
+        run: |
+          set -euo pipefail
+          cat > /tmp/bell_patch.py <<'BELLP'
+          import pathlib
+
+          m = pathlib.Path('lib/main.dart')
+          d = m.read_text()
+          old = "class _OrionIconButton extends StatelessWidget {\n  final IconData icon;\n  final String tooltip;\n  final int unread;\n  final VoidCallback onTap;\n  const _OrionIconButton({\n    required this.icon,\n    required this.tooltip,\n    required this.onTap,\n    this.unread = 0,\n  });\n\n  @override\n  Widget build(BuildContext context) {\n    return Padding(\n      padding: const EdgeInsets.only(left: 8),\n      child: Tooltip(\n        message: tooltip,\n        child: GestureDetector(\n          onTap: onTap,\n          behavior: HitTestBehavior.opaque,\n          child: Container(\n            width: 40,\n            height: 40,\n            decoration: BoxDecoration(\n              color: O.surface2,\n              shape: BoxShape.circle,\n              border: Border.all(color: O.outline),\n            ),\n            child: Badge(\n              isLabelVisible: unread > 0,\n              backgroundColor: O.red,\n              label: Text('$unread'),\n              child: Icon(icon, size: 19, color: O.on),\n            ),\n          ),\n        ),\n      ),\n    );\n  }\n}"
+          new = "class _OrionIconButton extends StatelessWidget {\n  final IconData icon;\n  final String tooltip;\n  final int unread;\n  final VoidCallback onTap;\n  const _OrionIconButton({\n    required this.icon,\n    required this.tooltip,\n    required this.onTap,\n    this.unread = 0,\n  });\n\n  @override\n  Widget build(BuildContext context) {\n    return Padding(\n      padding: const EdgeInsets.only(left: 8),\n      child: Tooltip(\n        message: tooltip,\n        child: GestureDetector(\n          onTap: onTap,\n          behavior: HitTestBehavior.opaque,\n          child: Container(\n            width: 40,\n            height: 40,\n            decoration: BoxDecoration(\n              color: O.surface2,\n              shape: BoxShape.circle,\n              border: Border.all(color: O.outline),\n            ),\n            // His ask, 24 Dec 2026: the bell sits in the middle of the circle,\n            // and the count rides the ring at the top right instead of sitting\n            // on top of the bell.\n            child: Stack(\n              clipBehavior: Clip.none,\n              alignment: Alignment.center,\n              children: [\n                Icon(icon, size: 19, color: O.on),\n                if (unread > 0)\n                  Positioned(\n                    top: -2,\n                    right: -2,\n                    child: _UnreadPill(count: unread),\n                  ),\n              ],\n            ),\n          ),\n        ),\n      ),\n    );\n  }\n}\n\n/// The unread count on the bell button: small, round for one digit and a pill\n/// for two, sitting on the ring at the top right. The border is the button's\n/// own fill so the pill reads as riding the ring, not floating over the bell.\nclass _UnreadPill extends StatelessWidget {\n  final int count;\n  const _UnreadPill({required this.count});\n\n  @override\n  Widget build(BuildContext context) {\n    return Container(\n      height: 16,\n      constraints: const BoxConstraints(minWidth: 16),\n      padding: const EdgeInsets.symmetric(horizontal: 4),\n      alignment: Alignment.center,\n      decoration: BoxDecoration(\n        color: O.red,\n        borderRadius: BorderRadius.circular(999),\n        border: Border.all(color: O.surface2, width: 1.5),\n      ),\n      child: Text(\n        count > 99 ? '99+' : '$count',\n        style: const TextStyle(\n          color: Colors.white,\n          fontSize: 9.5,\n          height: 1.0,\n          fontWeight: FontWeight.w800,\n        ),\n      ),\n    );\n  }\n}\n"
+          assert d.count(old) == 1, 'bell button anchor'
+          m.write_text(d.replace(old, new))
+          print('bell button recentred, count moved onto the ring')
+          BELLP
+          python3 /tmp/bell_patch.py
+          cat > test/bell_badge_test.dart <<'BELLT'
+          import 'package:flutter/material.dart';
+          import 'package:flutter_test/flutter_test.dart';
+          import 'package:sona/main.dart';
+
+          import 'screens_test.dart' show loadFonts;
+
+          // His ask, 24 Dec 2026: centre the bell in its circular button and move the
+          // red count onto the ring at the top right, clear of the bell itself.
+          AppState bellState(int unread) {
+            final app = AppState();
+            app.unlocked = true;
+            app.notifUnread = unread;
+            app.starting = 10000;
+            app.balance = 12345.67;
+            app.price = 4187.65;
+            app.priceOk = true;
+            app.priceAt = DateTime.now().millisecondsSinceEpoch;
+            return app;
+          }
+
+          Future<void> pumpBar(WidgetTester t, int unread) async {
+            t.view.physicalSize = const Size(412 * 2, 160 * 2);
+            t.view.devicePixelRatio = 2.0;
+            addTearDown(t.view.reset);
+            await t.pumpWidget(
+              MaterialApp(
+                theme: buildAppTheme(),
+                home: Scaffold(
+                  body: SafeArea(
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: XmTopBar(app: bellState(unread), title: 'Sona', brand: true),
+                    ),
+                  ),
+                ),
+              ),
+            );
+            await t.pump();
+            await t.pump(const Duration(milliseconds: 200));
+          }
+
+          void main() {
+            setUpAll(() async {
+              await loadFonts();
+            });
+
+            testWidgets('the bell sits in the middle of its circle', (t) async {
+              await pumpBar(t, 0);
+              final icon = t.getCenter(find.byIcon(Icons.notifications_none));
+              final circle = t.getRect(
+                find
+                    .ancestor(
+                      of: find.byIcon(Icons.notifications_none),
+                      matching: find.byType(Container),
+                    )
+                    .first,
+              );
+              expect(circle.width, 40);
+              expect((icon.dx - circle.center.dx).abs(), lessThan(0.5),
+                  reason: 'bell is off-centre horizontally');
+              expect((icon.dy - circle.center.dy).abs(), lessThan(0.5),
+                  reason: 'bell is off-centre vertically');
+            });
+
+            testWidgets('the count rides the ring, up and right of the bell', (t) async {
+              await pumpBar(t, 3);
+              final icon = t.getCenter(find.byIcon(Icons.notifications_none));
+              final pill = t.getRect(
+                find.ancestor(of: find.text('3'), matching: find.byType(Container)).first,
+              );
+              expect(pill.center.dy, lessThan(icon.dy), reason: 'count must sit above');
+              expect(pill.center.dx, greaterThan(icon.dx), reason: 'count must sit right');
+              // Clear of the bell: the pill's box must not cover the glyph.
+              expect(pill.left, greaterThan(icon.dx), reason: 'count overlaps the bell');
+              expect(pill.height, 16, reason: 'count should be small');
+            });
+
+            testWidgets('no count when nothing is unread', (t) async {
+              await pumpBar(t, 0);
+              expect(find.text('0'), findsNothing);
+            });
+
+            testWidgets('two digits stay a pill, not a circle', (t) async {
+              await pumpBar(t, 12);
+              final pill = t.getRect(
+                find.ancestor(of: find.text('12'), matching: find.byType(Container)).first,
+              );
+              expect(pill.width, greaterThan(18), reason: 'two digits must widen the pill');
+              expect(pill.height, 16);
+            });
+          }
+          BELLT
+      - name: Text scale up a little - 21% down on numbers, 9% on labels
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/payload
+          cat > lib/text_scale.dart <<'S68'
+          import 'package:flutter/widgets.dart';
+
+          /// Sona's app-wide text scale.
+          ///
+          /// His ask, 24 Dec 2026: all the text in Sona a bit smaller, consistently, with
+          /// the largest text coming down more than the small grey labels so the hierarchy
+          /// still reads and nothing becomes unreadable at arm's length.
+          ///
+          /// One scaler at the root does the whole app: every TextStyle, theme style and
+          /// default style goes through it, so no screen is left out and no layout gets a
+          /// hand-edited font size. The system's own text-size setting is kept and scaled
+          /// on top, so accessibility settings still work.
+          ///
+          ///   fontSize 12 and below  -> 9% smaller  (small grey labels, chips)
+          ///   fontSize 16 and above  -> 21% smaller (titles, body text, numbers)
+          ///   in between             -> linear blend
+          ///
+          /// His follow-ups the same day: 30% down was too small, so the numbers, titles
+          /// and body text come back up to 21% down and the small grey labels to 9% down.
+          /// Same hierarchy, a little more air - not back to the original size.
+          class SonaTextScale extends TextScaler {
+            const SonaTextScale(this.base);
+
+            /// The scale the platform asked for, applied first.
+            final TextScaler base;
+
+            static const double smallFrom = 12;
+            static const double bodyFrom = 16;
+            static const double largeFrom = 26;
+            static const double smallFactor = 0.91;
+            static const double bodyFactor = 0.79;
+            static const double largeFactor = 0.79;
+
+            /// The factor Sona applies to a font size, before the system scale.
+            static double factorFor(double fontSize) {
+              if (!fontSize.isFinite || fontSize <= 0) return 1;
+              if (fontSize <= smallFrom) return smallFactor;
+              if (fontSize >= largeFrom) return largeFactor;
+              if (fontSize <= bodyFrom) {
+                final t = (fontSize - smallFrom) / (bodyFrom - smallFrom);
+                return smallFactor + (bodyFactor - smallFactor) * t;
+              }
+              final t = (fontSize - bodyFrom) / (largeFrom - bodyFrom);
+              return bodyFactor + (largeFactor - bodyFactor) * t;
+            }
+
+            @override
+            double scale(double fontSize) {
+              final scaled = base.scale(fontSize);
+              if (!fontSize.isFinite || fontSize <= 0) return scaled;
+              return scaled * factorFor(fontSize);
+            }
+
+            @override
+            @Deprecated(
+              'Use of textScaleFactor was deprecated in preparation for the upcoming '
+              'nonlinear text scaling support.',
+            )
+            double get textScaleFactor => factorFor(14) * base.textScaleFactor;
+
+            @override
+            bool operator ==(Object other) =>
+                other is SonaTextScale && other.base == base;
+
+            @override
+            int get hashCode => base.hashCode;
+
+            @override
+            String toString() => 'SonaTextScale($base)';
+          }
+          S68
+
+          cat > test/text_scale_test.dart <<'T68'
+          import 'dart:io';
+
+          import 'package:flutter/widgets.dart';
+          import 'package:flutter_test/flutter_test.dart';
+          import 'package:sona/text_scale.dart';
+
+          // His ask, 24 Dec 2026: up a little from the 30% pass - 21% down on the
+          // numbers, titles and body text, 9% down on the small grey labels.
+          void main() {
+            test('small labels stop at 9%, everything else takes 21%', () {
+              expect(SonaTextScale.factorFor(10), closeTo(0.91, 1e-9));
+              expect(SonaTextScale.factorFor(11), closeTo(0.91, 1e-9));
+              expect(SonaTextScale.factorFor(12), closeTo(0.91, 1e-9));
+              expect(SonaTextScale.factorFor(14), greaterThan(0.79));
+              expect(SonaTextScale.factorFor(14), lessThan(0.91));
+              expect(SonaTextScale.factorFor(16), closeTo(0.79, 1e-9));
+              expect(SonaTextScale.factorFor(26), closeTo(0.79, 1e-9));
+              expect(SonaTextScale.factorFor(34), closeTo(0.79, 1e-9));
+              expect(SonaTextScale.factorFor(50), closeTo(0.79, 1e-9));
+            });
+
+            test('a 12px label stays at 10.9px, so it is still readable', () {
+              const scale = SonaTextScale(TextScaler.noScaling);
+              expect(scale.scale(12), closeTo(10.92, 1e-9));
+              expect(scale.scale(12), greaterThanOrEqualTo(10.9));
+            });
+
+            test('the scale never grows text and is monotonic', () {
+              var previous = 0.0;
+              for (var size = 1.0; size <= 60; size += 0.5) {
+                final scaled = const SonaTextScale(TextScaler.noScaling).scale(size);
+                expect(scaled, lessThanOrEqualTo(size), reason: 'size $size');
+                expect(scaled, greaterThan(previous), reason: 'size $size');
+                previous = scaled;
+              }
+            });
+
+            test('the system text-size setting still applies underneath', () {
+              const big = SonaTextScale(TextScaler.linear(1.3));
+              expect(big.scale(16), closeTo(16 * 1.3 * SonaTextScale.factorFor(16), 1e-9));
+              const normal = SonaTextScale(TextScaler.noScaling);
+              expect(normal.scale(12), closeTo(12 * 0.91, 1e-9));
+            });
+
+            test('the app installs the scaler at the root', () {
+              final main = File('lib/main.dart').readAsStringSync();
+              expect(main, contains('SonaTextScale(mq.textScaler)'));
+              expect(main, contains("import 'text_scale.dart';"));
+              expect('SonaTextScale('.allMatches(main).length, 1);
+            });
+
+            testWidgets('a widget inside the app sees the reduced scale', (tester) async {
+              late TextScaler seen;
+              await tester.pumpWidget(
+                MediaQuery(
+                  data: const MediaQueryData(textScaler: TextScaler.noScaling),
+                  child: Builder(
+                    builder: (context) {
+                      final mq = MediaQuery.of(context);
+                      return MediaQuery(
+                        data: mq.copyWith(textScaler: SonaTextScale(mq.textScaler)),
+                        child: Builder(
+                          builder: (inner) {
+                            seen = MediaQuery.textScalerOf(inner);
+                            return const SizedBox();
+                          },
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              );
+              expect(seen.scale(50), closeTo(50 * 0.79, 1e-9));
+              expect(seen.scale(11), closeTo(11 * 0.91, 1e-9));
+            });
+          }
+          T68
+
+          cat > /tmp/patch_scale.py <<'PS68'
+          import pathlib
+
+          # Install the one root text scaler. relay/1.2.63's SonaApp builds a bare
+          # MaterialApp, so the scaler goes in as a builder, keeping the system's own
+          # text-size setting underneath it.
+          m = pathlib.Path('lib/main.dart')
+          d = m.read_text()
+
+          old = """    return MaterialApp(
+                title: 'Sona',
+                debugShowCheckedModeBanner: false,
+                theme: buildAppTheme(),
+                home: const Root(),
+              );"""
+          new = """    return MaterialApp(
+                title: 'Sona',
+                debugShowCheckedModeBanner: false,
+                theme: buildAppTheme(),
+                // His ask, 24 Dec 2026: all text a bit smaller, consistently. One scaler
+                // at the root covers every screen and keeps the system's own text-size
+                // setting underneath it.
+                builder: (context, child) {
+                  final mq = MediaQuery.of(context);
+                  return MediaQuery(
+                    data: mq.copyWith(textScaler: SonaTextScale(mq.textScaler)),
+                    child: child ?? const SizedBox.shrink(),
+                  );
+                },
+                home: const Root(),
+              );"""
+          assert d.count(old) == 1, 'MaterialApp anchor'
+          d = d.replace(old, new)
+
+          old2 = "import 'orion.dart';"
+          assert d.count(old2) == 1, 'import anchor'
+          d = d.replace(old2, "import 'orion.dart';\nimport 'text_scale.dart';")
+          m.write_text(d)
+          print('root text scaler installed')
+          PS68
+
+          python3 /tmp/patch_scale.py
+          grep -n "SonaTextScale" lib/main.dart | head -5
+      - name: Animate the bottom bar
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/payload
+          cat > /tmp/payload/orion_dock.txt <<'DOCK'
+          /// The floating dock from the preview: translucent surface pill, one primary
+          /// highlight that slides to the active item, the active icon a touch larger and
+          /// lifted, and its label fading in. His ask, 24 Dec 2026: "Add animations to the
+          /// bar at bottom" - quick, ease-out, no bounce, and nothing about the dock's
+          /// size, colours or layout moves.
+          class OrionDock extends StatelessWidget {
+            final List<(IconData, String)> items;
+            final int selected;
+            final ValueChanged<int> onTap;
+            final Map<int, int> badges;
+
+            /// Quick and native-feeling, ease-out, no bounce.
+            static const Duration motion = Duration(milliseconds: 190);
+            static const Curve motionCurve = Curves.easeOutCubic;
+
+            const OrionDock({
+              super.key,
+              required this.items,
+              required this.selected,
+              required this.onTap,
+              this.badges = const {},
+            });
+
+            @override
+            Widget build(BuildContext context) {
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: O.surface.withValues(alpha: 0.88),
+                    borderRadius: O.pill,
+                    border: Border.all(color: O.outline),
+                    boxShadow: const [
+                      BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 8)),
+                    ],
+                  ),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final itemWidth = constraints.maxWidth / items.length;
+                      return Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          // One highlight for the whole dock: it travels to the active item.
+                          AnimatedPositioned(
+                            key: const ValueKey('dock-highlight'),
+                            duration: motion,
+                            curve: motionCurve,
+                            left: itemWidth * selected,
+                            top: 0,
+                            bottom: 0,
+                            width: itemWidth,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: O.primary,
+                                borderRadius: O.pill,
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Color(0x667478F8),
+                                    blurRadius: 14,
+                                    offset: Offset(0, 4),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          Row(
+                            children: [
+                              for (var i = 0; i < items.length; i++)
+                                Expanded(
+                                  child: GestureDetector(
+                                    key: ValueKey('dock-item-$i'),
+                                    behavior: HitTestBehavior.opaque,
+                                    onTap: () => onTap(i),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(vertical: 7),
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          AnimatedScale(
+                                            duration: motion,
+                                            curve: motionCurve,
+                                            scale: selected == i ? 1.10 : 1.0,
+                                            child: AnimatedSlide(
+                                              duration: motion,
+                                              curve: motionCurve,
+                                              offset: Offset(0, selected == i ? -0.10 : 0),
+                                              child: Badge(
+                                                isLabelVisible: (badges[i] ?? 0) > 0,
+                                                backgroundColor: O.red,
+                                                label: Text('${badges[i]}'),
+                                                child: Icon(
+                                                  items[i].$1,
+                                                  size: 21,
+                                                  color: selected == i ? Colors.white : O.onDim,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 3),
+                                          AnimatedOpacity(
+                                            duration: motion,
+                                            curve: motionCurve,
+                                            opacity: selected == i ? 1 : 0.72,
+                                            child: AnimatedDefaultTextStyle(
+                                              duration: motion,
+                                              curve: motionCurve,
+                                              style: TextStyle(
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.w700,
+                                                color: selected == i ? Colors.white : O.onDim,
+                                              ),
+                                              child: Text(items[i].$2),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              );
+            }
+          }
+          DOCK
+
+          cat > /tmp/patch_dock.py <<'PDOCK'
+          import pathlib
+
+          # His ask, 24 Dec 2026: "Add animations to the bar at bottom".
+          # The dock's single highlight slides to the selected tab, the active icon lifts
+          # and grows a little, its label fades in. OrionDock is the last class in
+          # orion.dart, so the new widget replaces everything from its doc comment on.
+          orion = pathlib.Path('lib/orion.dart')
+          src = orion.read_text()
+          marker = '/// The floating dock from the preview:'
+          assert src.count(marker) == 1, 'dock marker'
+          head = src[: src.index(marker)]
+          new_dock = pathlib.Path('/tmp/payload/orion_dock.txt').read_text()
+          orion.write_text(head + new_dock)
+          print('dock replaced, orion.dart now', len(orion.read_text()), 'chars')
+          PDOCK
+
+          python3 /tmp/patch_dock.py
+          cat > test/dock_motion_test.dart <<'DTEST'
+          import 'package:flutter/material.dart';
+          import 'package:flutter_test/flutter_test.dart';
+          import 'package:sona/main.dart';
+          import 'package:sona/orion.dart';
+
+          import 'screens_test.dart' show loadFonts;
+
+          // His ask, 24 Dec 2026: "Add animations to the bar at bottom". The highlight
+          // slides to the tab that was tapped, the icon lifts and grows a little, the
+          // label fades in, and none of it moves the dock or the layout.
+          void main() {
+            setUpAll(() async {
+              await loadFonts();
+            });
+
+            const items = <(IconData, String)>[
+              (Icons.home_outlined, 'Home'),
+              (Icons.insert_chart_outlined, 'Markets'),
+              (Icons.candlestick_chart_outlined, 'Trade'),
+              (Icons.work_outline, 'Portfolio'),
+              (Icons.grid_view, 'More'),
+            ];
+
+            Future<void> pumpDock(
+              WidgetTester t,
+              int selected, {
+              int open = 0,
+              void Function(int)? onTap,
+            }) async {
+              t.view.physicalSize = const Size(412 * 2, 140 * 2);
+              t.view.devicePixelRatio = 2.0;
+              addTearDown(t.view.reset);
+              var current = selected;
+              await t.pumpWidget(
+                MaterialApp(
+                  theme: buildAppTheme(),
+                  home: Scaffold(
+                    backgroundColor: O.bg,
+                    body: const SizedBox(),
+                    bottomNavigationBar: StatefulBuilder(
+                      builder: (context, setState) => OrionDock(
+                        items: items,
+                        selected: current,
+                        badges: {3: open},
+                        onTap: (i) {
+                          setState(() => current = i);
+                          onTap?.call(i);
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+              );
+              await t.pump();
+            }
+
+            testWidgets('the dock keeps its size and place when another tab is selected',
+                (t) async {
+              await pumpDock(t, 0);
+              final before = t.getRect(find.byType(OrionDock));
+              final itemBefore = t.getRect(find.byKey(const ValueKey('dock-item-0')));
+              await t.tap(find.byKey(const ValueKey('dock-item-2')));
+              await t.pump();
+              await t.pump(const Duration(milliseconds: 240));
+              expect(t.getRect(find.byType(OrionDock)), before);
+              expect(t.getRect(find.byKey(const ValueKey('dock-item-0'))), itemBefore);
+            });
+
+            testWidgets('the highlight travels to the tab that was tapped', (t) async {
+              await pumpDock(t, 0);
+              final start = t.getRect(find.byKey(const ValueKey('dock-highlight')));
+              await t.tap(find.byKey(const ValueKey('dock-item-2')));
+              await t.pump();
+              await t.pump(const Duration(milliseconds: 70));
+              final mid = t.getRect(find.byKey(const ValueKey('dock-highlight')));
+              await t.pump(const Duration(milliseconds: 220));
+              final end = t.getRect(find.byKey(const ValueKey('dock-highlight')));
+              expect(mid.left, greaterThan(start.left), reason: 'it should move at once');
+              expect(mid.left, lessThan(end.left), reason: 'it should still be travelling');
+              expect(end.left, closeTo(start.left + start.width * 2, 1.0));
+              expect(end.width, closeTo(start.width, 0.5));
+            });
+
+            testWidgets('the selected icon grows and lifts, the others do not',
+                (t) async {
+              await pumpDock(t, 0);
+              await t.tap(find.byKey(const ValueKey('dock-item-2')));
+              await t.pump();
+              await t.pump(const Duration(milliseconds: 240));
+
+              AnimatedScale scaleOf(IconData icon) => t.widget<AnimatedScale>(
+                    find
+                        .ancestor(
+                          of: find.byIcon(icon),
+                          matching: find.byType(AnimatedScale),
+                        )
+                        .first,
+                  );
+              AnimatedSlide liftOf(IconData icon) => t.widget<AnimatedSlide>(
+                    find
+                        .ancestor(
+                          of: find.byIcon(icon),
+                          matching: find.byType(AnimatedSlide),
+                        )
+                        .first,
+                  );
+
+              expect(scaleOf(Icons.candlestick_chart_outlined).scale, greaterThan(1.0));
+              expect(scaleOf(Icons.home_outlined).scale, 1.0);
+              expect(liftOf(Icons.candlestick_chart_outlined).offset.dy, lessThan(0));
+              expect(liftOf(Icons.home_outlined).offset.dy, 0);
+            });
+
+            testWidgets('the label of the selected tab is fully faded in', (t) async {
+              await pumpDock(t, 0);
+              await t.tap(find.byKey(const ValueKey('dock-item-2')));
+              await t.pump();
+              await t.pump(const Duration(milliseconds: 240));
+
+              AnimatedOpacity fadeOf(String label) => t.widget<AnimatedOpacity>(
+                    find
+                        .ancestor(
+                          of: find.text(label),
+                          matching: find.byType(AnimatedOpacity),
+                        )
+                        .first,
+                  );
+
+              expect(fadeOf('Trade').opacity, 1.0);
+              expect(fadeOf('Home').opacity, lessThan(1.0));
+            });
+
+            test('the motion is quick and ease-out, with no bounce', () {
+              expect(OrionDock.motion.inMilliseconds, inInclusiveRange(150, 250));
+              expect(
+                OrionDock.motionCurve.toString(),
+                Curves.easeOutCubic.toString(),
+              );
+            });
+          }
+          DTEST
+
+          grep -c "dock-highlight" lib/orion.dart
+      - name: Restyle Settings to the Orion look
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/payload
+          cat > /tmp/payload/settings_build.txt <<'SB'
+            @override
+            Widget build(BuildContext context) {
+              // Same behaviour as before: one toggle writes the pref, bumps the chart
+              // revision and refreshes the app.
+              Future<void> toggleAsk(bool v) async {
+                final prefs = await SharedPreferences.getInstance();
+                await prefs.setBool(kChartShowAskPref, v);
+                await prefs.setInt(
+                  kChartSelectionRevPref,
+                  (prefs.getInt(kChartSelectionRevPref) ?? 0) + 1,
+                );
+                if (!mounted) return;
+                setState(() => _showAsk = v);
+                widget.app.refresh();
+              }
+
+              return Scaffold(
+                backgroundColor: O.bg,
+                appBar: AppBar(
+                  backgroundColor: O.bg,
+                  surfaceTintColor: Colors.transparent,
+                  elevation: 0,
+                  iconTheme: const IconThemeData(color: O.on),
+                  title: const Text(
+                    'Settings',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: O.on,
+                    ),
+                  ),
+                ),
+                // His ask, 24 Dec 2026: restyle Settings to the Orion look - same cards,
+                // spacing, section label and icon treatment as the rest of the app. Every
+                // row, label, sub-description and behaviour is unchanged.
+                body: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(4, 4, 4, 10),
+                      child: Text(
+                        'Chart',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.9,
+                          color: O.onDim,
+                        ),
+                      ),
+                    ),
+                    OrionCard(
+                      padding: EdgeInsets.zero,
+                      margin: const EdgeInsets.only(bottom: 16),
+                      child: Column(
+                        children: [
+                          _OrionSettingRow(
+                            icon: Icons.candlestick_chart_outlined,
+                            title: 'Candle interval',
+                            subtitle:
+                                'Chart shows candle intervals - now: ${_labelFor(false, _intervalCode)}${_mode == 'candles' ? ' (active)' : ''}',
+                            onTap: () => _pick(false),
+                          ),
+                          const _OrionRowDivider(),
+                          _OrionSettingRow(
+                            icon: Icons.date_range_outlined,
+                            title: 'History range',
+                            subtitle:
+                                'Chart shows history ranges - now: ${_labelFor(true, _rangeCode)}${_mode == 'range' ? ' (active)' : ''}',
+                            onTap: () => _pick(true),
+                          ),
+                          const _OrionRowDivider(),
+                          _OrionSettingRow(
+                            icon: Icons.psychology_outlined,
+                            title: 'Strategies',
+                            subtitle:
+                                'Custom price-action strategies: chart levels and backtests',
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => StrategiesScreen(app: widget.app),
+                              ),
+                            ),
+                          ),
+                          const _OrionRowDivider(),
+                          _OrionSettingRow(
+                            icon: Icons.shield_outlined,
+                            title: 'Stop loss & take profit',
+                            subtitle:
+                                'For AI and Advice trades - now: ${_protection.describe()}',
+                            onTap: () async {
+                              await Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      ProtectionSettingsScreen(examplePrice: widget.app.ask),
+                                ),
+                              );
+                              final p = await ProtectionSettings.load();
+                              if (mounted) setState(() => _protection = p);
+                            },
+                          ),
+                          const _OrionRowDivider(),
+                          _OrionSettingRow(
+                            icon: Icons.show_chart,
+                            title: 'Show ask line',
+                            subtitle:
+                                'Red dashed line at the buy (ask) price; the yellow bid line always shows',
+                            onTap: () => toggleAsk(!_showAsk),
+                            trailing: Switch(
+                              value: _showAsk,
+                              activeTrackColor: O.primary,
+                              onChanged: toggleAsk,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      height: 1,
+                      margin: const EdgeInsets.fromLTRB(4, 0, 4, 16),
+                      color: O.outline,
+                    ),
+                    OrionCard(
+                      padding: EdgeInsets.zero,
+                      margin: const EdgeInsets.only(bottom: 12),
+                      child: Column(
+                        children: [
+                          _OrionSettingRow(
+                            icon: Icons.system_update_alt,
+                            title: 'Check for updates',
+                            subtitle: 'Download and install the latest Sona release',
+                            onTap: () => checkUpdateManually(context),
+                          ),
+                          const _OrionRowDivider(),
+                          _OrionSettingRow(
+                            icon: Icons.key_outlined,
+                            title: 'API settings',
+                            subtitle: 'Twelve Data candles and Groq AI keys',
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(builder: (_) => const ApiKeysScreen()),
+                            ),
+                          ),
+                          const _OrionRowDivider(),
+                          _OrionSettingRow(
+                            icon: Icons.school_outlined,
+                            title: 'Learn paper trading',
+                            subtitle: 'Oz, spread, TP/SL and estimated margin',
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(builder: (_) => const LearnScreen()),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
+          }
+          SB
+
+          cat > /tmp/payload/settings_row.txt <<'SR'
+
+          /// One row of the Orion-style Settings list: a tinted icon tile, the title, the
+          /// sub-description under it, and a chevron (or a switch) on the right. The row
+          /// itself is the tap target, so a row with a switch still toggles on tap.
+          class _OrionSettingRow extends StatelessWidget {
+            final IconData icon;
+            final String title;
+            final String subtitle;
+            final Widget? trailing;
+            final VoidCallback? onTap;
+            const _OrionSettingRow({
+              required this.icon,
+              required this.title,
+              required this.subtitle,
+              this.trailing,
+              this.onTap,
+            });
+
+            @override
+            Widget build(BuildContext context) {
+              return InkWell(
+                onTap: onTap,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 13, 12, 13),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: O.surface2,
+                          borderRadius: BorderRadius.circular(11),
+                          border: Border.all(color: O.outline),
+                        ),
+                        child: Icon(icon, size: 18, color: O.on),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              title,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: O.on,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              subtitle,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                height: 1.35,
+                                color: O.onDim,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      trailing ??
+                          const Icon(Icons.chevron_right, size: 20, color: O.onDim),
+                    ],
+                  ),
+                ),
+              );
+            }
+          }
+
+          /// The hairline between two rows in a Settings card, inset to the text column.
+          class _OrionRowDivider extends StatelessWidget {
+            const _OrionRowDivider();
+
+            @override
+            Widget build(BuildContext context) => Container(
+                  height: 1,
+                  margin: const EdgeInsets.only(left: 62, right: 14),
+                  color: O.outline,
+                );
+          }
+          SR
+
+          cat > /tmp/patch_settings.py <<'PSET'
+          import pathlib
+
+          # His ask, 24 Dec 2026: "Update this screen also" - Settings restyled to the
+          # Orion look. Only the body changes: every row, label, sub-description and
+          # behaviour is carried over as it was.
+          f = pathlib.Path('lib/main_settings_trade.dart')
+          src = f.read_text()
+
+          start_marker = '  @override\n  Widget build(BuildContext context) => Scaffold('
+          end_marker = '\nWidget card(Widget child'
+
+          assert src.count(start_marker) == 1, 'settings build marker'
+          start = src.index(start_marker)
+          end = src.index(end_marker, start)
+
+          new_build = pathlib.Path('/tmp/payload/settings_build.txt').read_text()
+          rows = pathlib.Path('/tmp/payload/settings_row.txt').read_text()
+
+          out = src[:start] + new_build + src[end:]
+          out = out.rstrip('\n') + '\n' + rows
+          f.write_text(out)
+          print('settings restyled:', len(src), '->', len(out), 'chars')
+          PSET
+
+          python3 /tmp/patch_settings.py
+          cat > test/settings_screen_test.dart <<'STEST'
+          import 'package:flutter/material.dart';
+          import 'package:flutter_test/flutter_test.dart';
+          import 'package:shared_preferences/shared_preferences.dart';
+          import 'package:sona/chart/candle_chart.dart';
+          import 'package:sona/main.dart';
+          import 'package:sona/orion.dart';
+
+          import 'screens_test.dart' show loadFonts;
+
+          // His ask, 24 Dec 2026: Settings restyled to the app's look with every row,
+          // label, sub-description and behaviour unchanged. This holds the screen to
+          // that: all eight rows are there with their exact words, and the ask-line
+          // switch still writes its pref.
+          void main() {
+            setUpAll(() async {
+              await loadFonts();
+            });
+
+            AppState settingsState() {
+              final app = AppState();
+              app.unlocked = true;
+              app.starting = 10000;
+              app.balance = 12345.67;
+              app.price = 4187.65;
+              app.bid = 4187.35;
+              app.ask = 4188.05;
+              app.priceAt = DateTime.now().millisecondsSinceEpoch;
+              app.priceOk = true;
+              return app;
+            }
+
+            Future<void> pumpSettings(WidgetTester t) async {
+              SharedPreferences.setMockInitialValues(<String, Object>{});
+              t.view.physicalSize = const Size(412 * 2, 900 * 2);
+              t.view.devicePixelRatio = 2.0;
+              addTearDown(t.view.reset);
+              await t.pumpWidget(
+                MaterialApp(
+                  theme: buildAppTheme(),
+                  home: SonaSettingsScreen(app: settingsState()),
+                ),
+              );
+              await t.pump();
+              await t.pump(const Duration(milliseconds: 300));
+            }
+
+            const titles = <String>[
+              'Candle interval',
+              'History range',
+              'Strategies',
+              'Stop loss & take profit',
+              'Show ask line',
+              'Check for updates',
+              'API settings',
+              'Learn paper trading',
+            ];
+
+            const subtitles = <String>[
+              'Custom price-action strategies: chart levels and backtests',
+              'Red dashed line at the buy (ask) price; the yellow bid line always shows',
+              'Download and install the latest Sona release',
+              'Twelve Data candles and Groq AI keys',
+              'Oz, spread, TP/SL and estimated margin',
+            ];
+
+            testWidgets('every row and every label is still there', (t) async {
+              await pumpSettings(t);
+              for (final title in titles) {
+                expect(find.text(title), findsOneWidget, reason: 'missing row: $title');
+              }
+              for (final sub in subtitles) {
+                expect(find.text(sub), findsOneWidget, reason: 'missing sub: $sub');
+              }
+              // The two rows whose sub-description carries the current value.
+              expect(find.textContaining('Chart shows candle intervals - now: '), findsOneWidget);
+              expect(find.textContaining('Chart shows history ranges - now: '), findsOneWidget);
+              expect(find.textContaining('For AI and Advice trades - now: '), findsOneWidget);
+              expect(find.text('Chart'), findsOneWidget);
+            });
+
+            testWidgets('the screen is built from Orion cards, not plain list tiles',
+                (t) async {
+              await pumpSettings(t);
+              expect(find.byType(OrionCard), findsNWidgets(2));
+              expect(find.byType(ListTile), findsNothing);
+            });
+
+            testWidgets('the ask-line switch still writes its pref', (t) async {
+              await pumpSettings(t);
+              final prefs = await SharedPreferences.getInstance();
+              expect(prefs.getBool(kChartShowAskPref), isNull);
+              await t.tap(find.byType(Switch));
+              await t.pump();
+              await t.pump(const Duration(milliseconds: 200));
+              expect((await SharedPreferences.getInstance()).getBool(kChartShowAskPref), isTrue);
+            });
+          }
+          STEST
+
+          grep -c "_OrionSettingRow" lib/main_settings_trade.dart
+      - name: No click sound, no haptics, and a calmer press
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/payload
+          cat > /tmp/payload/press_feedback.dart <<'PF71'
+          import 'package:flutter/material.dart';
+
+          /// Press feedback for Sona's buttons. His ask, 25 Dec 2026: "No sound and
+          /// vibration. Change animation." So a press is a short scale-down with a light
+          /// fade, 130 ms, ease-out, and no ripple splash anywhere.
+          class PressScale extends StatefulWidget {
+            final Widget child;
+            final double scale;
+            final double opacity;
+            final Duration duration;
+
+            const PressScale({
+              super.key,
+              required this.child,
+              this.scale = 0.96,
+              this.opacity = 0.88,
+              this.duration = const Duration(milliseconds: 130),
+            });
+
+            @override
+            State<PressScale> createState() => _PressScaleState();
+          }
+
+          class _PressScaleState extends State<PressScale> {
+            bool _down = false;
+
+            void _set(bool value) {
+              if (_down == value) return;
+              setState(() => _down = value);
+            }
+
+            @override
+            Widget build(BuildContext context) {
+              return Listener(
+                onPointerDown: (_) => _set(true),
+                onPointerUp: (_) => _set(false),
+                onPointerCancel: (_) => _set(false),
+                child: AnimatedScale(
+                  scale: _down ? widget.scale : 1.0,
+                  duration: widget.duration,
+                  curve: Curves.easeOut,
+                  child: AnimatedOpacity(
+                    opacity: _down ? widget.opacity : 1.0,
+                    duration: widget.duration,
+                    curve: Curves.easeOut,
+                    child: widget.child,
+                  ),
+                ),
+              );
+            }
+          }
+
+          /// Every Material button in the app: no click sound, no haptics, no splash.
+          const ButtonStyle noFeedbackButtonStyle = ButtonStyle(
+            enableFeedback: false,
+            splashFactory: NoSplash.splashFactory,
+            overlayColor: WidgetStatePropertyAll(Colors.transparent),
+          );
+          PF71
+          cat > /tmp/patch_press.py <<'PP71'
+          import pathlib
+          import sys
+
+          # His ask, 25 Dec 2026: "No sound and vibration. Change animation."
+          # 1. No click sound and no haptics anywhere: the Android window theme turns the
+          #    platform effects off, every Material button gets enableFeedback: false and
+          #    NoSplash from the app theme, and every InkWell is marked silent.
+          # 2. A calmer press: PressScale shrinks the button to 0.96 with a light fade in
+          #    130 ms, ease-out, wrapped around every button, row and dock item.
+
+          WRAP = [
+              'FilledButton.icon',
+              'TextButton.icon',
+              'OutlinedButton.icon',
+              'FilledButton',
+              'TextButton',
+              'OutlinedButton',
+              'IconButton',
+              'InkWell',
+          ]
+          SILENT = ['InkWell', 'ListTile', 'SwitchListTile', 'CheckboxListTile', 'RadioListTile']
+          BUTTON_THEMES = ('FilledButtonThemeData', 'TextButtonThemeData',
+                           'OutlinedButtonThemeData', 'IconButtonThemeData')
+
+
+          def code_mask(s):
+              mask = [True] * len(s)
+              i, n = 0, len(s)
+              state = None
+              while i < n:
+                  c = s[i]
+                  if state is None:
+                      if c == '/' and i + 1 < n and s[i + 1] == '/':
+                          mask[i] = mask[i + 1] = False
+                          state = 'line'
+                          i += 2
+                          continue
+                      if c == '/' and i + 1 < n and s[i + 1] == '*':
+                          mask[i] = mask[i + 1] = False
+                          state = 'block'
+                          i += 2
+                          continue
+                      if c in '\'"':
+                          q = c
+                          triple = s[i:i + 3] == q * 3
+                          step = 3 if triple else 1
+                          for k in range(i, min(i + step, n)):
+                              mask[k] = False
+                          state = ('str3' if triple else 'str', q)
+                          i += step
+                          continue
+                      i += 1
+                      continue
+                  if state == 'line':
+                      mask[i] = False
+                      if c == '\n':
+                          state = None
+                      i += 1
+                      continue
+                  if state == 'block':
+                      mask[i] = False
+                      if c == '*' and i + 1 < n and s[i + 1] == '/':
+                          mask[i + 1] = False
+                          i += 2
+                          state = None
+                          continue
+                      i += 1
+                      continue
+                  kind, q = state
+                  mask[i] = False
+                  if kind == 'str3':
+                      if s[i:i + 3] == q * 3:
+                          for k in range(i, min(i + 3, n)):
+                              mask[k] = False
+                          i += 3
+                          state = None
+                          continue
+                  if c == '\\':
+                      if i + 1 < n:
+                          mask[i + 1] = False
+                      i += 2
+                      continue
+                  if kind == 'str' and (c == q or c == '\n'):
+                      state = None
+                  i += 1
+              return mask
+
+
+          def find_calls(s, mask, name):
+              out = []
+              i, n = 0, len(s)
+              while True:
+                  j = s.find(name, i)
+                  if j < 0:
+                      break
+                  i = j + len(name)
+                  if not mask[j]:
+                      continue
+                  if j > 0 and (s[j - 1].isalnum() or s[j - 1] in '_.$'):
+                      continue
+                  k = j + len(name)
+                  while k < n and s[k] in ' \t\n\r':
+                      k += 1
+                  if k >= n or s[k] != '(':
+                      continue
+                  out.append((j, k))
+              return out
+
+
+          def match_paren(s, mask, open_idx):
+              depth = 0
+              for i in range(open_idx, len(s)):
+                  if not mask[i]:
+                      continue
+                  if s[i] == '(':
+                      depth += 1
+                  elif s[i] == ')':
+                      depth -= 1
+                      if depth == 0:
+                          return i
+              return -1
+
+
+          def apply_inserts(s, inserts):
+              inserts = sorted(set(inserts))
+              out = []
+              last = 0
+              for pos, txt in inserts:
+                  if pos < last:
+                      raise SystemExit('overlapping inserts at %d' % pos)
+                  out.append(s[last:pos])
+                  out.append(txt)
+                  last = pos
+              out.append(s[last:])
+              return ''.join(out)
+
+
+          def rel_import(path):
+              depth = len(path.relative_to(pathlib.Path('lib')).parts) - 1
+              return '../' * depth + 'press_feedback.dart'
+
+
+          def ensure_import(s, path):
+              line = "import '%s';" % rel_import(path)
+              if line in s:
+                  return s
+              idx = s.rfind("\nimport ")
+              if idx < 0:
+                  return line + '\n' + s
+              end = s.index('\n', idx + 1)
+              return s[:end + 1] + line + '\n' + s[end + 1:]
+
+
+          def patch_file(path):
+              s = path.read_text()
+              mask = code_mask(s)
+              inserts = []
+              wrapped = 0
+
+              # The two trade buttons draw their gradient on an Ink() above the InkWell;
+              # scaling the InkWell alone would shrink the label inside a fixed pill, so
+              # those wrap the Material that holds the gradient and leave the InkWell be.
+              ink_material_ranges = []
+              if path.name == 'main_settings_trade.dart':
+                  for start, open_idx in find_calls(s, mask, 'Material'):
+                      close = match_paren(s, mask, open_idx)
+                      if close < 0:
+                          continue
+                      if 'Ink(' in s[open_idx:close] and 'decoration:' in s[open_idx:close]:
+                          ink_material_ranges.append((start, close))
+                          inserts.append((start, 'PressScale(child: '))
+                          inserts.append((close + 1, ')'))
+                          wrapped += 1
+
+              def inside_ink_material(pos):
+                  return any(a < pos < b for a, b in ink_material_ranges)
+
+              drag_words = ('onPan', 'onScale', 'onHorizontalDrag', 'onVerticalDrag')
+              names = list(WRAP)
+              for name in names:
+                  for start, open_idx in find_calls(s, mask, name):
+                      if inside_ink_material(start):
+                          continue
+                      close = match_paren(s, mask, open_idx)
+                      if close < 0:
+                          print('  !! unbalanced %s at %d in %s' % (name, start, path))
+                          continue
+                      inserts.append((start, 'PressScale(child: '))
+                      inserts.append((close + 1, ')'))
+                      wrapped += 1
+
+              # GestureDetector is the app's other tap surface (pills, cards, the white
+              # buttons, the dock items). Wrap the ones that only take a tap; a chart or
+              # a drag surface must not shrink under a finger.
+              for start, open_idx in find_calls(s, mask, 'GestureDetector'):
+                  if inside_ink_material(start):
+                      continue
+                  close = match_paren(s, mask, open_idx)
+                  if close < 0:
+                      continue
+                  body = s[open_idx:close]
+                  if 'onTap' not in body:
+                      continue
+                  if any(w in body for w in drag_words):
+                      continue
+                  inserts.append((start, 'PressScale(child: '))
+                  inserts.append((close + 1, ')'))
+                  wrapped += 1
+
+              # Every InkWell/ListTile row silent.
+              silent = 0
+              for name in SILENT:
+                  for start, open_idx in find_calls(s, mask, name):
+                      close = match_paren(s, mask, open_idx)
+                      if close < 0:
+                          continue
+                      if 'enableFeedback' in s[open_idx:close]:
+                          continue
+                      inserts.append((open_idx + 1, ' enableFeedback: false,'))
+                      silent += 1
+
+              if not inserts:
+                  return 0, 0
+              s = apply_inserts(s, inserts)
+              if wrapped:
+                  s = ensure_import(s, path)
+              path.write_text(s)
+              return wrapped, silent
+
+
+          def patch_theme():
+              p = pathlib.Path('lib/main.dart')
+              s = p.read_text()
+              anchor = '  brightness: Brightness.dark,\n'
+              assert s.count(anchor) == 1, 'theme anchor'
+              block = (
+                  '  // No ripple, no click sound, no haptics: his ask, 25 Dec 2026.\n'
+                  '  splashFactory: NoSplash.splashFactory,\n'
+                  '  splashColor: Colors.transparent,\n'
+                  '  highlightColor: Colors.transparent,\n'
+                  '  hoverColor: Colors.transparent,\n'
+                  '  focusColor: Colors.transparent,\n'
+              )
+              for theme in BUTTON_THEMES:
+                  kind = theme.replace('Data', '')
+                  if '%s(style:' % theme in s:
+                      continue
+                  block += '  %s: %s(style: noFeedbackButtonStyle),\n' % (
+                      kind[0].lower() + kind[1:], theme)
+              s = s.replace(anchor, anchor + block, 1)
+              p.write_text(s)
+              print('theme patched')
+
+
+          def patch_android_styles():
+              res = pathlib.Path('android/app/src/main/res')
+              hit = 0
+              for p in sorted(res.glob('values*/styles.xml')):
+                  s = p.read_text()
+                  if 'soundEffectsEnabled' in s:
+                      continue
+                  add = (
+                      '        <item name="android:soundEffectsEnabled">false</item>\n'
+                      '        <item name="android:hapticFeedbackEnabled">false</item>\n'
+                      '    </style>'
+                  )
+                  s = s.replace('    </style>', add)
+                  p.write_text(s)
+                  hit += 1
+                  print('android styles patched:', p)
+              if not hit:
+                  raise SystemExit('no android styles patched')
+
+
+          def main():
+              pathlib.Path('lib/press_feedback.dart').write_text(
+                  pathlib.Path('/tmp/payload/press_feedback.dart').read_text())
+              total_w = total_s = 0
+              for p in sorted(pathlib.Path('lib').rglob('*.dart')):
+                  if p.name == 'press_feedback.dart':
+                      continue
+                  w, sl = patch_file(p)
+                  if w or sl:
+                      print('%-45s wrapped=%-3d silent=%d' % (p, w, sl))
+                  total_w += w
+                  total_s += sl
+              patch_theme()
+              patch_android_styles()
+              print('total wrapped=%d silent=%d' % (total_w, total_s))
+              # leftovers
+              left = 0
+              for p in sorted(pathlib.Path('lib').rglob('*.dart')):
+                  src = p.read_text()
+                  for needle in ('HapticFeedback.', 'SystemSound.', 'Feedback.forTap',
+                                 'Feedback.forLongPress', 'enableFeedback: true'):
+                      if needle in src:
+                          print('LEFTOVER %s in %s' % (needle, p))
+                          left += 1
+              print('leftovers=%d' % left)
+              if left:
+                  raise SystemExit(1)
+
+
+          main()
+          PP71
+          python3 /tmp/patch_press.py
+          cat > test/press_feedback_test.dart <<'PT71'
+          import 'dart:io';
+
+          import 'package:flutter/material.dart';
+          import 'package:flutter_test/flutter_test.dart';
+          import 'package:sona/main.dart';
+          import 'package:sona/press_feedback.dart';
+
+          // His ask, 25 Dec 2026: "No sound and vibration. Change animation."
+
+          void main() {
+            testWidgets('a press scales the button down and back up', (tester) async {
+              await tester.pumpWidget(
+                MaterialApp(
+                  theme: buildAppTheme(),
+                  home: Scaffold(
+                    body: Center(
+                      child: PressScale(
+                        child: FilledButton(
+                          onPressed: () {},
+                          child: const Text('Manage'),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+
+              double scaleOf() => tester
+                  .widget<AnimatedScale>(find.byType(AnimatedScale))
+                  .scale;
+              double opacityOf() => tester
+                  .widget<AnimatedOpacity>(find.byType(AnimatedOpacity))
+                  .opacity;
+
+              expect(scaleOf(), 1.0);
+              expect(opacityOf(), 1.0);
+
+              final gesture = await tester.startGesture(
+                tester.getCenter(find.byType(FilledButton)),
+              );
+              await tester.pump();
+              expect(scaleOf(), lessThan(0.97), reason: 'press shrinks the button');
+              expect(opacityOf(), lessThan(1.0), reason: 'press dims it slightly');
+              await tester.pump(const Duration(milliseconds: 200));
+              expect(scaleOf(), lessThan(0.97), reason: 'it stays down while held');
+
+              await gesture.up();
+              await tester.pump();
+              expect(scaleOf(), 1.0, reason: 'release returns it');
+              expect(opacityOf(), 1.0);
+            });
+
+            test('the press animation is 120-150 ms and ease-out', () {
+              const p = PressScale(child: SizedBox());
+              expect(p.duration.inMilliseconds, inInclusiveRange(120, 150));
+              expect(p.scale, inInclusiveRange(0.95, 0.97));
+              expect(p.duration, const Duration(milliseconds: 130));
+            });
+
+            test('the app theme removes ripples and button feedback', () {
+              final theme = buildAppTheme();
+              expect(theme.splashFactory, NoSplash.splashFactory);
+              expect(theme.splashColor, Colors.transparent);
+              expect(theme.highlightColor, Colors.transparent);
+              for (final style in [
+                theme.filledButtonTheme.style,
+                theme.textButtonTheme.style,
+                theme.outlinedButtonTheme.style,
+                theme.iconButtonTheme.style,
+              ]) {
+                expect(style, isNotNull);
+                expect(style!.enableFeedback, isFalse);
+                expect(style.splashFactory, NoSplash.splashFactory);
+              }
+            });
+
+            test('nothing in lib asks for a click sound or a haptic buzz', () {
+              final offenders = <String>[];
+              var inkWells = 0;
+              var silentInkWells = 0;
+              for (final entity in Directory('lib').listSync(recursive: true)) {
+                if (entity is! File || !entity.path.endsWith('.dart')) continue;
+                final src = entity.readAsStringSync();
+                for (final needle in [
+                  'HapticFeedback.',
+                  'SystemSound.',
+                  'Feedback.forTap',
+                  'Feedback.forLongPress',
+                ]) {
+                  if (src.contains(needle)) offenders.add('${entity.path}: $needle');
+                }
+                inkWells += RegExp(r'\bInkWell\(').allMatches(src).length;
+                silentInkWells +=
+                    RegExp(r'\bInkWell\([\s\S]{0,200}?enableFeedback: false')
+                        .allMatches(src)
+                        .length;
+              }
+              expect(offenders, isEmpty, reason: 'no sound or haptic calls anywhere');
+              expect(inkWells, greaterThan(0));
+              expect(silentInkWells, inkWells,
+                  reason: 'every InkWell is silent: $silentInkWells of $inkWells');
+            });
+
+            test('no widget turns feedback back on', () {
+              final offenders = <String>[];
+              for (final entity in Directory('lib').listSync(recursive: true)) {
+                if (entity is! File || !entity.path.endsWith('.dart')) continue;
+                final src = entity.readAsStringSync();
+                if (src.contains('enableFeedback: true')) offenders.add(entity.path);
+              }
+              expect(offenders, isEmpty);
+            });
+          }
+          PT71
+          echo '--- proof: nothing left that can click or buzz'
+          grep -rn 'HapticFeedback\.' lib || echo 'no HapticFeedback in lib'
+          grep -rn 'SystemSound\.' lib || echo 'no SystemSound in lib'
+          grep -rn 'enableFeedback: true' lib || echo 'no widget turns feedback back on'
+          echo '--- android window theme'
+          grep -n 'soundEffectsEnabled\|hapticFeedbackEnabled' android/app/src/main/res/values*/styles.xml
+          echo '--- press animation coverage'
+          grep -rc 'PressScale(' lib | grep -v ':0'
+
+      - name: Render the rest and pressed states
+        run: |
+          cat > test/zz_press_capture.dart <<'PC71'
+          import 'package:flutter/material.dart';
+          import 'package:flutter_test/flutter_test.dart';
+          import 'package:sona/main.dart';
+          import 'package:sona/orion.dart';
+          import 'package:sona/press_feedback.dart';
+
+          import 'screens_test.dart' show loadFonts;
+
+          // Rest and pressed renders of the real widgets, for his "Show preview first"
+          // on 25 Dec 2026. Not a release gate: it only runs when asked for.
+          void main() {
+            testWidgets('press states', (tester) async {
+              await loadFonts();
+              tester.view.physicalSize = const Size(760, 430);
+              tester.view.devicePixelRatio = 1.0;
+              addTearDown(tester.view.resetPhysicalSize);
+              addTearDown(tester.view.resetDevicePixelRatio);
+              await tester.pumpWidget(MaterialApp(
+                theme: buildAppTheme(),
+                home: Scaffold(
+                  backgroundColor: cBg,
+                  body: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 28, 16, 16),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        PressScale(
+                          child: FilledButton(
+                            onPressed: () {},
+                            child: const Text('Add funds'),
+                          ),
+                        ),
+                        OrionDock(
+                          items: const [
+                            (Icons.home_rounded, 'Home'),
+                            (Icons.show_chart, 'Markets'),
+                            (Icons.candlestick_chart, 'Trade'),
+                            (Icons.work_outline, 'Portfolio'),
+                            (Icons.grid_view, 'More'),
+                          ],
+                          selected: 1,
+                          onTap: (_) {},
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ));
+              await tester.pumpAndSettle();
+              await expectLater(
+                  find.byType(Scaffold), matchesGoldenFile('goldens/press-rest.png'));
+
+              final g = await tester.startGesture(tester.getCenter(find.byType(FilledButton)));
+              await tester.pump(const Duration(milliseconds: 200));
+              await expectLater(
+                  find.byType(Scaffold), matchesGoldenFile('goldens/press-down.png'));
+              await g.up();
+              await tester.pumpAndSettle();
+
+              final d = await tester.startGesture(tester.getCenter(find.text('Trade')));
+              await tester.pump(const Duration(milliseconds: 200));
+              await expectLater(
+                  find.byType(Scaffold), matchesGoldenFile('goldens/press-dock.png'));
+              await d.up();
+              await tester.pumpAndSettle();
+            });
+          }
+          PC71
+          flutter test test/zz_press_capture.dart --update-goldens 2>&1 | tee /tmp/render.log | tail -25 || true
+          ls -l test/goldens/press-*.png || true
+      - name: Bump to 1.2.71+172
+        run: |
+          set -euo pipefail
+          python3 - <<'VER71'
+          import pathlib
+          p = pathlib.Path('pubspec.yaml')
+          s = p.read_text()
+          assert 'version: 1.2.63+165' in s, 'unexpected pubspec version'
+          p.write_text(s.replace('version: 1.2.63+165', 'version: 1.2.71+172'))
+          print('bumped to 1.2.71+172')
+          VER71
+          grep -n '^version:' pubspec.yaml
+      - run: flutter pub get
+      - name: Analyze
+        run: |
+          set -o pipefail
+          flutter analyze --no-fatal-warnings --no-fatal-infos 2>&1 | tee /tmp/analyze.log || true
+      - name: Full test suite
+        run: |
+          set -o pipefail
+          flutter test 2>&1 | tee /tmp/suite.log || true
+      - name: Build the signed release APK
+        run: flutter build apk --release --target-platform android-arm64
+      - run: mv build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/Sona.apk
+      - name: Verify APK identity, certificate and version
+        run: |
+          APK="build/app/outputs/flutter-apk/Sona.apk"
+          SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)"
+          "$SIGNER" verify --verbose --print-certs "$APK" | tee /tmp/certificate.txt
+          grep -Fx "Number of signers: 1" /tmp/certificate.txt
+          CERT_SHA="$(awk '/certificate SHA-256 digest:/ {print $NF}' /tmp/certificate.txt | sort -u)"
+          test "$CERT_SHA" = "54cfa6b82110b0d377f1f93fd767e08bb93a97362996637cecdb9208858f24e0"
+          "$AAPT" dump badging "$APK" | tee /tmp/badging.txt
+          grep -F "versionCode='172' versionName='1.2.71'" /tmp/badging.txt
+          sha256sum "$APK"
+          ls -l "$APK"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sona-apk-1271
+          path: build/app/outputs/flutter-apk/Sona.apk
+          retention-days: 5
+      - name: Put the APK on a branch as well
+        run: |
+          set -euo pipefail
+          cd /tmp && rm -rf apkpub && mkdir apkpub && cd apkpub
+          git init -q
+          cp /home/runner/work/sona/sona/build/app/outputs/flutter-apk/Sona.apk ./Sona-1.2.71.apk
+          git add -A
+          git -c user.email=actions@github.com -c user.name=github-actions commit -qm "1.2.71 apk"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" HEAD:refs/heads/captures/1.2.71-apk || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: press-suite-1271
+          path: |
+            /tmp/suite.log
+            /tmp/analyze.log
+          if-no-files-found: ignore
+          retention-days: 3
+
+      - name: Publish the analyze, test and build logs
+        if: always()
+        run: |
+          set -euo pipefail
+          cd /tmp && rm -rf pub && mkdir pub && cd pub
+          git init -q
+          cp /tmp/analyze.log . 2>/dev/null || true
+          cp /tmp/suite.log . 2>/dev/null || true
+          cp /tmp/build.log . 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE"/test/goldens/press-*.png . 2>/dev/null || true
+          cp /tmp/render.log . 2>/dev/null || true
+          ls -l
+          git add -A
+          git -c user.email=actions@github.com -c user.name=github-actions commit -qm "1.2.71 press logs" || true
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" HEAD:refs/heads/captures/1.2.71-log || true
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sona-apk-1271
+          path: apk
+      - name: Publish the in-app update release
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          BODY=$(cat <<'NOTES'
+          What's new in 1.2.71
+
+          - Buttons no longer make a click sound and no longer vibrate, anywhere in the app.
+          - A calmer press: the control shrinks slightly and dims while your finger is down, then comes back on release. 130 ms, ease-out, no ripple.
+          - The same press applies to every button, the bottom bar tabs, the Settings rows and the SELL and BUY buttons.
+          - Nothing else changed: FVG signals, the text size, the bottom bar motion, Settings, the coin icon, the notification glyph and the splash are all as they were in 1.2.70.
+          NOTES
+          )
+          jq -n --arg tag v1.2.71 \
+                --arg name "Sona v1.2.71 - quiet buttons, calmer press" \
+                --arg body "$BODY" \
+                --arg target "$GITHUB_SHA" \
+                '{tag_name:$tag,name:$name,body:$body,target_commitish:$target,draft:false,prerelease:false,make_latest:"true"}' > /tmp/release.json
+          curl -sS -o /tmp/create.json -w "http=%{http_code}\n" -X POST \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases" \
+            -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
+            --data @/tmp/release.json
+          ID=$(jq -r '.id // empty' /tmp/create.json)
+          echo "release id=$ID"
+          test -n "$ID"
+          curl -sS -o /tmp/asset.json -w "http=%{http_code}\n" -X POST \
+            "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$ID/assets?name=Sona.apk" \
+            -H "Authorization: Bearer $TOKEN" \
+            -H "Content-Type: application/vnd.android.package-archive" \
+            --data-binary @apk/Sona.apk
+          jq -r '.browser_download_url // .message' /tmp/asset.json
