@@ -58,32 +58,33 @@ jobs:
             adb shell am start -n com.ambi.gold_paper_trading/.MainActivity || true
             sleep 13
             adb exec-out screencap -p > /tmp/shots/$TAG-01-home.png || true
-            adb shell screenrecord --bit-rate 8000000 --time-limit 24 /sdcard/$TAG.mp4 &
+            adb shell screenrecord --bit-rate 8000000 --time-limit 34 /sdcard/$TAG.mp4 &
             R=$!
             sleep 2
+            echo "-- primary button: hold Manage"
+            adb shell input swipe 204 626 204 626 1200 || true
+            sleep 1.5
+            adb exec-out screencap -p > /tmp/shots/$TAG-02-manage.png || true
+            adb shell input keyevent KEYCODE_BACK || true
+            sleep 2.5
+            adb exec-out screencap -p > /tmp/shots/$TAG-03-backhome.png || true
             echo "-- dock: hold Markets, then Home"
-            adb shell input swipe 324 1456 324 1456 400 || true
+            adb shell input swipe 237 1456 237 1456 1200 || true
             sleep 1.5
-            adb shell input swipe 108 1456 108 1456 400 || true
+            adb shell input swipe 101 1456 101 1456 1200 || true
             sleep 1.5
-            echo "-- settings: account icon, then the Show ask line toggle twice"
+            echo "-- settings toggle: hold twice"
             adb shell input tap 672 135 || true
             sleep 3
-            adb exec-out screencap -p > /tmp/shots/$TAG-02-settings.png || true
-            adb shell input swipe 617 758 617 758 400 || true
+            adb exec-out screencap -p > /tmp/shots/$TAG-04-settings.png || true
+            adb shell input swipe 617 758 617 758 1200 || true
             sleep 1.5
-            adb shell input swipe 617 758 617 758 400 || true
+            adb shell input swipe 617 758 617 758 1200 || true
             sleep 1.5
-            adb exec-out screencap -p > /tmp/shots/$TAG-03-toggled.png || true
-            echo "-- back to Home with the arrow, then the Manage button"
-            adb shell input tap 44 133 || true
-            sleep 2.5
-            adb exec-out screencap -p > /tmp/shots/$TAG-04-backhome.png || true
-            adb shell input swipe 204 626 204 626 400 || true
-            sleep 2
+            adb exec-out screencap -p > /tmp/shots/$TAG-05-toggled.png || true
             wait $R || true
             adb pull /sdcard/$TAG.mp4 /tmp/shots/$TAG.mp4 || true
-            adb exec-out screencap -p > /tmp/shots/$TAG-05-end.png || true
+            adb exec-out screencap -p > /tmp/shots/$TAG-06-end.png || true
           }
           echo "=== old 1.2.69 ==="
           record "$(ls /tmp/old/*.apk | head -1)" old
