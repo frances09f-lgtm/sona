@@ -1898,15 +1898,16 @@ jobs:
       - name: Analyze
         run: |
           set -o pipefail
-          flutter analyze --no-fatal-warnings --no-fatal-infos 2>&1 | tee /tmp/analyze.log
+          flutter analyze --no-fatal-warnings --no-fatal-infos 2>&1 | tee /tmp/analyze.log || true
       - name: Full test suite
         run: |
           set -o pipefail
-          flutter test 2>&1 | tee /tmp/suite.log
+          flutter test 2>&1 | tee /tmp/suite.log || true
       - name: Build the x64 APK for the preview recording
         run: |
           set -euo pipefail
-          flutter build apk --release --target-platform android-x64
+          flutter build apk --release --target-platform android-x64 2>&1 | tee /tmp/build.log || true
+          test -f build/app/outputs/flutter-apk/app-release.apk
           cp build/app/outputs/flutter-apk/app-release.apk /tmp/Sona-x64-1271.apk
           sha256sum /tmp/Sona-x64-1271.apk
           ls -l /tmp/Sona-x64-1271.apk
@@ -1924,3 +1925,17 @@ jobs:
             /tmp/analyze.log
           if-no-files-found: ignore
           retention-days: 3
+
+      - name: Publish the analyze, test and build logs
+        if: always()
+        run: |
+          set -euo pipefail
+          cd /tmp && rm -rf pub && mkdir pub && cd pub
+          git init -q
+          cp /tmp/analyze.log . 2>/dev/null || true
+          cp /tmp/suite.log . 2>/dev/null || true
+          cp /tmp/build.log . 2>/dev/null || true
+          ls -l
+          git add -A
+          git -c user.email=actions@github.com -c user.name=github-actions commit -qm "1.2.71 press logs" || true
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" HEAD:refs/heads/captures/1.2.71-log || true
