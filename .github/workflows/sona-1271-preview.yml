@@ -1896,7 +1896,9 @@ jobs:
           grep -n '^version:' pubspec.yaml
       - run: flutter pub get
       - name: Analyze
-        run: flutter analyze --no-fatal-warnings --no-fatal-infos
+        run: |
+          set -o pipefail
+          flutter analyze --no-fatal-warnings --no-fatal-infos 2>&1 | tee /tmp/analyze.log
       - name: Full test suite
         run: |
           set -o pipefail
@@ -1917,5 +1919,8 @@ jobs:
         if: always()
         with:
           name: press-suite-1271
-          path: /tmp/suite.log
+          path: |
+            /tmp/suite.log
+            /tmp/analyze.log
+          if-no-files-found: ignore
           retention-days: 3
