@@ -57,38 +57,38 @@ jobs:
             adb shell pm grant com.ambi.gold_paper_trading android.permission.POST_NOTIFICATIONS || true
             adb shell am start -n com.ambi.gold_paper_trading/.MainActivity || true
             sleep 13
-            adb shell input keyevent KEYCODE_BACK || true
-            sleep 2
-            adb exec-out screencap -p > /tmp/shots/$TAG-launch.png || true
-            adb shell screenrecord --bit-rate 8000000 --time-limit 22 /sdcard/$TAG.mp4 &
+            adb exec-out screencap -p > /tmp/shots/$TAG-01-home.png || true
+            adb shell screenrecord --bit-rate 8000000 --time-limit 24 /sdcard/$TAG.mp4 &
             R=$!
             sleep 2
             echo "-- dock: hold Markets, then Home"
-            adb shell input swipe 324 1456 324 1456 320 || true
-            sleep 1.4
-            adb shell input swipe 108 1456 108 1456 320 || true
-            sleep 1.4
-            echo "-- settings: account icon, toggle twice"
+            adb shell input swipe 324 1456 324 1456 400 || true
+            sleep 1.5
+            adb shell input swipe 108 1456 108 1456 400 || true
+            sleep 1.5
+            echo "-- settings: account icon, then the Show ask line toggle twice"
             adb shell input tap 672 135 || true
             sleep 3
-            adb exec-out screencap -p > /tmp/shots/$TAG-settings.png || true
-            adb shell input swipe 616 729 616 729 320 || true
-            sleep 1.4
-            adb shell input swipe 616 729 616 729 320 || true
-            sleep 1.4
-            adb shell input keyevent KEYCODE_BACK || true
-            sleep 2
-            echo "-- primary button: Manage"
-            adb shell input swipe 204 626 204 626 320 || true
+            adb exec-out screencap -p > /tmp/shots/$TAG-02-settings.png || true
+            adb shell input swipe 617 758 617 758 400 || true
+            sleep 1.5
+            adb shell input swipe 617 758 617 758 400 || true
+            sleep 1.5
+            adb exec-out screencap -p > /tmp/shots/$TAG-03-toggled.png || true
+            echo "-- back to Home with the arrow, then the Manage button"
+            adb shell input tap 44 133 || true
+            sleep 2.5
+            adb exec-out screencap -p > /tmp/shots/$TAG-04-backhome.png || true
+            adb shell input swipe 204 626 204 626 400 || true
             sleep 2
             wait $R || true
             adb pull /sdcard/$TAG.mp4 /tmp/shots/$TAG.mp4 || true
-            adb exec-out screencap -p > /tmp/shots/$TAG-end.png || true
+            adb exec-out screencap -p > /tmp/shots/$TAG-05-end.png || true
           }
           echo "=== old 1.2.69 ==="
-          record /tmp/old/Sona-x64.apk old
+          record "$(ls /tmp/old/*.apk | head -1)" old
           echo "=== new 1.2.71 ==="
-          record /tmp/new/Sona-x64.apk new
+          record "$(ls /tmp/new/*.apk | head -1)" new
           ls -la /tmp/shots
           SH
           chmod +x /tmp/capture.sh
