@@ -62,7 +62,7 @@ jobs:
             adb shell am start -n com.ambi.gold_paper_trading/.MainActivity || true
             sleep 14
             echo "== scrcpy capture for $TAG"
-            scrcpy --no-window --no-audio --max-fps 60 --bit-rate 8M \
+            scrcpy --no-window --no-audio --max-fps 60 --video-bit-rate 8M \
                    --record "/tmp/shots/$TAG.mkv" --time-limit 22 >/tmp/shots/$TAG-scrcpy.log 2>&1 &
             SC=$!
             sleep 4
